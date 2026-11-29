@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+
+if [[ -n "${SOUP_KAGGLE_PYTHON:-}" ]]; then
+    runner=("$SOUP_KAGGLE_PYTHON")
+elif [[ -d /kaggle/working ]]; then
+    overlay="$PWD/.local/kaggle-env"
+    if [[ ! -x "$overlay/bin/python" ]]; then
+        python -m venv --system-site-packages "$overlay"
+    fi
+    runner=("$overlay/bin/python")
+    "${runner[@]}" scripts/install_kaggle.py
+else
+    runner=(uv run --locked python)
+fi
+
+export HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_IMPLICIT_TOKEN=1
+model_path="${SOUP_MODEL_PATH:-}"
+if [[ -z "$model_path" ]]; then
+    model_path=$("${runner[@]}" -m soup_lora.assets model)
+fi
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+exec "${runner[@]}" -m soup_lora --model-path "$model_path" "$@"
