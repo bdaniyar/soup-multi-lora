@@ -426,5 +426,72 @@
       "quota_display": "01:10 / 30 hrs",
       "billed_duration_seconds": null
     }
+  },
+  "phase2_1_draft_attempt": {
+    "source_commit": "d4b5767609af943f8ca41bda0778bbbd9a99f663",
+    "source_zip_sha256": "f28396c17be161cde97aae72b518e676f9038bde074228e05287b19e333e12aa",
+    "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebookcda46911a3/edit",
+    "run_requested_utc": "2026-11-30T08:22:45.136Z",
+    "source_cell_utc": "2026-11-30T08:23:07.663463Z",
+    "status": "failed",
+    "failed_check": "same-worker duplicate parity",
+    "driver_wall_seconds": 168.97017812800001,
+    "dual": {
+      "cold_ready_seconds": 72.162439923,
+      "makespan_seconds": 22.681822393000004,
+      "training_overlap_seconds": 5.061634277999985,
+      "delivered_jobs": 6,
+      "optimizer_steps": 44,
+      "jobs_per_wall_hour": 952.3044324104278,
+      "allocated_device_hours": 0.012601012440555557,
+      "jobs_per_allocated_device_hour": 476.1522162052139,
+      "active_device_hours": 0.012601012440555557,
+      "jobs_per_active_device_hour": 476.1522162052139
+    },
+    "single": {
+      "warm_ready_seconds": 16.24355115900002,
+      "makespan_seconds": 36.938137496000024,
+      "delivered_jobs": 6,
+      "optimizer_steps": 44,
+      "jobs_per_wall_hour": 584.7614813372502,
+      "allocated_device_hours": 0.02052118749777779,
+      "jobs_per_allocated_device_hour": 292.3807406686251,
+      "active_device_hours": 0.010260593748888895,
+      "jobs_per_active_device_hour": 584.7614813372502
+    },
+    "assertions_reached_before_failure": [
+      "all dual and sequential service checks",
+      "standard PEFT reload of 12 adapters, exact archive names, shapes and values, and finite held-out losses"
+    ],
+    "artifacts": {
+      "notebook": ".local/phase2/attempt-2/notebookcda46911a3.ipynb",
+      "notebook_sha256": "50b8c91e44e1b63adbe0666ea94de5814ce2b3644851da4e250a643840fef352",
+      "cell_output": ".local/phase2/attempt-2/cell-output.txt",
+      "unretrieved_archive": "soup-phase2-20261130T082307.663463Z.zip"
+    },
+    "session": {
+      "observed_draft_off": true,
+      "quota_display_start": "01:50 / 30 hrs",
+      "quota_display_before_next_save": "02:33 / 30 hrs",
+      "exact_billed_time_known": false
+    },
+    "wall_speedup": 1.6285348177049372,
+    "unavailable_exact_metrics": [
+      "API status latency",
+      "matched-layout numeric deltas",
+      "same-seed numeric deltas",
+      "retry-specific PID and VRAM readings"
+    ]
+  },
+  "phase2_1_saved_rerun": {
+    "version": 1,
+    "version_id": 376249967,
+    "url": "https://www.kaggle.com/code/dnaiyarbbb/notebookcda46911a3?scriptVersionId=376249967",
+    "private": true,
+    "commit_requested_utc": "2026-11-30T14:38:42.492Z",
+    "last_observed_status": "queued",
+    "last_observed_output_bytes": 0,
+    "interactive_draft_off": true,
+    "benchmark_source_commit": "d4b5767609af943f8ca41bda0778bbbd9a99f663"
   }
 }

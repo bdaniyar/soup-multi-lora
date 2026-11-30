@@ -37,11 +37,28 @@ The recovered traceback pinpoints `phase2_experiment.py:250` in original commit 
 
 Phase 2.1 downloaded the original evidence ZIP and the notebook with cell outputs to `.local/phase2/attempt-1/`. The directory contains the complete log, driver traceback, original `phase2.json`, source manifest and timings. The earlier live log remains at `.local/phase2/attempt-1-live/dual-service.log`. I stopped the original draft at 13:02 Almaty time and verified `Draft Session off`. The last running label was 39 minutes, and the quota display read `01:10 / 30 hrs`. The notebook code ran for 114.737 seconds. Kaggle did not expose exact billed duration for this draft.
 
+## Phase 2.1 draft measurements
+
+The private Phase 2.1 draft verified source `d4b5767609af943f8ca41bda0778bbbd9a99f663` and ran both workloads. The Git revision includes the longer shutdown grace and the explicit `Stop` acknowledgement. Each mode delivered six adapters and 44 updates. The driver reached the PEFT evaluator, which verified 12 archive reloads, pinned base revision, tensor names, tensor shapes, serialized values and finite held-out loss. The only failed check reported was `same-worker duplicate parity`. Accordingly, the service's graceful-exit checks, PID absence, VRAM release and controlled placement checks passed. The expired GPU draft left its cell output available for export. Its original full ZIP was unavailable in the editor after the runtime stopped, so numerical duplicate deltas, individual PID exit logs and HTTP latency samples from this run are absent from local evidence. Both the exported notebook and its cell output are under `.local/phase2/attempt-2/`.
+
+| Metric | Two T4 workers | One active T4 reference |
+|---|---:|---:|
+| Readiness | 72.162 s cold | 16.244 s warm |
+| Six-job makespan | 22.682 s | 36.938 s |
+| Jobs per wall-hour | 952.3 | 584.8 |
+| Jobs per allocated GPU-hour, two devices reserved | 476.2 | 292.4 |
+| Jobs per active GPU-hour | 476.2 | 584.8 |
+| Measured training overlap | 5.062 s | 0 s |
+
+The instrumented dual run improved wall time by 1.63× and used approximately 81% as many completed jobs per active GPU-hour as the single-device reference. Warm startup loaded the model from the cache created by the cold run. Both still performed their first job on a fresh training process. The audit includes tensor hashes, CUDA synchronization and archive download. These figures apply to this synthetic workload.
+
+The private saved rerun was requested at 19:38 Almaty time. Its last observed state was `Queued`, with no output files. The draft had been stopped. The archived cell output does not contain the two numerical values behind the duplicate-check failure. One plausible cause is CUDA SDPA backward reduction order. PyTorch 2.11 uses a one-split limit for the efficient backward kernel when strict deterministic algorithms are enabled. A comparison of actual reproductions and adapter initialization would be needed to establish whether this explains the observed failure. The duplicate tolerance remains `1e-6`. [Private saved version 1](https://www.kaggle.com/code/dnaiyarbbb/notebookcda46911a3?scriptVersionId=376249967) · [PyTorch 2.11 CUDA attention backward source](https://github.com/pytorch/pytorch/blob/v2.11.0/aten/src/ATen/native/transformers/cuda/attention_backward.cu#L869-L909)
+
 ## Reproduction
 
 1. Generate `.local/phase2/soup-phase2-final.ipynb` with `uv run --locked python -m scripts.make_phase2_notebook --commit d4b5767609af943f8ca41bda0778bbbd9a99f663 --output .local/phase2/soup-phase2-final.ipynb`. Its 16 source files are embedded in ZIP SHA-256 `f28396c17be161cde97aae72b518e676f9038bde074228e05287b19e333e12aa`.
-2. Import it into a private Kaggle draft, enable GPU T4 ×2 and internet, then select **Run All**. The dual fixture waits for the first job to enter `running` before submitting the original and repeated input in the first and third waves. It verifies actual placement and overlap from events. The sequential reference gets the same job order, data, batch policy and seeds.
-3. Download the new evidence ZIP and notebook, use **Save Version → Quick Save** to preserve the private cell outputs, then stop the draft. Check that `Draft Session off` is visible and **Manage active sessions** has no running GPU draft.
+2. Import it into a private Kaggle draft and enable GPU T4 ×2 and internet. Choose **Save Version → Save & Run All** for a single saved GPU run with persistent output. **Run All** in the editor is the interactive alternative. The dual fixture waits for the first job to enter `running` before submitting the original and repeated input in the first and third waves. It verifies placement and overlap from events. The sequential reference gets the same job order, data, batch policy and seeds.
+3. Download the evidence ZIP and notebook from the run's **Output**. For an interactive run, use **Save Version → Quick Save** to preserve cell output without starting a second GPU run, then stop the draft. Check that `Draft Session off` is visible and **Manage active sessions** has no running GPU draft.
 
 The official stand was outside Phase 2.1.
 
