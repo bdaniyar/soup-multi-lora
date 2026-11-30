@@ -41,5 +41,17 @@
       "graceful retirement and worker exit"
     ]
   },
-  "official_stand": "not run"
+  "official_stand": "not run",
+  "phase_2_1": {
+    "source_commit": "d4b5767609af943f8ca41bda0778bbbd9a99f663",
+    "tests": {
+      "passed": 32,
+      "opt_in_gpu_tests_skipped": 2,
+      "warnings": 1,
+      "wall_seconds": 6.5
+    },
+    "regression": "Both spawned workers acknowledge Stop and exit with status 0 even when cleanup takes longer than the original three-second grace period.",
+    "dependency_checks": "passed",
+    "bash_syntax_check": "passed"
+  }
 }
