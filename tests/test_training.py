@@ -204,6 +204,7 @@ def test_sequential_jobs_export_reload_and_isolation(tmp_path, payload):
         assert len(losses) == 4 and all(map(math.isfinite, losses))
         assert all(torch.equal(p, frozen[n]) for n, p in trainer.base.named_parameters())
         assert not hasattr(trainer.base, "peft_config")
+        assert trainer.model_load_count == 1
 
     config, first = unpack(tmp_path / "first.tar", tmp_path / "unpacked")
     _, other = unpack(tmp_path / "other.tar", tmp_path / "other")

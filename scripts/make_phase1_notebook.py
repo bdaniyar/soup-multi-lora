@@ -23,13 +23,13 @@ def cell(source: str, *, markdown: bool = False) -> dict:
     return content
 
 
-def make_notebook(commit: str) -> dict:
+def source_cell(commit: str, paths: tuple[str, ...], evidence_dir: str) -> dict:
     checkout = Path(__file__).resolve().parents[1]
     revision = subprocess.check_output(
         ["git", "rev-parse", "--verify", commit + "^{commit}"], cwd=checkout, text=True,
     ).strip()
     bundle = subprocess.check_output(
-        ["git", "archive", "--format=zip", revision, *SOURCE_PATHS], cwd=checkout,
+        ["git", "archive", "--format=zip", revision, *paths], cwd=checkout,
     )
     with zipfile.ZipFile(io.BytesIO(bundle)) as archive:
         manifest = {entry.filename: hashlib.sha256(archive.read(entry)).hexdigest()
@@ -62,13 +62,16 @@ with zipfile.ZipFile(io.BytesIO(bundle)) as archive:
         destination.write_bytes(data)
 
 started = datetime.now(timezone.utc)
-RUN = Path('/kaggle/working/phase1-evidence') / started.strftime('%Y%m%dT%H%M%S.%fZ')
+RUN = Path({evidence_dir!r}) / started.strftime('%Y%m%dT%H%M%S.%fZ')
 RUN.mkdir(parents=True)
 (RUN / 'source.json').write_text(json.dumps(
     {{'commit': COMMIT, 'zip_sha256': BUNDLE_SHA, 'manifest': MANIFEST, 'started_utc': started.isoformat()}}, indent=2))
 print('Source:', COMMIT, 'snapshot:', BUNDLE_SHA, 'evidence:', RUN)
 """
+    return cell(first)
 
+
+def make_notebook(commit: str) -> dict:
     install = """# Resolve and install in an overlay that inherits Kaggle's CUDA Torch.
 OVERLAY = Path('/tmp/soup-phase1-env')
 PYTHON = OVERLAY / 'bin/python'
@@ -135,7 +138,8 @@ print(shutil.make_archive(str(Path('/kaggle/working') / ('soup-phase1-' + RUN.na
                 "Keep any failed-run logs, download the evidence ZIP, and stop the session after the checks.\n",
                 markdown=True,
             ),
-            cell(first), cell(install), cell(compat), cell(real), cell(finish),
+            source_cell(commit, SOURCE_PATHS, "/kaggle/working/phase1-evidence"),
+            cell(install), cell(compat), cell(real), cell(finish),
         ],
     }
 

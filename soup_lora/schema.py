@@ -42,11 +42,14 @@ class TrainSpec(RequestModel):
     seed: int
 
 
-class JobRequest(RequestModel):
-    job_id: str = Field(min_length=1)
-    tier: Tier
+class TrainingRequest(RequestModel):
     lora: LoraSpec
     train: TrainSpec
+
+
+class JobRequest(TrainingRequest):
+    job_id: str = Field(min_length=1)
+    tier: Tier
     # Small fixtures use the same contract and optimizer as scenario-sized jobs.
     examples: Annotated[list[Example], Field(min_length=1, max_length=320)]
 

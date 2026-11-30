@@ -1,11 +1,14 @@
 from dataclasses import dataclass
 from threading import Lock
+from typing import TYPE_CHECKING
 
-import torch
 from soup_cli.data.formats import format_to_messages
 from soup_cli.data.loss_mask import IGNORE_INDEX, build_assistant_only_labels
 
 from .schema import Example, JobRequest
+
+if TYPE_CHECKING:
+    from torch import device as TorchDevice
 
 
 class InvalidExample(ValueError):
@@ -53,7 +56,9 @@ class PrepareExamples:
             )
 
 
-def collate(rows: tuple[EncodedExample, ...], pad_id: int, device: torch.device):
+def collate(rows: tuple[EncodedExample, ...], pad_id: int, device: "TorchDevice"):
+    import torch
+
     shape = (len(rows), max(len(row.input_ids) for row in rows))
     ids = torch.full(shape, pad_id, dtype=torch.long)
     mask = torch.zeros(shape, dtype=torch.long)

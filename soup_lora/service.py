@@ -46,15 +46,12 @@ def _digest(token: str) -> bytes:
     return hashlib.sha256(token.encode()).digest()
 
 
-class JobService:
-    def __init__(self, prepare: Prepare, train: Train, artifacts: Path):
+class RegistryService:
+    def __init__(self, prepare: Prepare, artifacts: Path):
         self.prepare = prepare
-        self.train = train
         self.artifacts = artifacts
         self.jobs: dict[str, Job] = {}
         self.lock = Lock()
-        self.queue: Queue[Work | None] = Queue()
-        self.worker = Thread(target=self._run, name="single-adapter-trainer")
 
     def submit(self, request: JobRequest) -> AcceptedJob:
         rows = self.prepare(request)
@@ -73,10 +70,12 @@ class JobService:
                 JobStatus(status="queued", done_steps=0, total_steps=total, loss=None, done_at=None),
             )
             self.jobs[job_id] = job
-            self.queue.put(Work(job, request, rows))
-        # Phase 1 uses the published minimum fast window as its estimate.
-        window = 60 if request.tier == "fast" else 360
+            self.enqueue(Work(job, request, rows))
+        window = self.fast_window(request, rows) if request.tier == "fast" else 360
         return AcceptedJob(job_id=job_id, token=token, tier=request.tier, deadline=time() + window)
+
+    def fast_window(self, request: JobRequest, rows: Rows) -> float:
+        return 60
 
     def authorized(self, job_id: str, authorization: str | None) -> tuple[JobStatus, Path]:
         parts = authorization.split() if authorization else []
@@ -93,6 +92,27 @@ class JobService:
         with self.lock:
             counts = Counter(job.status.status for job in self.jobs.values())
         return {state: counts[state] for state in ("queued", "running", "done", "failed")}
+
+
+class JobService(RegistryService):
+    def __init__(self, prepare: Prepare, train: Train, artifacts: Path):
+        super().__init__(prepare, artifacts)
+        self.train = train
+        self.queue: Queue[Work | None] = Queue()
+        self.worker = Thread(target=self._run, name="single-adapter-trainer")
+
+    def enqueue(self, work: Work) -> None:
+        self.queue.put(work)
+
+    def ready(self) -> bool:
+        return self.worker.is_alive()
+
+    def start(self) -> None:
+        self.worker.start()
+
+    def stop(self) -> None:
+        self.queue.put(None)
+        self.worker.join()
 
     def _run(self) -> None:
         while (work := self.queue.get()) is not None:
@@ -124,16 +144,17 @@ class JobService:
 
 
 def create_app(prepare: Prepare, train: Train, artifacts: Path) -> FastAPI:
-    service = JobService(prepare, train, artifacts)
+    return create_service_app(JobService(prepare, train, artifacts))
 
+
+def create_service_app(service: RegistryService) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app):
-        service.worker.start()
+        service.start()
         try:
             yield
         finally:
-            service.queue.put(None)
-            await asyncio.to_thread(service.worker.join)
+            await asyncio.to_thread(service.stop)
 
     app = FastAPI(lifespan=lifespan)
 
@@ -162,6 +183,8 @@ def create_app(prepare: Prepare, train: Train, artifacts: Path) -> FastAPI:
 
     @app.get("/v1/stats")
     def stats() -> dict[str, int]:
+        if not service.ready():
+            raise HTTPException(503, "workers not ready")
         return service.stats()
 
     return app

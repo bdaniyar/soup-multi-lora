@@ -14,7 +14,7 @@ from soup_cli.data.loss_mask import IGNORE_INDEX
 from .archive import export_adapter
 from .assets import MODEL_ID, MODEL_REVISION
 from .data import EncodedExample, collate
-from .schema import JobRequest, LoraSpec
+from .schema import LoraSpec, TrainingRequest
 
 logger = logging.getLogger(__name__)
 Rows = tuple[EncodedExample, ...]
@@ -29,6 +29,20 @@ class StepResult:
     micro_batch_size: int
     retries: int
     seconds: dict[str, float]
+    oom_retries: int = 0
+
+
+@dataclass(frozen=True)
+class TrainingReport:
+    started: float
+    finished: float
+    total_step_seconds: float
+    max_step_seconds: float
+    export_seconds: float
+    retries: int
+    oom_retries: int
+    peak_allocated_bytes: int
+    peak_reserved_bytes: int
 
 
 def logical_batches(rows: Rows, batch_size: int, epochs: int, seed: int) -> Iterator[Rows]:
@@ -132,6 +146,7 @@ def train_logical_step(
 ) -> StepResult:
     params = tuple(param for group in optimizer.param_groups for param in group["params"])
     retries = 0
+    oom_retries = 0
     while True:
         optimizer.zero_grad(set_to_none=True)
         try:
@@ -149,6 +164,7 @@ def train_logical_step(
         if oom:
             micro_batch_size = max(1, micro_batch_size // 2)
             retries += 1
+            oom_retries += 1
             optimizer.zero_grad(set_to_none=True)
             torch.cuda.empty_cache()
             continue
@@ -165,7 +181,7 @@ def train_logical_step(
             # If the optimizer raises, its state could have changed. Never replay it here.
             optimizer.step()
             seconds["optimizer"] = _clock(device, profile) - update_start
-            return StepResult(float(loss), float(norm), loss_scale, micro_batch_size, retries, seconds)
+            return StepResult(float(loss), float(norm), loss_scale, micro_batch_size, retries, seconds, oom_retries)
         optimizer.zero_grad(set_to_none=True)
         if loss_scale < 2**-7 or retries >= 10:
             raise FloatingPointError("nonfinite loss or adapter gradient")
@@ -177,15 +193,17 @@ def train_logical_step(
 class SingleAdapterTrainer:
     """One resident frozen base and exactly one independent adapter at a time."""
 
-    def __init__(self, model_path: Path, device: torch.device, pad_id: int):
+    def __init__(self, model_path: Path, device: torch.device, pad_id: int, *, profile: bool = False):
         self.model_path = model_path
         self.device = device
         self.pad_id = pad_id
+        self.profile = profile
+        self.model_load_count = 0
         self.base = self.load_base()
 
     def load_base(self):
         dtype = torch.float16 if self.device.type == "cuda" else torch.float32
-        return (
+        base = (
             AutoModelForCausalLM.from_pretrained(
                 self.model_path,
                 dtype=dtype,
@@ -196,10 +214,15 @@ class SingleAdapterTrainer:
             .to(self.device)
             .eval()
         )
+        self.model_load_count += 1
+        return base
 
-    def __call__(self, job: JobRequest, rows: Rows, destination: Path, progress: Progress) -> None:
+    def __call__(self, job: TrainingRequest, rows: Rows, destination: Path, progress: Progress) -> TrainingReport:
         if self.base is None:
             self.base = self.load_base()
+        cuda = self.device.type == "cuda"
+        if cuda:
+            torch.cuda.reset_peak_memory_stats(self.device)
         # A failed injection must never leave a partially injected base for another job.
         base, self.base = self.base, None
         model: PeftModel = attach_adapter(base, job.lora, job.train.seed, MODEL_REVISION)
@@ -208,14 +231,31 @@ class SingleAdapterTrainer:
             optimizer = make_optimizer(trainable_parameters(model), job.train.lr)
             # Conservative initial padded-token ceiling for full vocabulary logits.
             micro = max(1, 1024 // job.train.max_len)
-            scale = 128.0 if self.device.type == "cuda" else 1.0
+            scale = 128.0 if cuda else 1.0
+            retries = oom_retries = 0
+            total_step_seconds = max_step_seconds = 0.0
+            started = perf_counter()
             for step_rows in logical_batches(rows, job.train.batch_size, job.train.epochs, job.train.seed):
+                step_started = perf_counter()
                 step = train_logical_step(
-                    model, optimizer, step_rows, self.pad_id, self.device, micro, loss_scale=scale,
+                    model, optimizer, step_rows, self.pad_id, self.device, micro,
+                    loss_scale=scale, profile=self.profile,
                 )
+                elapsed = perf_counter() - step_started
+                total_step_seconds += elapsed
+                max_step_seconds = max(max_step_seconds, elapsed)
+                retries += step.retries
+                oom_retries += step.oom_retries
                 micro, scale = step.micro_batch_size, step.loss_scale
                 progress(step.loss)
+            finished = perf_counter()
             export_adapter(model, destination, MODEL_ID)
+            return TrainingReport(
+                started, finished, total_step_seconds, max_step_seconds, perf_counter() - finished,
+                retries, oom_retries,
+                torch.cuda.max_memory_allocated(self.device) if cuda else 0,
+                torch.cuda.max_memory_reserved(self.device) if cuda else 0,
+            )
         finally:
             try:
                 self.base = model.unload().eval()
