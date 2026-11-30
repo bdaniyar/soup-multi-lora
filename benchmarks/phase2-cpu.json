@@ -53,5 +53,17 @@
     "regression": "Both spawned workers acknowledge Stop and exit with status 0 even when cleanup takes longer than the original three-second grace period.",
     "dependency_checks": "passed",
     "bash_syntax_check": "passed"
+  },
+  "phase_2_1_strict_cuda": {
+    "source_commit": "f8048955dc0fb33d922d8ed2b01b427dc6bf0367",
+    "tests": {
+      "passed": 33,
+      "opt_in_gpu_tests_skipped": 2,
+      "warnings": 1,
+      "wall_seconds": 7.21
+    },
+    "regression": "CUDA training requests strict deterministic Torch algorithms, disables cuDNN SDPA, and defaults to a deterministic cuBLAS workspace.",
+    "dependency_checks": "passed",
+    "bash_syntax_check": "passed"
   }
 }

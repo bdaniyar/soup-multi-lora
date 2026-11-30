@@ -4,7 +4,7 @@ Phase 2 adds a CPU coordinator and two persistent Qwen3-0.6B workers. The sequen
 
 ## Local checks
 
-On macOS ARM64 with Python 3.13.14, `uv run --locked pytest -q` reported **32 passed, 2 skipped**, with one Starlette TestClient deprecation warning. The two skipped tests are the existing opt-in Phase 1 CUDA tests. Dependency and shell syntax checks passed. The spawned-process tests use a fake trainer confined to tests. They exercise both-worker readiness, overlapping assignments, progress messages, stale-event rejection, tier ordering, recovery, archive publication, authorization and shutdown. The new regression fixture exits cleanly after simulating a teardown longer than three seconds. The CPU trainer tests exercise real autograd, token normalization, AdamW, immutable base weights and PEFT export/reload on a tiny model. See [CPU evidence](../benchmarks/phase2-cpu.json).
+On macOS ARM64 with Python 3.13.14, `uv run --locked pytest -q` reported **33 passed, 2 skipped**, with one Starlette TestClient deprecation warning. The two skipped tests are the existing opt-in Phase 1 CUDA tests. Dependency and shell syntax checks passed. The spawned-process tests use a fake trainer confined to tests. They exercise both-worker readiness, overlapping assignments, progress messages, stale-event rejection, tier ordering, recovery, archive publication, authorization and shutdown. Regression tests cover a teardown longer than three seconds and the new CUDA configuration flags. The CPU trainer tests exercise real autograd, token normalization, AdamW, immutable base weights and PEFT export/reload on a tiny model. See [CPU evidence](../benchmarks/phase2-cpu.json).
 
 ## Workload and timing
 
@@ -52,11 +52,54 @@ The private Phase 2.1 draft verified source `d4b5767609af943f8ca41bda0778bbbd9a9
 
 The instrumented dual run improved wall time by 1.63× and used approximately 81% as many completed jobs per active GPU-hour as the single-device reference. Warm startup loaded the model from the cache created by the cold run. Both still performed their first job on a fresh training process. The audit includes tensor hashes, CUDA synchronization and archive download. These figures apply to this synthetic workload.
 
-The private saved rerun was requested at 19:38 Almaty time. Its last observed state was `Queued`, with no output files. The draft had been stopped. The archived cell output does not contain the two numerical values behind the duplicate-check failure. One plausible cause is CUDA SDPA backward reduction order. PyTorch 2.11 uses a one-split limit for the efficient backward kernel when strict deterministic algorithms are enabled. A comparison of actual reproductions and adapter initialization would be needed to establish whether this explains the observed failure. The duplicate tolerance remains `1e-6`. [Private saved version 1](https://www.kaggle.com/code/dnaiyarbbb/notebookcda46911a3?scriptVersionId=376249967) · [PyTorch 2.11 CUDA attention backward source](https://github.com/pytorch/pytorch/blob/v2.11.0/aten/src/ATen/native/transformers/cuda/attention_backward.cu#L869-L909)
+The archived cell output does not contain the two exact numerical values behind the duplicate failure. Private version 1 remained queued with zero output files. It was canceled after the targeted CUDA diagnostic reproduced the discrepancy and established a correction. [Private saved version 1](https://www.kaggle.com/code/dnaiyarbbb/notebookcda46911a3?scriptVersionId=376249967)
+
+## Same-seed CUDA diagnosis
+
+The targeted probe loaded the pinned Qwen3 once on one T4. It confirmed equal initialization hashes for repeated jobs and reproduced the weight and training loss deviations even when two repeats were adjacent. The first training loss was identical and the traces diverged after the first update. Both trial modes used the same fixed cuBLAS workspace. Strict deterministic PyTorch algorithms with cuDNN SDPA disabled removed the observed differences, including after the intervening job. This experiment attributes the deviation to CUDA algorithm nondeterminism under the original settings. It exercised both switches together. PyTorch 2.11 source shows why the efficient SDPA backward reduction is one possible contributor. [PyTorch 2.11 CUDA attention backward](https://github.com/pytorch/pytorch/blob/v2.11.0/aten/src/ATen/native/transformers/cuda/attention_backward.cu#L869-L909)
+
+| Repeat comparison | Default weight max abs | Default training loss max abs | Strict weight and loss max abs |
+|---|---:|---:|---:|
+| Adjacent repeats | 6.70772046e-4 | 0.002580404 | 0 |
+| After a different job | 5.66801056e-4 | 0.001985192 | 0 |
+
+The complete probe ZIP is in `.local/phase2/repeat-probe/`. The run's notebook cells took 89.522 s and I verified the draft was off after downloading. Commit `f804895` applies the tested configuration to CUDA training on every worker and to the single-device reference. The same-seed test uses the original tolerance of `1e-6` in both modes.
+
+## Final verification with strict CUDA
+
+**READY FOR PHASE 3.** Source `f8048955dc0fb33d922d8ed2b01b427dc6bf0367` completed with exit code 0 and all verification checks passed. The Tesla T4s had 15,360 MiB each, driver 580.178.04, and PyTorch `2.11.0+cu130` on Python 3.13.16. The protected image packages were preserved. Cold dependency resolution took 7.342 s, installation 21.165 s, model acquisition 3.994 s, and tokenizer initialization 0.675 s. The two GPU loads took 2.814 and 2.818 s. Before both workers were ready, 199 HTTP probes returned 503. The coordinator reported `cuda_initialized=false`.
+
+| Metric | Two T4 workers | One active T4 reference |
+|---|---:|---:|
+| Readiness | **82.916 s cold** | **16.488 s warm** |
+| Six-job makespan | 25.127 s | 40.252 s |
+| Jobs and optimizer steps | 6 / 44 | 6 / 44 |
+| Jobs per wall-hour | 859.6 | 536.6 |
+| Allocated GPU-hours in the measured window | 0.01396 | 0.02236 |
+| Jobs per allocated GPU-hour | 429.8 | 268.3 |
+| Jobs per active GPU-hour | 429.8 | 536.6 |
+| HTTP status latency p50 / p95 / max | 1.26 / 3.73 / 7.16 ms | 1.18 / 1.97 / 42.23 ms |
+
+The dual run overlapped GPU training for 7.219 s and was **1.60× faster** from the first POST to the last tar download. It delivered roughly 80% of single-device throughput per active GPU-hour. Six synthetic jobs on fresh processes include warmup effects. For example, the first two dual logical steps on separate workers took 2.435 s and 2.365 s, while the first steps in the following wave took 0.258 s and 0.226 s. Latencies are loopback HTTP measurements from 822 dual and 736 sequential status responses. The performance comparison used strict CUDA on both service paths, with the same audit instrumentation.
+
+| Device | PID | GPU UUID | Assignments | Peak allocated / reserved |
+|---|---:|---|---|---:|
+| `cuda:0` | 217 | `32e1aa76-e10b-23ce-d516-8ee0c59ce1fa` | B, C, rank 64 | 6.940 / 7.617 GiB |
+| `cuda:1` | 218 | `99f0d6e3-c714-a041-f611-7c4f90fedf08` | A, D, repeat | 2.543 / 2.615 GiB |
+
+Each worker loaded once, and all jobs reported the same unchanged base SHA-256. Both acknowledged `Stop`, exited with code 0, and were reaped. After service termination, the coordinator and worker PIDs were absent and both device readings returned to 0 MiB. Dual service shutdown took 4.473 s. The single reference released both GPU readings to the same baseline in its shutdown check. The driver sent SIGTERM to the service entry processes and recorded their `-15` exit separately from the dual worker codes.
+
+The rank-64 workload had eight sequences of 836 encoded tokens, `max_len=1024`, all seven projections, a logical batch of two and a physical micro-batch of one. The dual worker committed four updates in 5.195 s, with step times of 1.361, 1.275, 1.280 and 1.278 s. It exported the 161,546,240-byte tar in 0.513 s. Sequential rank 64 took 5.303 s across four updates, used the same peak allocated and reserved memory, and exported in 0.524 s. Neither mode logged an overflow or OOM retry for the workload.
+
+All 12 tars passed file checks and reloaded through standard PEFT with the pinned Qwen3 revision. The evaluation verified 112 tensors per standard adapter and 392 per rank-64 adapter, including names, shapes and values. Held-out loss on two independent synthetic examples was finite for all adapters and ranged from 1.452331 to 2.011475. The maximum absolute adapter-weight difference and held-out loss difference were both **0** for each of six matched dual/single comparisons. They were also both **0** for the same-seed A/repeat jobs on each service path, including after intervening jobs.
+
+The final notebook ran its cells for 188.153 s. The observed interval from requesting GPU Run All to clicking Stop was 280.211 s. This is an operator timing, and exact billed duration is unavailable. The quota showed `02:36 / 30 hrs` before the final run. The final draft was off and the active-events list showed no running or queued GPU work. Private Quick Save version 2 renders the passed cell output, and the downloaded ZIP and executed notebook are under `.local/phase2/attempt-final/`. ZIP SHA-256 is `e8131ca16d5da6eeae8bc0452da6bc328e1337746f7dc2d0fb23099651095fb4`. [Private saved version 2](https://www.kaggle.com/code/dnaiyarbbb/notebookcda46911a3?scriptVersionId=376260491) · [Kaggle benchmark JSON](../benchmarks/phase2-kaggle.json)
+
+The final run covers this fixture, one Kaggle image and two T4s. Shared-adapter batching and the official quality, isolation and scoring gates remain outside this verification.
 
 ## Reproduction
 
-1. Generate `.local/phase2/soup-phase2-final.ipynb` with `uv run --locked python -m scripts.make_phase2_notebook --commit d4b5767609af943f8ca41bda0778bbbd9a99f663 --output .local/phase2/soup-phase2-final.ipynb`. Its 16 source files are embedded in ZIP SHA-256 `f28396c17be161cde97aae72b518e676f9038bde074228e05287b19e333e12aa`.
+1. Generate `.local/phase2/soup-phase2-strict.ipynb` with `uv run --locked python -m scripts.make_phase2_notebook --commit f8048955dc0fb33d922d8ed2b01b427dc6bf0367 --output .local/phase2/soup-phase2-strict.ipynb`. Its 16 source files are embedded in ZIP SHA-256 `b4a70f04a74481b8acb8157d567405a056a5c5daffa23e462dc19291e6eca238`. The targeted diagnostic is reproducible with `--repeat-probe --commit aa13d7d4c754aa6441c84e4e5c72978515ed47d3`.
 2. Import it into a private Kaggle draft and enable GPU T4 ×2 and internet. Choose **Save Version → Save & Run All** for a single saved GPU run with persistent output. **Run All** in the editor is the interactive alternative. The dual fixture waits for the first job to enter `running` before submitting the original and repeated input in the first and third waves. It verifies placement and overlap from events. The sequential reference gets the same job order, data, batch policy and seeds.
 3. Download the evidence ZIP and notebook from the run's **Output**. For an interactive run, use **Save Version → Quick Save** to preserve cell output without starting a second GPU run, then stop the draft. Check that `Draft Session off` is visible and **Manage active sessions** has no running GPU draft.
 
