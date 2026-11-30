@@ -7,7 +7,7 @@ Phase 0 documents the competition contract, technical design and validation plan
 
 Use Python 3.13 through uv. Run project Python with `uv run python`. The unmodified official kit lives under `.local/harness/soup-backend-multi-lora/` and the Kaggle rules snapshot under `.local/kaggle/`. Keep those local, along with credentials and weights. Small evidence can be tracked in `benchmarks/`.
 
-## Phase 1 verification
+## Local tests and sequential reference
 
 Run the CPU tests with the original pinned tokenizer and tiny local Qwen3 models:
 
@@ -17,11 +17,17 @@ uv run --locked python -m soup_lora.assets tokenizer
 uv run --locked pytest -q
 ```
 
-Start the real single-adapter backend with `bash run.sh` on CUDA. It downloads the pinned base before serving on `127.0.0.1:8000`. For an offline fixture or an existing model snapshot, set `SOUP_MODEL_PATH` and select `--device cpu` if appropriate.
+On Kaggle, start the two-worker backend with `bash run.sh`. It downloads the pinned base once and serves on `127.0.0.1:8000`. Readiness requires both GPU workers. Run `bash run.sh --device cuda:0` for the single-device reference. For an offline CPU fixture or existing snapshot, set `SOUP_MODEL_PATH` and run `uv run --locked python -m soup_lora --device cpu`.
 
-Build a checksummed development notebook from a committed revision with `uv run --locked python scripts/make_phase1_notebook.py --commit HEAD`. Import the generated `.local/phase1/soup-phase1.ipynb` into a private Kaggle notebook. Enable T4 ×2 and internet, run the weight-free checks before the real model cell, download the evidence ZIP and stop the session. The install cell guards the image Torch and CUDA packages.
+## Kaggle development experiments
 
-See [Phase 1 verification](docs/PHASE1_VERIFICATION.md) for tests, evidence and limitations.
+1. Run `uv run --locked python -m scripts.make_phase2_notebook --commit HEAD` from the repo root. The notebook embeds a committed snapshot and verifies the ZIP and individual file SHA-256 checksums.
+2. Import `.local/phase2/soup-phase2.ipynb` into a new private Kaggle notebook with GPU T4 ×2 and Internet enabled. The official kit can be attached separately using **Add Input**. The experiment runs against the HTTP API with synthetic fixtures and leaves `/kaggle/working/stand-out` available for the official stand.
+3. Run all cells. Download `soup-phase2-*.zip` from **Output**, save a private quick version of the notebook and stop the draft session.
+
+The Phase 1 generator is still available as `uv run --locked python scripts/make_phase1_notebook.py --commit HEAD`. Its weight-free checks precede real training, and its installer checks that Kaggle's Torch and CUDA packages are preserved.
+
+See [Phase 1 verification](docs/PHASE1_VERIFICATION.md) and [Phase 2 verification](docs/PHASE2_VERIFICATION.md) for evidence.
 
 ## Planning documents
 

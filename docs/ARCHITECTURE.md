@@ -9,20 +9,22 @@ flowchart LR
     C[HTTP client] --> API[FastAPI coordinator]
     API --> R[Job registry and access control]
     API --> P[Bounded CPU preparation]
-    P --> S[Deadline-aware dispatcher]
+    P --> S[Fast-first shared dispatcher]
     S --> W0[Spawned worker on T4 0]
     S --> W1[Spawned worker on T4 1]
-    W0 --> A[Atomic archive publication]
+    W0 --> A[Coordinator validates and publishes archive]
     W1 --> A
     A --> R
     R --> API
 ```
 
-**Process boundaries.** The coordinator owns the registry, request validation, response DTOs, readiness, admission, and routing. Use one Uvicorn process. It stays CPU-only and does not initialize CUDA. A small CPU preparation pool handles format/tokenize, labels, length metadata and step counts with bounded concurrency. Avoid waiting for CUDA or archive writes in the async request handlers. Use `spawn` with an import-safe main or separate `exec` workers with GPU visibility set before import. Pass CPU metadata and batches over bounded queues; each worker owns its CUDA objects and a single selected device. Emit small progress/completion/failure messages. No DDP or cross-GPU all-reduce. No child is forked after CUDA initialization. Threads avoid IPC but share RNG state, event loop/GIL pressure and process-level crash fate. Separate workers add serialization and CPU cost, which is acceptable at these job sizes and can be profiled. [PyTorch multiprocessing guidance](https://docs.pytorch.org/docs/stable/notes/multiprocessing.html#cuda-in-multiprocessing)
+**Process boundaries.** One CPU-only Uvicorn coordinator validates requests, prepares examples with the pinned tokenizer, and owns readiness, routing and the job registry. It stages variable-size inputs in private local files. Each of the two `spawn` workers receives a small typed command over its own pipe, sets GPU visibility before importing Torch, and loads a resident model on its single visible CUDA device. A supervisor thread receives progress, heartbeat and terminal events keyed by worker generation and assignment attempt. CUDA state and adapter optimizers stay in the worker. [PyTorch multiprocessing guidance](https://docs.pytorch.org/docs/stable/notes/multiprocessing.html#cuda-in-multiprocessing)
 
 **State transitions.** Validate → create independent ID and token → `queued` → `running` → finalize export internally → `done`. `failed` is an honest unrecoverable state and invalidates full delivery. Expose all status fields with a consistent snapshot. `done_steps` and last finite loss advance after a committed optimizer step, `done_at` is set when publication succeeds. A step-boundary pause preserves the running status and committed cursor. Initial API deadline is an estimated Unix timestamp, and scheduling uses monotonic time. Track actual queue time, prep time, step times, iterations, per-tier lateness, per-device utilization and memory, retries, and export time. Stats and logs exclude tokens, examples and raw exception bodies.
 
-**Admission and placement.** Validate the full documented shape envelope. Low-cost schema validation remains synchronous. For semantic validation that must return 400, run bounded CPU jobs without blocking the event loop. Queue valid jobs under pressure without deadline-based rejection. Keep eligible unstarted jobs in a shared dispatcher and assign to the worker with the earliest estimated ready/finish time and sufficient budget. Initial estimates use own synthetic or observed profile buckets for tokens, length, rank, targets, examples and epochs. Refine by exponentially weighted step-time observations and export overhead. Do not consult reference files or recognize competition workloads. Active jobs remain pinned to their worker. Steal unstarted work only at first. Device balance is based on estimated remaining active work and headroom, not job count.
+**Admission and placement.** Request handlers validate and prepare each job on the CPU. Ready workers take the next eligible job from the shared queue, with FIFO within each tier. The dispatcher serves a waiting batch job after at most three fast dispatches. The API's fast deadline uses the job's encoded tokens and a throughput estimate updated from completed jobs, with the public 60-second floor. Batch jobs use the 360-second window. Late jobs stay eligible. Active jobs stay pinned to their worker.
+
+**Recovery and publication.** The coordinator detects failed starts, worker exits and missed heartbeats. Each worker slot has a bounded replacement budget. A lost job can restart once from its original inputs and seed, with visible progress reset for the new attempt. The coordinator checks the candidate tar before publishing it atomically under the immutable job path. It exposes `done` only after publication. Completion messages from superseded generations and attempts cannot publish an archive. See [Phase 2 verification](PHASE2_VERIFICATION.md).
 
 ## Scheduling policies
 
@@ -34,7 +36,7 @@ flowchart LR
 | Shortest Remaining Processing Time | Often reduces mean completion time and expedites tiny jobs | Long and late jobs can starve. Profiling errors and deadline urgency can dominate size. |
 | Deadline-aware shared batching | Can combine urgent one-step work with compatible batch rows to use spare capacity | Batching wait, padding, variance, and memory can erase gains. Requires reported per-step evidence. |
 
-Start with two-device FIFO/fast-first and a common registry. Next, on each dispatch use estimated laxity (deadline minus now minus remaining service/export estimate), with short remaining work as a tie-break and oldest arrival as secondary tie-break. Derive the fast SLA estimate from the service's own single-job profile and the public formula. Aging or a fixed bounded quota of work from aged queues saves long or overdue jobs from starvation. When a job is late, keep it eligible and drain it fairly. Consider a tiny bounded coalescing delay only when own time estimates leave slack. Disable it for urgent fast work. Fill spare padded-token/attention capacity with compatible rows from other adapters and run a bounded step or micro chunk. Re-evaluate urgency at optimizer-step commits. Never skip steps or stop late jobs. Measure simple policies before adjusting heuristics. Use the smallest observed overhead that improves actual scenario metrics.
+Phase 2 uses fast-first with bounded dispatches before serving a waiting batch job. Later phases can compare estimated laxity (deadline minus now minus remaining service and export time) and short remaining work. Compatible rows from other adapters can fill spare padded-token or attention capacity within a GPU worker, with re-evaluation after optimizer-step commits. Measure the cost of coalescing and padding against the Phase 2 control.
 
 ## Resource safety and completion
 

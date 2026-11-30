@@ -1,0 +1,201 @@
+{
+  "source_commit": "b257bb4320a834b9ebe25fe00515da926a6c217d",
+  "source_zip_sha256": "a00bbf222b014a8e99fada20714ffe3afeae4a4832a15b5de18bbff4b6581214",
+  "notebook": {
+    "url": "https://www.kaggle.com/code/dnaiyarbbb/soup-multi-lora-phase-2-verification/edit",
+    "private_verified": true,
+    "saved_version": null
+  },
+  "status": "partial",
+  "model": "Qwen/Qwen3-0.6B",
+  "model_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "attempts": [
+    {
+      "started_utc": "2026-11-30T07:20:31.543Z",
+      "result": "Kaggle blocked startup at its one-interactive-GPU-session cap"
+    },
+    {
+      "started_utc": "2026-11-30T07:21:38.232Z",
+      "first_cell_utc": "2026-11-30T07:22:22.700840Z",
+      "result": "dual HTTP workload completed; experiment script exited with an error before the single-device comparison appeared in the notebook output"
+    }
+  ],
+  "cold": {
+    "ready_seconds": 85.205,
+    "resolution_seconds": 6.404986739999998,
+    "installation_seconds": 23.44170989700001,
+    "model_acquisition_seconds": 3.810134664000003,
+    "tokenizer_seconds": 0.8484330160000013,
+    "coordinator": {
+      "event": "coordinator_started",
+      "at": 202.167152013,
+      "pid": 101,
+      "cuda_initialized": false
+    },
+    "workers": [
+      {
+        "event": "worker_ready",
+        "at": 220.229339807,
+        "index": 0,
+        "generation": 1,
+        "pid": 213,
+        "device": "cuda:0",
+        "visible": "0",
+        "gpu_name": "Tesla T4",
+        "gpu_uuid": "76004c9b-d52d-3207-dcda-10e2c8143cfe",
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "spawn_seconds": 0.18662460099997702,
+        "load_seconds": 2.894159263000006,
+        "model_loaded_at": 216.304091895
+      },
+      {
+        "event": "worker_ready",
+        "at": 220.208607056,
+        "index": 1,
+        "generation": 1,
+        "pid": 214,
+        "device": "cuda:1",
+        "visible": "1",
+        "gpu_name": "Tesla T4",
+        "gpu_uuid": "eff799e8-0c04-f764-6332-9e85684bb5ca",
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "spawn_seconds": 0.13901184799999555,
+        "load_seconds": 2.8449642530000006,
+        "model_loaded_at": 216.254847485
+      }
+    ]
+  },
+  "environment": {
+    "python": "3.13.16",
+    "packages": {
+      "accelerate": "1.16.0",
+      "fastapi": "0.165.0",
+      "huggingface-hub": "1.31.0",
+      "peft": "0.22.0",
+      "pydantic": "2.13.4",
+      "safetensors": "0.8.0",
+      "soup-cli": "0.78.0",
+      "tokenizers": "0.23.1",
+      "torch": "2.11.0+cu130",
+      "torchao": "0.10.0",
+      "transformers": "5.16.1",
+      "uvicorn": "0.55.0"
+    }
+  },
+  "dual": {
+    "completed_jobs_observed_in_notebook": 6,
+    "completed_jobs_in_live_log": [
+      {
+        "event": "job_completed",
+        "at": 228.298973988,
+        "job_id": "a94c977353eda0c66a2f7901975b4798",
+        "worker": 0,
+        "generation": 1,
+        "pid": 213,
+        "steps": 8,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 220.524172933,
+          "finished": 224.189169842,
+          "total_step_seconds": 3.663866651999996,
+          "max_step_seconds": 2.1701309040000183,
+          "export_seconds": 0.08212248499998509,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 2664800256,
+          "peak_reserved_bytes": 2776629248,
+          "max_encoded_tokens": 83
+        }
+      },
+      {
+        "event": "job_completed",
+        "at": 228.340969092,
+        "job_id": "c258c6e12bce79bfbf3e872365c19a0d",
+        "worker": 1,
+        "generation": 1,
+        "pid": 214,
+        "steps": 8,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 220.553848003,
+          "finished": 224.199701846,
+          "total_step_seconds": 3.6446942430000036,
+          "max_step_seconds": 2.140435021000002,
+          "export_seconds": 0.0777645989999769,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 2684573184,
+          "peak_reserved_bytes": 2910846976,
+          "max_encoded_tokens": 84
+        }
+      },
+      {
+        "event": "job_completed",
+        "at": 234.316137489,
+        "job_id": "f364b474f140c2e3f3f8b3bf62f99876",
+        "worker": 0,
+        "generation": 1,
+        "pid": 213,
+        "steps": 8,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 228.62799518,
+          "finished": 230.144534266,
+          "total_step_seconds": 1.5154210079999757,
+          "max_step_seconds": 0.21013776600000256,
+          "export_seconds": 0.07736455700000988,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 2673960448,
+          "peak_reserved_bytes": 3405774848,
+          "max_encoded_tokens": 84
+        }
+      },
+      {
+        "event": "job_completed",
+        "at": 234.39896641,
+        "job_id": "4b7179eca5d7c1c45a10d7af047e90b6",
+        "worker": 1,
+        "generation": 1,
+        "pid": 214,
+        "steps": 8,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 228.688100581,
+          "finished": 230.24062337,
+          "total_step_seconds": 1.5514615260000255,
+          "max_step_seconds": 0.22120275000000333,
+          "export_seconds": 0.0775216950000015,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 2681009664,
+          "peak_reserved_bytes": 2929721344,
+          "max_encoded_tokens": 83
+        }
+      }
+    ],
+    "train_overlap_seconds_observed_in_live_log": [
+      3.6353218389999995,
+      1.4564336850000075
+    ],
+    "train_overlap_seconds_lower_bound": 5.091755524000007
+  },
+  "single_device_comparison": "unverified",
+  "peft_reload": "unverified",
+  "same_worker_repeat": "unverified",
+  "quota": {
+    "before_run_hours_remaining_displayed": 28,
+    "last_observed_phase2_session_state": "running at 2m",
+    "stop_confirmed": false
+  },
+  "raw_live_log": {
+    "path": ".local/phase2/attempt-1-live/dual-service.log",
+    "sha256": "43d71210d17bb201a333ff404f7cf9999e0cddab3ac6f95bdbfd383034bae60b"
+  },
+  "evidence_zip_name_seen_in_editor": "soup-phase2-20261130T072222.700840Z.zip",
+  "official_stand": "not run"
+}

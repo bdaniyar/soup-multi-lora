@@ -1,0 +1,45 @@
+{
+  "source_commit": "b257bb4320a834b9ebe25fe00515da926a6c217d",
+  "platform": "Darwin 27.2.0",
+  "architecture": "arm64",
+  "python": "3.13.14",
+  "packages": {
+    "torch": "2.11.0",
+    "peft": "0.22.0",
+    "transformers": "5.16.1",
+    "accelerate": "1.16.0",
+    "safetensors": "0.8.0",
+    "soup-cli": "0.78.0",
+    "fastapi": "0.165.0",
+    "pydantic": "2.13.4",
+    "uvicorn": "0.55.0",
+    "pytest": "9.2.0",
+    "httpx": "0.28.1"
+  },
+  "pytest": {
+    "command": "uv run --locked pytest -q",
+    "passed": 31,
+    "opt_in_gpu_tests_skipped": 2,
+    "warnings": 1,
+    "wall_seconds": 3.41
+  },
+  "dependency_checks": {
+    "uv_lock_check": "passed",
+    "uv_pip_check": "passed"
+  },
+  "bash_syntax_check": "passed",
+  "multiprocessing": {
+    "strategy": "spawn",
+    "uses_test_only_trainer": true,
+    "coverage": [
+      "both workers required for readiness",
+      "parallel execution, monotonic committed progress and stale event rejection",
+      "authorization, fresh identities and publication before done",
+      "FIFO within tiers and bounded fast-first dispatch",
+      "initialization failure and replacement",
+      "worker death, fresh retry and terminal failure after invalid archives",
+      "graceful retirement and worker exit"
+    ]
+  },
+  "official_stand": "not run"
+}
