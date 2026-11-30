@@ -47,6 +47,11 @@ class Heartbeat:
 
 
 @dataclass(frozen=True)
+class Stopping:
+    pass
+
+
+@dataclass(frozen=True)
 class BootFailed:
     error: str
 
@@ -67,7 +72,7 @@ class Step:
 class Completed:
     assignment: str
     steps: int
-    training: dict[str, int | float]
+    training: dict[str, int | float | tuple[float, ...]]
     model_load_count: int
     base_sha256: str | None
 
@@ -78,7 +83,7 @@ class Failed:
     error: str
 
 
-EventPayload = Ready | Heartbeat | BootFailed | Started | Step | Completed | Failed
+EventPayload = Ready | Heartbeat | Stopping | BootFailed | Started | Step | Completed | Failed
 
 
 @dataclass(frozen=True)
@@ -164,11 +169,13 @@ def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
                 after = frozen_digest(trainer.base) if config.audit else None
                 if digest != after:
                     raise RuntimeError("frozen base digest changed")
-                metrics = asdict(report)
-                metrics["max_encoded_tokens"] = max(len(row.input_ids) for row in rows)
-                send(Completed(command.assignment, steps, metrics, trainer.model_load_count, after))
+                send(Completed(command.assignment, steps, asdict(report), trainer.model_load_count, after))
             except Exception as exc:
                 send(Failed(command.assignment, type(exc).__name__))
+        if isinstance(command, Stop):
+            stopped.set()
+            send(Stopping())
+            del trainer
     except (OSError, EOFError):
         return
     finally:

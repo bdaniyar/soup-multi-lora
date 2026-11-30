@@ -14,7 +14,7 @@ from soup_lora.data import EncodedExample
 from soup_lora.dispatcher import DualService, Task, WaitingJobs
 from soup_lora.schema import JobRequest, JobStatus
 from soup_lora.service import Job, Work, create_service_app
-from soup_lora.worker import Assign, BootFailed, Completed, Ready, Started, Step, WorkerEvent
+from soup_lora.worker import Assign, BootFailed, Completed, Ready, Started, Step, Stop, Stopping, WorkerEvent
 
 
 def fake_worker(config, pipe):
@@ -70,6 +70,10 @@ def fake_worker(config, pipe):
             {"started": started, "finished": finished, "total_step_seconds": finished - started},
             1, "frozen",
         ))
+    if isinstance(command, Stop):
+        send(Stopping())
+        if (control / "slow_exit").exists():
+            sleep(3.1)
 
 
 def prepare(job):
@@ -163,7 +167,9 @@ def test_spawned_workers_readiness_parallel_delivery_and_isolation(tmp_path, pay
         assert all(event["steps"] == 4 and event["model_load_count"] == 1 for event in completed)
 
     assert not service.supervisor.is_alive()
-    assert all(record["exit_code"] == 0 for record in events(caplog, "worker_stopped"))
+    stopped = events(caplog, "worker_stopped")
+    assert len(stopped) == 2
+    assert all(record["exit_code"] == 0 and record["stop_acknowledged"] for record in stopped)
     assert all(slot.process is None for slot in service.slots)
 
 
@@ -198,6 +204,17 @@ def test_initialization_failure_gets_one_replacement(tmp_path, caplog):
         until(lambda: client.get("/v1/stats").status_code == 200)
         assert any(e["reason"] == "initialization:InjectedInitializationFailure" for e in events(caplog, "worker_stopped"))
         assert any(e["index"] == 0 and e["generation"] == 2 for e in events(caplog, "worker_ready"))
+
+
+def test_slow_acknowledged_shutdown_exits_without_signals(tmp_path, caplog):
+    caplog.set_level(logging.INFO, logger="soup_lora.events")
+    (tmp_path / "slow_exit").touch()
+    service = DualService(prepare, tmp_path, tmp_path, 0, ("0", "1"), worker_target=fake_worker)
+    with TestClient(create_service_app(service)) as client:
+        until(lambda: client.get("/v1/stats").status_code == 200)
+    stopped = events(caplog, "worker_stopped")
+    assert len(stopped) == 2
+    assert all(item["stop_acknowledged"] and item["exit_code"] == 0 for item in stopped)
 
 
 def test_fast_priority_bounded_with_fifo_per_tier(payload):

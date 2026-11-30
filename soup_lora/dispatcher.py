@@ -16,7 +16,7 @@ from .archive import validate_archive
 from .service import RegistryService, Work
 from .telemetry import event
 from .worker import (
-    Assign, BootFailed, Completed, Failed, Heartbeat, Ready, Started, Step, Stop,
+    Assign, BootFailed, Completed, Failed, Heartbeat, Ready, Started, Step, Stop, Stopping,
     WorkerConfig, WorkerEvent, cuda_worker,
 )
 
@@ -65,6 +65,7 @@ class Slot:
     last_seen: float = 0
     is_ready: bool = False
     active: Active | None = None
+    stop_acknowledged: bool = False
 
 
 class DualService(RegistryService):
@@ -73,6 +74,7 @@ class DualService(RegistryService):
     max_attempts = 2
     boot_timeout = 120
     heartbeat_timeout = 60
+    shutdown_grace = 15
 
     def __init__(
         self, prepare, artifacts: Path, model_path: Path, pad_id: int,
@@ -114,6 +116,7 @@ class DualService(RegistryService):
 
     def _spawn(self, slot: Slot) -> None:
         slot.generation += 1
+        slot.stop_acknowledged = False
         config = WorkerConfig(
             slot.index, slot.generation, slot.visible, self.model_path, self.pad_id, self.audit,
         )
@@ -197,6 +200,9 @@ class DualService(RegistryService):
         if isinstance(payload, BootFailed):
             return f"initialization:{payload.error}"
         if isinstance(payload, Heartbeat):
+            return None
+        if isinstance(payload, Stopping) and self.closing.is_set():
+            slot.stop_acknowledged = True
             return None
         active = slot.active
         if active is None or getattr(payload, "assignment", None) != active.command.assignment:
@@ -323,7 +329,7 @@ class DualService(RegistryService):
         process.join()
         event(
             "worker_stopped", index=slot.index, generation=slot.generation, pid=process.pid,
-            reason=reason, exit_code=process.exitcode,
+            reason=reason, exit_code=process.exitcode, stop_acknowledged=slot.stop_acknowledged,
         )
         process.close()
         slot.pipe.close()
@@ -339,7 +345,7 @@ class DualService(RegistryService):
                 slot.pipe.send(Stop())
             except OSError:
                 pass
-        deadline = perf_counter() + 3
+        deadline = perf_counter() + self.shutdown_grace
         while perf_counter() < deadline and any(slot.process.is_alive() for slot in live):
             for slot in live:
                 self._receive(slot)

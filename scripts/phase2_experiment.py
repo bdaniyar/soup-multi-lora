@@ -89,10 +89,10 @@ def profile(label, seed, tier, rank=8, long=False):
 def workload():
     orig = profile("alpha", 108, "fast")
     return (
-        (("A", orig), ("B", profile("bravo", 209, "batch"))),
+        (("B", profile("bravo", 209, "batch")), ("A", orig)),
         (("C", profile("charlie", 307, "fast", rank=16)),
          ("D", profile("delta", 401, "batch", rank=16))),
-        (("repeat", orig), ("r64-long", profile("long", 509, "batch", rank=64, long=True))),
+        (("r64-long", profile("long", 509, "batch", rank=64, long=True)), ("repeat", orig)),
     )
 
 
@@ -111,7 +111,23 @@ def unpack(data, target):
     tar_path.unlink()
 
 
-def run_wave(wave, downloads, results, latencies):
+def wait_running(accepted, latencies):
+    endpoint = "/v1/jobs/" + accepted["job_id"]
+    limit = perf_counter() + 20
+    while perf_counter() < limit:
+        code, raw, elapsed = request("GET", endpoint, token=accepted["token"])
+        assert code == 200
+        state = json.loads(raw)["status"]
+        if state == "running":
+            latencies.append(elapsed)
+            return perf_counter()
+        if state != "queued":
+            raise RuntimeError(f"placement control reached {state} before overlapping submission")
+        sleep(0.01)
+    raise TimeoutError("placement control never started")
+
+
+def run_wave(wave, downloads, results, latencies, *, place_repeat=False):
     active = {}
     for name, body in wave:
         code, raw, elapsed = request("POST", "/v1/jobs", body=body)
@@ -128,6 +144,8 @@ def run_wave(wave, downloads, results, latencies):
             "target_modules": body["lora"]["targets"], "learning_rate": body["train"]["lr"],
             "expected_steps": total, "post_seconds": elapsed,
         }
+        if place_repeat and len(active) == 1:
+            results[name]["observed_running_at"] = wait_running(accepted, latencies)
 
     names = list(active)
     a, b = (active[name][0] for name in names)
@@ -136,7 +154,7 @@ def run_wave(wave, downloads, results, latencies):
     for path in (endpoint, endpoint + "/adapter"):
         assert request("GET", path, token=b["token"])[0] == 404
     initial = request("GET", endpoint + "/adapter", token=a["token"])[0]
-    assert initial in (409, 200)
+    assert initial == 409
     limit = perf_counter() + 420
     while active and perf_counter() < limit:
         for name, (accepted, total) in list(active.items()):
@@ -181,6 +199,22 @@ def wait_ready(process, started):
     raise RuntimeError("service did not reach readiness within 300 seconds")
 
 
+def gpu_memory():
+    output = subprocess.check_output(
+        ["nvidia-smi", "--query-gpu=index,uuid,memory.used", "--format=csv,noheader,nounits"],
+        text=True,
+    )
+    return {uuid.strip(): int(memory) for _, uuid, memory in (row.split(",") for row in output.splitlines())}
+
+
+def has_pid(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
 def run_service(mode, output, scratch, snapshot=None):
     env = dict(os.environ)
     env.update({
@@ -205,6 +239,7 @@ def run_service(mode, output, scratch, snapshot=None):
     downloads = scratch / f"downloads-{mode}"
     downloads.mkdir()
     results, latencies = {}, []
+    memory_before = gpu_memory()
     with log.open("w") as stream:
         started = perf_counter()
         process = subprocess.Popen(argv, env=env, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
@@ -212,18 +247,20 @@ def run_service(mode, output, scratch, snapshot=None):
             ready, blocked = wait_ready(process, started)
             print(mode, "ready in", round(ready - started, 3), "seconds", flush=True)
             began = perf_counter()
-            for wave in workload():
-                run_wave(wave, downloads, results, latencies)
+            for number, wave in enumerate(workload(), start=1):
+                run_wave(wave, downloads, results, latencies, place_repeat=(mode == "dual" and number in (1, 3)))
                 print(mode, "completed", list(results), flush=True)
             finished = max(item["received_at"] for item in results.values())
         finally:
+            stopping = perf_counter()
             process.terminate()
             try:
-                process.wait(timeout=8)
+                process.wait(timeout=22)
             except subprocess.TimeoutExpired:
                 os.killpg(process.pid, signal.SIGKILL)
                 process.wait()
             (output / f"{mode}-http.json").write_text(json.dumps(results, indent=2) + "\n")
+    service_shutdown_seconds = perf_counter() - stopping
     events = load_events(log)
     completed = {item["job_id"]: item for item in select(events, "job_completed")}
     assert set(completed) == {item["job_id"] for item in results.values()}
@@ -240,9 +277,22 @@ def run_service(mode, output, scratch, snapshot=None):
 
     readiness = select(events, "worker_ready")
     shutdown = select(events, "worker_stopped")
+    runtime_pids = {process.pid, *(item["pid"] for item in select(events, "worker_spawned"))}
+    elapsed = perf_counter() + 8
+    while True:
+        alive_after = sorted(pid for pid in runtime_pids if has_pid(pid))
+        memory_after = gpu_memory()
+        released = memory_before.keys() == memory_after.keys() and all(
+            memory_after[uuid] <= resident for uuid, resident in memory_before.items()
+        )
+        if (not alive_after and released) or perf_counter() >= elapsed:
+            break
+        sleep(0.1)
     checks = {
         "one_model_load_per_job": all(item["model_load_count"] == 1 for item in completed.values()),
         "same_frozen_base_across_jobs": len({item["base_sha256"] for item in completed.values()}) == 1,
+        "no_orphan_processes": not alive_after,
+        "gpu_memory_released": released,
     }
     if mode == "dual":
         checks.update(
@@ -253,10 +303,18 @@ def run_service(mode, output, scratch, snapshot=None):
             same_initial_base=len({item["base_sha256"] for item in readiness}) == 1,
             coordinator_cpu_only=select(events, "coordinator_started")[0]["cuda_initialized"] is False,
             readiness_after_both=bool(blocked and readiness and ready >= max(item["at"] for item in readiness)),
-            graceful_worker_shutdown=len(shutdown) == 2 and all(item["exit_code"] == 0 for item in shutdown),
+            graceful_worker_shutdown=len(shutdown) == 2 and all(
+                item["exit_code"] == 0 and item["stop_acknowledged"] for item in shutdown
+            ),
             training_overlap=sum(intervals) > 0,
             worker_reuse=all(sum(item["worker"] == i for item in completed.values()) >= 2 for i in (0, 1)),
-            duplicate_on_same_worker=results["A"]["worker"]["worker"] == results["repeat"]["worker"]["worker"],
+            duplicate_on_same_worker=(
+                results["A"]["worker"]["worker"] == results["repeat"]["worker"]["worker"]
+                and results["B"]["worker"]["worker"] == results["r64-long"]["worker"]["worker"]
+                and results["A"]["worker"]["worker"] != results["B"]["worker"]["worker"]
+                and results["A"]["worker"]["training"]["started"] < results["B"]["worker"]["at"]
+                and results["repeat"]["worker"]["training"]["started"] < results["r64-long"]["worker"]["at"]
+            ),
         )
     makespan = finished - began
     devices_used = 2 if mode == "dual" else 1
@@ -267,6 +325,9 @@ def run_service(mode, output, scratch, snapshot=None):
         "model_acquisition": select(events, "model_acquisition"),
         "tokenizer": select(events, "tokenizer_ready"), "workers": readiness,
         "reference": select(events, "reference_ready"), "worker_shutdown": shutdown,
+        "shutdown": {"seconds": service_shutdown_seconds, "exit_code": process.returncode,
+                     "pids_checked": sorted(runtime_pids), "alive_after": alive_after,
+                     "gpu_used_mib_before": memory_before, "gpu_used_mib_after": memory_after},
         "coordinator": select(events, "coordinator_started"), "jobs": results,
         "makespan_seconds": makespan, "jobs_per_wall_hour": len(results) * 3600 / makespan,
         "allocated_device_hours": 2 * makespan / 3600,
@@ -284,7 +345,7 @@ def run_service(mode, output, scratch, snapshot=None):
 
 def evaluate(scratch, snapshot):
     import torch
-    from peft import PeftModel
+    from peft import PeftModel, get_peft_model_state_dict
     from safetensors.torch import load_file
     from transformers import AutoTokenizer
 
@@ -302,18 +363,37 @@ def evaluate(scratch, snapshot):
     tensors = collate(heldout, pad, device)
     base = SingleAdapterTrainer(snapshot, device, pad).base
     checks = {}
+    tensors_verified = {}
     for mode in ("dual", "single"):
         checks[mode] = {}
+        tensors_verified[mode] = {}
         for wave in workload():
-            for name, _ in wave:
+            for name, job in wave:
                 path = scratch / f"downloads-{mode}" / name
+                config = json.loads((path / FILES[0]).read_text())
+                rank, targets = job["lora"]["r"], set(job["lora"]["targets"])
+                assert config["base_model_name_or_path"] == MODEL and config["revision"] == REVISION
+                assert config["r"] == rank and set(config["target_modules"]) == targets
+                expected = {}
+                for module_name, module in base.named_modules():
+                    if module_name.rsplit(".", 1)[-1] in targets:
+                        assert isinstance(module, torch.nn.Linear)
+                        prefix = f"base_model.model.{module_name}.lora_"
+                        expected[prefix + "A.weight"] = (rank, module.in_features)
+                        expected[prefix + "B.weight"] = (module.out_features, rank)
+                saved = load_file(path / FILES[1])
+                assert expected and {key: tuple(value.shape) for key, value in saved.items()} == expected
                 model = PeftModel.from_pretrained(base, path, local_files_only=True).eval()
+                reloaded = get_peft_model_state_dict(model, save_embedding_layers=False)
+                assert set(reloaded) == set(saved)
+                assert all(torch.equal(saved[key], reloaded[key].cpu()) for key in saved)
+                tensors_verified[mode][name] = len(saved)
                 with torch.inference_mode():
                     loss = float(model(input_ids=tensors[0], attention_mask=tensors[1], labels=tensors[2], use_cache=False).loss)
                 assert math.isfinite(loss)
                 checks[mode][name] = loss
                 base = model.unload()
-                del model
+                del model, saved, reloaded
 
     def difference(left_mode, left, right_mode, right):
         weights = FILES[1]
@@ -329,6 +409,7 @@ def evaluate(scratch, snapshot):
     duplicate = {"parameter_max_abs_error": difference("dual", "A", "dual", "repeat"),
                  "heldout_loss_abs_error": abs(checks["dual"]["A"] - checks["dual"]["repeat"])}
     return {"heldout_examples": len(heldout), "reloaded_adapters": 12, "loss": checks,
+            "verified_adapter_tensors": tensors_verified,
             "matched_layout_dual_vs_single": parity, "same_worker_fresh_repeat": duplicate,
             "evaluator_torch": str(torch.__version__)}
 

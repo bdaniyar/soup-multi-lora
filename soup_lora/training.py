@@ -43,6 +43,10 @@ class TrainingReport:
     oom_retries: int
     peak_allocated_bytes: int
     peak_reserved_bytes: int
+    min_encoded_tokens: int
+    max_encoded_tokens: int
+    max_physical_examples: int
+    step_seconds: tuple[float, ...]
 
 
 def logical_batches(rows: Rows, batch_size: int, epochs: int, seed: int) -> Iterator[Rows]:
@@ -234,6 +238,8 @@ class SingleAdapterTrainer:
             scale = 128.0 if cuda else 1.0
             retries = oom_retries = 0
             total_step_seconds = max_step_seconds = 0.0
+            max_physical_examples = 0
+            step_seconds = []
             started = perf_counter()
             for step_rows in logical_batches(rows, job.train.batch_size, job.train.epochs, job.train.seed):
                 step_started = perf_counter()
@@ -247,6 +253,9 @@ class SingleAdapterTrainer:
                 retries += step.retries
                 oom_retries += step.oom_retries
                 micro, scale = step.micro_batch_size, step.loss_scale
+                max_physical_examples = max(max_physical_examples, min(len(step_rows), micro))
+                if self.profile:
+                    step_seconds.append(elapsed)
                 progress(step.loss)
             finished = perf_counter()
             export_adapter(model, destination, MODEL_ID)
@@ -255,6 +264,8 @@ class SingleAdapterTrainer:
                 retries, oom_retries,
                 torch.cuda.max_memory_allocated(self.device) if cuda else 0,
                 torch.cuda.max_memory_reserved(self.device) if cuda else 0,
+                min(len(row.input_ids) for row in rows), max(len(row.input_ids) for row in rows),
+                max_physical_examples, tuple(step_seconds),
             )
         finally:
             try:
