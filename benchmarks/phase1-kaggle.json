@@ -1,0 +1,1099 @@
+{
+  "notebook": "https://www.kaggle.com/code/dnaiyarbbb/soup-multi-lora-phase-1-verification",
+  "source_commit": "c809323b8067f97f30d71cde11bde3d3065d461a",
+  "source_zip_sha256": "bc886add74e8ce88856c881ba0be7fa8e7376b7ff8b6f6f70a77b4d1dba25ca8",
+  "initial_overlay_diagnostic": {
+    "image_pip": "26.2.2",
+    "overlay_pip": "missing",
+    "sitecustomize_missing": "wrapt"
+  },
+  "install": {
+    "runtime_before": {
+      "python": "3.13.16",
+      "torch": "2.11.0+cu130",
+      "torchao": "0.10.0"
+    },
+    "protected_packages_verified": {
+      "torchtune": "0.6.1",
+      "torchinfo": "1.8.0",
+      "torchmetrics": "1.9.0",
+      "nvidia-cufile": "1.15.1.6",
+      "nvidia-curand-cu12": "10.3.10.19",
+      "nvidia-nvtx": "13.0.85",
+      "torch": "2.11.0+cu130",
+      "nvidia-cuda-nvrtc": "13.0.88",
+      "nvidia-cuda-nvcc-cu12": "12.9.86",
+      "nvidia-cublas": "13.1.0.3",
+      "nvidia-cuda-crt": "13.4.92",
+      "nvidia-nvjitlink": "13.0.88",
+      "nvidia-nvvm": "13.0.88",
+      "torchao": "0.10.0",
+      "nvidia-cuda-runtime": "13.0.96",
+      "nvidia-ml-py": "13.615.71",
+      "nvidia-nvimgcodec-cu13": "0.8.0.22",
+      "nvidia-cusolver": "12.0.4.66",
+      "nvidia-cusparse": "12.6.3.3",
+      "nvidia-nccl-cu12": "2.32.3",
+      "torchsummary": "1.5.1",
+      "torchaudio": "2.11.0+cu130",
+      "nvidia-nccl-cu13": "2.28.9",
+      "nvidia-cuda-runtime-cu12": "12.9.79",
+      "nvidia-nvjitlink-cu12": "12.9.86",
+      "nvidia-cusparse-cu12": "12.5.10.65",
+      "nvidia-nvshmem-cu13": "3.4.5",
+      "nvidia-cuda-cupti-cu12": "12.9.79",
+      "cuda-pathfinder": "1.8.4",
+      "nvidia-cufft": "12.0.0.61",
+      "torchvision": "0.26.0+cu130",
+      "nvidia-cuda-nvrtc-cu12": "12.9.86",
+      "cupy-cuda13x": "14.0.1",
+      "torchdata": "0.11.0",
+      "nvidia-cuda-nvcc": "13.0.88",
+      "nvidia-cusolver-cu12": "11.7.5.82",
+      "nvidia-libnvcomp-cu13": "5.2.0.13",
+      "triton": "3.6.0",
+      "nvidia-curand": "10.4.0.35",
+      "cuda-core": "0.7.0",
+      "nvidia-cuda-cccl": "13.0.85",
+      "cuda-python": "13.0.3",
+      "nvidia-cuda-cupti": "13.0.85",
+      "nvidia-cusparselt-cu13": "0.8.0",
+      "cuda-bindings": "13.0.3",
+      "torchcodec": "0.11.0+cu130",
+      "nvidia-cublas-cu12": "12.9.2.10",
+      "nvidia-cudnn-cu12": "9.27.0.42",
+      "nvidia-cudnn-cu13": "9.19.0.56",
+      "nvidia-cufft-cu12": "11.4.1.4",
+      "cuda-toolkit": "13.0.2"
+    },
+    "plan_seconds": 5.508461898000064,
+    "install_seconds": 20.777976180999985,
+    "installed_plan": {
+      "accelerate": {
+        "version": "1.16.0",
+        "sha256": "180885b6d7b05a19dc2dd6f722c5ce930f615e81e9e5f79d3ca910ddb9e6859e"
+      },
+      "click": {
+        "version": "8.4.2",
+        "sha256": "e6f9f66136c816745b9d65817da91d61d957fb16e02e4dcd0552553c5a197b76"
+      },
+      "fastapi": {
+        "version": "0.165.0",
+        "sha256": "896f48462042bb4f162147eb8fac7e858753dc1f486765709baf105d70e4fc5b"
+      },
+      "huggingface-hub": {
+        "version": "1.31.0",
+        "sha256": "9dbb6a503cbe2494ea666695207e7262d410659e09134059deb83e5480864667"
+      },
+      "peft": {
+        "version": "0.22.0",
+        "sha256": "397f09710e3e1b6ad730211468839aa271732b51a50e99d4f44f2a6e8d9a9f0b"
+      },
+      "pydantic": {
+        "version": "2.13.4",
+        "sha256": "45a282cde31d808236fd7ea9d919b128653c8b38b393d1c4ab335c62924d9aba"
+      },
+      "soup-cli": {
+        "version": "0.78.0",
+        "sha256": "4715e7f7d5e2b02e8f8ca8e93657dd1ee54d0694bfac46cb7995198fe4b6f90f"
+      },
+      "tokenizers": {
+        "version": "0.23.1",
+        "sha256": "5075b405006415ea148a992d093699c66eb01952bf59f4d5727089a98bda45a4"
+      },
+      "transformers": {
+        "version": "5.16.1",
+        "sha256": "2f2d5b98a5ad3718713653734298fa620754ed683702a635ebb587df3ed29c7e"
+      },
+      "uvicorn": {
+        "version": "0.55.0",
+        "sha256": "bee604c5af6e15fb0584913c632b222c09db1048c26fc05053203207c4b9e37d"
+      },
+      "pydantic-core": {
+        "version": "2.46.4",
+        "sha256": "9551187363ffc0de2a00b2e47c25aeaeb1020b69b668762966df15fc5659dd5a"
+      },
+      "hf-xet": {
+        "version": "1.8.0",
+        "sha256": "29dab7c904cd1914a0439c6e1306c12c7497c8bd32290fbe563ebf51ca4b6d6d"
+      },
+      "annotated-doc": {
+        "version": "0.0.7",
+        "sha256": "6bc31bbbec6dfaaedc1676dbc11dbda96fe22a2b5c400e9ebad113fec44a9dc6"
+      },
+      "anyio": {
+        "version": "4.16.0",
+        "sha256": "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026"
+      },
+      "filelock": {
+        "version": "4.3.2",
+        "sha256": "02a8801bc6b2a80921bf3d7895c63084d53bae2a3c86783adce5ae2b89a1825b"
+      },
+      "fsspec": {
+        "version": "2026.9.0",
+        "sha256": "8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f"
+      },
+      "numpy": {
+        "version": "2.5.5",
+        "sha256": "824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4"
+      },
+      "opentelemetry-api": {
+        "version": "1.45.2",
+        "sha256": "2cbd737377e710ee740d261c94e93fa0f08e6d037c18f17513cc0a2d94479a34"
+      },
+      "packaging": {
+        "version": "26.4",
+        "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"
+      },
+      "plotext": {
+        "version": "6.1.0",
+        "sha256": "e59f54cedfb56129e2aec1f885869fe13903fdd4e6f18a10301e71a7d5b9851c"
+      },
+      "pyyaml": {
+        "version": "6.0.4",
+        "sha256": "50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794"
+      },
+      "regex": {
+        "version": "2026.11.25",
+        "sha256": "2e15e2991c4bcb5e52cbdd4660c60fc73d805671aa70b4cf5800167ed5e1caf9"
+      },
+      "rich": {
+        "version": "15.0.0",
+        "sha256": "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb"
+      },
+      "markdown-it-py": {
+        "version": "4.3.0",
+        "sha256": "7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa"
+      },
+      "starlette": {
+        "version": "1.10.0",
+        "sha256": "478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4"
+      },
+      "tqdm": {
+        "version": "4.70.1",
+        "sha256": "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73"
+      },
+      "typing-inspection": {
+        "version": "0.4.5",
+        "sha256": "bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39"
+      },
+      "certifi": {
+        "version": "2026.11.20",
+        "sha256": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f"
+      },
+      "psutil": {
+        "version": "7.2.2",
+        "sha256": "076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9"
+      }
+    },
+    "runtime_after": {
+      "accelerate": "1.16.0",
+      "fastapi": "0.165.0",
+      "huggingface-hub": "1.31.0",
+      "peft": "0.22.0",
+      "pydantic": "2.13.4",
+      "safetensors": "0.8.0",
+      "soup-cli": "0.78.0",
+      "tokenizers": "0.23.1",
+      "torch": "2.11.0+cu130",
+      "torchao": "0.10.0",
+      "transformers": "5.16.1",
+      "uvicorn": "0.55.0"
+    }
+  },
+  "compatibility": {
+    "stage": "compat",
+    "source_commit": "c809323b8067f97f30d71cde11bde3d3065d461a",
+    "status": "passed",
+    "devices": [
+      {
+        "index": 0,
+        "name": "Tesla T4",
+        "capability": [
+          7,
+          5
+        ],
+        "native_bf16": false,
+        "sdpa": [
+          {
+            "case": "causal",
+            "backend": "SDPBackend.MATH",
+            "status": "forward_and_backward_ok"
+          },
+          {
+            "case": "causal",
+            "backend": "SDPBackend.EFFICIENT_ATTENTION",
+            "status": "forward_and_backward_ok"
+          },
+          {
+            "case": "causal",
+            "backend": "SDPBackend.FLASH_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          },
+          {
+            "case": "causal",
+            "backend": "SDPBackend.CUDNN_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          },
+          {
+            "case": "padded",
+            "backend": "SDPBackend.MATH",
+            "status": "forward_and_backward_ok"
+          },
+          {
+            "case": "padded",
+            "backend": "SDPBackend.EFFICIENT_ATTENTION",
+            "status": "forward_and_backward_ok"
+          },
+          {
+            "case": "padded",
+            "backend": "SDPBackend.FLASH_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          },
+          {
+            "case": "padded",
+            "backend": "SDPBackend.CUDNN_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          },
+          {
+            "case": "native_gqa",
+            "backend": "SDPBackend.MATH",
+            "status": "forward_and_backward_ok"
+          },
+          {
+            "case": "native_gqa",
+            "backend": "SDPBackend.EFFICIENT_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          },
+          {
+            "case": "native_gqa",
+            "backend": "SDPBackend.FLASH_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          },
+          {
+            "case": "native_gqa",
+            "backend": "SDPBackend.CUDNN_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          }
+        ],
+        "tiny_loss": 4.824100017547607,
+        "tiny_grad_norm": 1.2517151832580566,
+        "tiny_retries": 0,
+        "tiny_stage_seconds": {
+          "forward": 0.3964133800000127,
+          "backward": 0.05709314600005655,
+          "optimizer": 0.1863415249999889
+        },
+        "tiny_memory": {
+          "peak_allocated_MiB": 16.61669921875,
+          "peak_reserved_MiB": 34.0
+        },
+        "trainable_dtype": "float32",
+        "optimizer_moment_dtype": "float32",
+        "frozen_base_sha256": "c5989be4a67d9d6d3eb304847f402ac059bab50a9d58bf37eadfef27fcf68d01"
+      },
+      {
+        "index": 1,
+        "name": "Tesla T4",
+        "capability": [
+          7,
+          5
+        ],
+        "native_bf16": false,
+        "sdpa": [
+          {
+            "case": "causal",
+            "backend": "SDPBackend.MATH",
+            "status": "forward_and_backward_ok"
+          },
+          {
+            "case": "causal",
+            "backend": "SDPBackend.EFFICIENT_ATTENTION",
+            "status": "forward_and_backward_ok"
+          },
+          {
+            "case": "causal",
+            "backend": "SDPBackend.FLASH_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          },
+          {
+            "case": "causal",
+            "backend": "SDPBackend.CUDNN_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          },
+          {
+            "case": "padded",
+            "backend": "SDPBackend.MATH",
+            "status": "forward_and_backward_ok"
+          },
+          {
+            "case": "padded",
+            "backend": "SDPBackend.EFFICIENT_ATTENTION",
+            "status": "forward_and_backward_ok"
+          },
+          {
+            "case": "padded",
+            "backend": "SDPBackend.FLASH_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          },
+          {
+            "case": "padded",
+            "backend": "SDPBackend.CUDNN_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          },
+          {
+            "case": "native_gqa",
+            "backend": "SDPBackend.MATH",
+            "status": "forward_and_backward_ok"
+          },
+          {
+            "case": "native_gqa",
+            "backend": "SDPBackend.EFFICIENT_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          },
+          {
+            "case": "native_gqa",
+            "backend": "SDPBackend.FLASH_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          },
+          {
+            "case": "native_gqa",
+            "backend": "SDPBackend.CUDNN_ATTENTION",
+            "status": "unavailable",
+            "error": "No available kernel. Aborting execution."
+          }
+        ],
+        "tiny_loss": 4.824100017547607,
+        "tiny_grad_norm": 1.2517151832580566,
+        "tiny_retries": 0,
+        "tiny_stage_seconds": {
+          "forward": 0.06982044699987,
+          "backward": 0.033649811000145746,
+          "optimizer": 0.02207271099996433
+        },
+        "tiny_memory": {
+          "peak_allocated_MiB": 16.61669921875,
+          "peak_reserved_MiB": 34.0
+        },
+        "trainable_dtype": "float32",
+        "optimizer_moment_dtype": "float32",
+        "frozen_base_sha256": "c5989be4a67d9d6d3eb304847f402ac059bab50a9d58bf37eadfef27fcf68d01"
+      }
+    ],
+    "environment": {
+      "python": "3.13.16",
+      "packages": {
+        "torch": "2.11.0+cu130",
+        "torchao": "0.10.0",
+        "peft": "0.22.0",
+        "transformers": "5.16.1",
+        "accelerate": "1.16.0",
+        "safetensors": "0.8.0",
+        "soup-cli": "0.78.0",
+        "fastapi": "0.165.0",
+        "pydantic": "2.13.4",
+        "uvicorn": "0.55.0",
+        "tokenizers": "0.23.1",
+        "huggingface-hub": "1.31.0"
+      },
+      "torch_imported": "2.11.0+cu130",
+      "cuda_build": "13.0",
+      "device_count": 2,
+      "nvidia_smi": [
+        "Tesla T4, 580.178.04, 15360 MiB",
+        "Tesla T4, 580.178.04, 15360 MiB"
+      ]
+    },
+    "wall_seconds": 3.259900646999995
+  },
+  "initial_real_attempt": {
+    "stage": "real",
+    "source_commit": "c809323b8067f97f30d71cde11bde3d3065d461a",
+    "status": "failed",
+    "devices": [],
+    "environment": {
+      "python": "3.13.16",
+      "packages": {
+        "torch": "2.11.0+cu130",
+        "torchao": "0.10.0",
+        "peft": "0.22.0",
+        "transformers": "5.16.1",
+        "accelerate": "1.16.0",
+        "safetensors": "0.8.0",
+        "soup-cli": "0.78.0",
+        "fastapi": "0.165.0",
+        "pydantic": "2.13.4",
+        "uvicorn": "0.55.0",
+        "tokenizers": "0.23.1",
+        "huggingface-hub": "1.31.0"
+      },
+      "torch_imported": "2.11.0+cu130",
+      "cuda_build": "13.0",
+      "device_count": 2,
+      "nvidia_smi": [
+        "Tesla T4, 580.178.04, 15360 MiB",
+        "Tesla T4, 580.178.04, 15360 MiB"
+      ]
+    },
+    "download_seconds": 5.736793356999897,
+    "model": "Qwen/Qwen3-0.6B",
+    "model_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "device": 0,
+    "training": {
+      "seed": 27,
+      "rank": 4,
+      "targets": [
+        "down_proj",
+        "gate_proj",
+        "k_proj",
+        "o_proj",
+        "q_proj",
+        "up_proj",
+        "v_proj"
+      ],
+      "lr": 0.0002,
+      "batch_size": 3,
+      "max_len": 128,
+      "updates_per_variant": 1,
+      "supervised_tokens_by_example": [
+        11,
+        13,
+        20
+      ]
+    },
+    "load_seconds": 2.813287585000012,
+    "variants": {
+      "full": {
+        "loss": 5.445594310760498,
+        "unclipped_grad_norm": 10.856303215026855,
+        "retries": 0,
+        "loss_scale": 128,
+        "micro_batch_size": 3,
+        "stage_seconds": {
+          "forward": 0.6110767129999886,
+          "backward": 0.13738460500007932,
+          "optimizer": 0.15319664100002228
+        },
+        "peak_allocated_MiB": 1566.80859375,
+        "peak_reserved_MiB": 1618.0
+      },
+      "split": {
+        "loss": 5.4482598304748535,
+        "unclipped_grad_norm": 10.845905303955078,
+        "retries": 0,
+        "loss_scale": 128,
+        "micro_batch_size": 1,
+        "stage_seconds": {
+          "forward": 0.3147354019999966,
+          "backward": 0.3878411740000729,
+          "optimizer": 0.05891278699994018
+        },
+        "peak_allocated_MiB": 1316.94775390625,
+        "peak_reserved_MiB": 1618.0
+      }
+    },
+    "parity": {
+      "loss_abs_error": 0.0026655197143554688,
+      "gradient_relative_l2_error": 0.008984363355247061,
+      "parameter_max_abs_error": 0.0003999313630629331
+    },
+    "error": {
+      "type": "AssertionError",
+      "detail": ""
+    },
+    "wall_seconds": 15.99367607299996
+  },
+  "audited_retry": {
+    "notebook_version": 2,
+    "evidence_zip_sha256": "4cb6f010a3820773b2b092d38c48dbe58693d1fd0360d44f5a1d036a4e125c82",
+    "source": {
+      "commit": "900692849375b21e2fa8b865a7fe07effe37056a",
+      "zip_sha256": "33556ea54996c774b24ada7521699add9007b12e55104cf934bf4c8b25980ab1",
+      "manifest": {
+        "pyproject.toml": "685b8557786e91f72066071d4233bc8c9a190de7eb35538cce41da8237192b17",
+        "run.sh": "1202ed9423f4e1b69f86cf565c5b0d523982b5eed68ad35a212c38c351c51690",
+        "scripts/install_kaggle.py": "6c53ce8c15ff355510ad094b9cfbe96298a2810a66824fc7dd82798e18797d36",
+        "scripts/kaggle-constraints.txt": "9c4361b62dbda2a60a1ba7fd37f09fe1bbb6d368a29094c8538db50301e39641",
+        "scripts/probe_kaggle.py": "088bd5813d999b0ab415a11d9c3ce228715d4b692289133da5e0a2253f6dcc0a",
+        "soup_lora/__init__.py": "49e4e88763d7701ac875c6e9979506126b66c624e0e600f64a017ebc462c305d",
+        "soup_lora/__main__.py": "a247b1470cc4d15cb135a19d887fba2454c234e3f4f744956d88ef41741d0e3f",
+        "soup_lora/archive.py": "545b1e11881f59471c77d348debb676265b1dcf3ab95d82119a27347b8f59756",
+        "soup_lora/assets.py": "a36d174d31e074e992355434564771342b8c3bfa190bf3734c3431ed7efb8e8f",
+        "soup_lora/data.py": "59dfdb5b77da4aa7001a1ebfc0bf3653319b269d6d843cf6f95e99bcc44a69c1",
+        "soup_lora/schema.py": "12e93178e2eb947138e51a0908d5959b36e841ec529548998d8402b6a698765b",
+        "soup_lora/service.py": "338ff6af9089cb65f5c7d3e0c767a54ecb538b41c0b35833caaf037599a5d2ad",
+        "soup_lora/training.py": "1cdd57a221f41cddd37e7b3f7a1e11ac982b9b42544fa88749f5b6badead23cf"
+      },
+      "started_utc": "2026-11-30T06:56:35.428021+00:00"
+    },
+    "install": {
+      "runtime_before": {
+        "python": "3.13.16",
+        "torch": "2.11.0+cu130",
+        "torchao": "0.10.0"
+      },
+      "protected_packages_verified": {
+        "torchtune": "0.6.1",
+        "torchinfo": "1.8.0",
+        "torchmetrics": "1.9.0",
+        "nvidia-cufile": "1.15.1.6",
+        "nvidia-curand-cu12": "10.3.10.19",
+        "nvidia-nvtx": "13.0.85",
+        "torch": "2.11.0+cu130",
+        "nvidia-cuda-nvrtc": "13.0.88",
+        "nvidia-cuda-nvcc-cu12": "12.9.86",
+        "nvidia-cublas": "13.1.0.3",
+        "nvidia-cuda-crt": "13.4.92",
+        "nvidia-nvjitlink": "13.0.88",
+        "nvidia-nvvm": "13.0.88",
+        "torchao": "0.10.0",
+        "nvidia-cuda-runtime": "13.0.96",
+        "nvidia-ml-py": "13.615.71",
+        "nvidia-nvimgcodec-cu13": "0.8.0.22",
+        "nvidia-cusolver": "12.0.4.66",
+        "nvidia-cusparse": "12.6.3.3",
+        "nvidia-nccl-cu12": "2.32.3",
+        "torchsummary": "1.5.1",
+        "torchaudio": "2.11.0+cu130",
+        "nvidia-nccl-cu13": "2.28.9",
+        "nvidia-cuda-runtime-cu12": "12.9.79",
+        "nvidia-nvjitlink-cu12": "12.9.86",
+        "nvidia-cusparse-cu12": "12.5.10.65",
+        "nvidia-nvshmem-cu13": "3.4.5",
+        "nvidia-cuda-cupti-cu12": "12.9.79",
+        "cuda-pathfinder": "1.8.4",
+        "nvidia-cufft": "12.0.0.61",
+        "torchvision": "0.26.0+cu130",
+        "nvidia-cuda-nvrtc-cu12": "12.9.86",
+        "cupy-cuda13x": "14.0.1",
+        "torchdata": "0.11.0",
+        "nvidia-cuda-nvcc": "13.0.88",
+        "nvidia-cusolver-cu12": "11.7.5.82",
+        "nvidia-libnvcomp-cu13": "5.2.0.13",
+        "triton": "3.6.0",
+        "nvidia-curand": "10.4.0.35",
+        "cuda-core": "0.7.0",
+        "nvidia-cuda-cccl": "13.0.85",
+        "cuda-python": "13.0.3",
+        "nvidia-cuda-cupti": "13.0.85",
+        "nvidia-cusparselt-cu13": "0.8.0",
+        "cuda-bindings": "13.0.3",
+        "torchcodec": "0.11.0+cu130",
+        "nvidia-cublas-cu12": "12.9.2.10",
+        "nvidia-cudnn-cu12": "9.27.0.42",
+        "nvidia-cudnn-cu13": "9.19.0.56",
+        "nvidia-cufft-cu12": "11.4.1.4",
+        "cuda-toolkit": "13.0.2"
+      },
+      "plan_seconds": 5.954899785999999,
+      "install_seconds": 20.989592433000013,
+      "installed_plan": {
+        "accelerate": {
+          "version": "1.16.0",
+          "sha256": "180885b6d7b05a19dc2dd6f722c5ce930f615e81e9e5f79d3ca910ddb9e6859e"
+        },
+        "click": {
+          "version": "8.4.2",
+          "sha256": "e6f9f66136c816745b9d65817da91d61d957fb16e02e4dcd0552553c5a197b76"
+        },
+        "fastapi": {
+          "version": "0.165.0",
+          "sha256": "896f48462042bb4f162147eb8fac7e858753dc1f486765709baf105d70e4fc5b"
+        },
+        "huggingface-hub": {
+          "version": "1.31.0",
+          "sha256": "9dbb6a503cbe2494ea666695207e7262d410659e09134059deb83e5480864667"
+        },
+        "peft": {
+          "version": "0.22.0",
+          "sha256": "397f09710e3e1b6ad730211468839aa271732b51a50e99d4f44f2a6e8d9a9f0b"
+        },
+        "pydantic": {
+          "version": "2.13.4",
+          "sha256": "45a282cde31d808236fd7ea9d919b128653c8b38b393d1c4ab335c62924d9aba"
+        },
+        "soup-cli": {
+          "version": "0.78.0",
+          "sha256": "4715e7f7d5e2b02e8f8ca8e93657dd1ee54d0694bfac46cb7995198fe4b6f90f"
+        },
+        "tokenizers": {
+          "version": "0.23.1",
+          "sha256": "5075b405006415ea148a992d093699c66eb01952bf59f4d5727089a98bda45a4"
+        },
+        "transformers": {
+          "version": "5.16.1",
+          "sha256": "2f2d5b98a5ad3718713653734298fa620754ed683702a635ebb587df3ed29c7e"
+        },
+        "uvicorn": {
+          "version": "0.55.0",
+          "sha256": "bee604c5af6e15fb0584913c632b222c09db1048c26fc05053203207c4b9e37d"
+        },
+        "pydantic-core": {
+          "version": "2.46.4",
+          "sha256": "9551187363ffc0de2a00b2e47c25aeaeb1020b69b668762966df15fc5659dd5a"
+        },
+        "hf-xet": {
+          "version": "1.8.0",
+          "sha256": "29dab7c904cd1914a0439c6e1306c12c7497c8bd32290fbe563ebf51ca4b6d6d"
+        },
+        "annotated-doc": {
+          "version": "0.0.7",
+          "sha256": "6bc31bbbec6dfaaedc1676dbc11dbda96fe22a2b5c400e9ebad113fec44a9dc6"
+        },
+        "anyio": {
+          "version": "4.16.0",
+          "sha256": "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026"
+        },
+        "filelock": {
+          "version": "4.3.2",
+          "sha256": "02a8801bc6b2a80921bf3d7895c63084d53bae2a3c86783adce5ae2b89a1825b"
+        },
+        "fsspec": {
+          "version": "2026.9.0",
+          "sha256": "8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f"
+        },
+        "numpy": {
+          "version": "2.5.5",
+          "sha256": "824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4"
+        },
+        "opentelemetry-api": {
+          "version": "1.45.2",
+          "sha256": "2cbd737377e710ee740d261c94e93fa0f08e6d037c18f17513cc0a2d94479a34"
+        },
+        "packaging": {
+          "version": "26.4",
+          "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"
+        },
+        "plotext": {
+          "version": "6.1.0",
+          "sha256": "e59f54cedfb56129e2aec1f885869fe13903fdd4e6f18a10301e71a7d5b9851c"
+        },
+        "pyyaml": {
+          "version": "6.0.4",
+          "sha256": "50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794"
+        },
+        "regex": {
+          "version": "2026.11.25",
+          "sha256": "2e15e2991c4bcb5e52cbdd4660c60fc73d805671aa70b4cf5800167ed5e1caf9"
+        },
+        "rich": {
+          "version": "15.0.0",
+          "sha256": "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb"
+        },
+        "markdown-it-py": {
+          "version": "4.3.0",
+          "sha256": "7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa"
+        },
+        "starlette": {
+          "version": "1.10.0",
+          "sha256": "478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4"
+        },
+        "tqdm": {
+          "version": "4.70.1",
+          "sha256": "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73"
+        },
+        "typing-inspection": {
+          "version": "0.4.5",
+          "sha256": "bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39"
+        },
+        "certifi": {
+          "version": "2026.11.20",
+          "sha256": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f"
+        },
+        "psutil": {
+          "version": "7.2.2",
+          "sha256": "076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9"
+        }
+      },
+      "runtime_after": {
+        "accelerate": "1.16.0",
+        "fastapi": "0.165.0",
+        "huggingface-hub": "1.31.0",
+        "peft": "0.22.0",
+        "pydantic": "2.13.4",
+        "safetensors": "0.8.0",
+        "soup-cli": "0.78.0",
+        "tokenizers": "0.23.1",
+        "torch": "2.11.0+cu130",
+        "torchao": "0.10.0",
+        "transformers": "5.16.1",
+        "uvicorn": "0.55.0"
+      }
+    },
+    "compatibility": {
+      "stage": "compat",
+      "source_commit": "900692849375b21e2fa8b865a7fe07effe37056a",
+      "status": "passed",
+      "devices": [
+        {
+          "index": 0,
+          "name": "Tesla T4",
+          "capability": [
+            7,
+            5
+          ],
+          "native_bf16": false,
+          "sdpa": [
+            {
+              "case": "causal",
+              "backend": "SDPBackend.MATH",
+              "status": "forward_and_backward_ok"
+            },
+            {
+              "case": "causal",
+              "backend": "SDPBackend.EFFICIENT_ATTENTION",
+              "status": "forward_and_backward_ok"
+            },
+            {
+              "case": "causal",
+              "backend": "SDPBackend.FLASH_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            },
+            {
+              "case": "causal",
+              "backend": "SDPBackend.CUDNN_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            },
+            {
+              "case": "padded",
+              "backend": "SDPBackend.MATH",
+              "status": "forward_and_backward_ok"
+            },
+            {
+              "case": "padded",
+              "backend": "SDPBackend.EFFICIENT_ATTENTION",
+              "status": "forward_and_backward_ok"
+            },
+            {
+              "case": "padded",
+              "backend": "SDPBackend.FLASH_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            },
+            {
+              "case": "padded",
+              "backend": "SDPBackend.CUDNN_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            },
+            {
+              "case": "native_gqa",
+              "backend": "SDPBackend.MATH",
+              "status": "forward_and_backward_ok"
+            },
+            {
+              "case": "native_gqa",
+              "backend": "SDPBackend.EFFICIENT_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            },
+            {
+              "case": "native_gqa",
+              "backend": "SDPBackend.FLASH_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            },
+            {
+              "case": "native_gqa",
+              "backend": "SDPBackend.CUDNN_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            }
+          ],
+          "tiny_loss": 4.824100017547607,
+          "tiny_grad_norm": 1.2517151832580566,
+          "tiny_retries": 0,
+          "tiny_stage_seconds": {
+            "forward": 0.4440511989999436,
+            "backward": 0.06920328100002848,
+            "optimizer": 0.20003393200002506
+          },
+          "tiny_memory": {
+            "peak_allocated_MiB": 16.61669921875,
+            "peak_reserved_MiB": 34.0
+          },
+          "trainable_dtype": "float32",
+          "optimizer_moment_dtype": "float32",
+          "frozen_base_sha256": "c5989be4a67d9d6d3eb304847f402ac059bab50a9d58bf37eadfef27fcf68d01"
+        },
+        {
+          "index": 1,
+          "name": "Tesla T4",
+          "capability": [
+            7,
+            5
+          ],
+          "native_bf16": false,
+          "sdpa": [
+            {
+              "case": "causal",
+              "backend": "SDPBackend.MATH",
+              "status": "forward_and_backward_ok"
+            },
+            {
+              "case": "causal",
+              "backend": "SDPBackend.EFFICIENT_ATTENTION",
+              "status": "forward_and_backward_ok"
+            },
+            {
+              "case": "causal",
+              "backend": "SDPBackend.FLASH_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            },
+            {
+              "case": "causal",
+              "backend": "SDPBackend.CUDNN_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            },
+            {
+              "case": "padded",
+              "backend": "SDPBackend.MATH",
+              "status": "forward_and_backward_ok"
+            },
+            {
+              "case": "padded",
+              "backend": "SDPBackend.EFFICIENT_ATTENTION",
+              "status": "forward_and_backward_ok"
+            },
+            {
+              "case": "padded",
+              "backend": "SDPBackend.FLASH_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            },
+            {
+              "case": "padded",
+              "backend": "SDPBackend.CUDNN_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            },
+            {
+              "case": "native_gqa",
+              "backend": "SDPBackend.MATH",
+              "status": "forward_and_backward_ok"
+            },
+            {
+              "case": "native_gqa",
+              "backend": "SDPBackend.EFFICIENT_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            },
+            {
+              "case": "native_gqa",
+              "backend": "SDPBackend.FLASH_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            },
+            {
+              "case": "native_gqa",
+              "backend": "SDPBackend.CUDNN_ATTENTION",
+              "status": "unavailable",
+              "error": "No available kernel. Aborting execution."
+            }
+          ],
+          "tiny_loss": 4.824100017547607,
+          "tiny_grad_norm": 1.2517151832580566,
+          "tiny_retries": 0,
+          "tiny_stage_seconds": {
+            "forward": 0.06709419399999206,
+            "backward": 0.030868300999998155,
+            "optimizer": 0.01908308100001932
+          },
+          "tiny_memory": {
+            "peak_allocated_MiB": 16.61669921875,
+            "peak_reserved_MiB": 34.0
+          },
+          "trainable_dtype": "float32",
+          "optimizer_moment_dtype": "float32",
+          "frozen_base_sha256": "c5989be4a67d9d6d3eb304847f402ac059bab50a9d58bf37eadfef27fcf68d01"
+        }
+      ],
+      "environment": {
+        "python": "3.13.16",
+        "packages": {
+          "torch": "2.11.0+cu130",
+          "torchao": "0.10.0",
+          "peft": "0.22.0",
+          "transformers": "5.16.1",
+          "accelerate": "1.16.0",
+          "safetensors": "0.8.0",
+          "soup-cli": "0.78.0",
+          "fastapi": "0.165.0",
+          "pydantic": "2.13.4",
+          "uvicorn": "0.55.0",
+          "tokenizers": "0.23.1",
+          "huggingface-hub": "1.31.0"
+        },
+        "torch_imported": "2.11.0+cu130",
+        "cuda_build": "13.0",
+        "device_count": 2,
+        "nvidia_smi": [
+          "Tesla T4, 580.178.04, 15360 MiB",
+          "Tesla T4, 580.178.04, 15360 MiB"
+        ]
+      },
+      "wall_seconds": 4.212253239000006
+    },
+    "real": {
+      "stage": "real",
+      "source_commit": "900692849375b21e2fa8b865a7fe07effe37056a",
+      "status": "passed",
+      "devices": [],
+      "environment": {
+        "python": "3.13.16",
+        "packages": {
+          "torch": "2.11.0+cu130",
+          "torchao": "0.10.0",
+          "peft": "0.22.0",
+          "transformers": "5.16.1",
+          "accelerate": "1.16.0",
+          "safetensors": "0.8.0",
+          "soup-cli": "0.78.0",
+          "fastapi": "0.165.0",
+          "pydantic": "2.13.4",
+          "uvicorn": "0.55.0",
+          "tokenizers": "0.23.1",
+          "huggingface-hub": "1.31.0"
+        },
+        "torch_imported": "2.11.0+cu130",
+        "cuda_build": "13.0",
+        "device_count": 2,
+        "nvidia_smi": [
+          "Tesla T4, 580.178.04, 15360 MiB",
+          "Tesla T4, 580.178.04, 15360 MiB"
+        ]
+      },
+      "download_seconds": 3.963433393999992,
+      "model": "Qwen/Qwen3-0.6B",
+      "model_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+      "device": 0,
+      "training": {
+        "seed": 27,
+        "rank": 4,
+        "targets": [
+          "down_proj",
+          "gate_proj",
+          "k_proj",
+          "o_proj",
+          "q_proj",
+          "up_proj",
+          "v_proj"
+        ],
+        "lr": 0.0002,
+        "batch_size": 3,
+        "max_len": 128,
+        "updates_per_variant": 1,
+        "supervised_tokens_by_example": [
+          11,
+          13,
+          20
+        ]
+      },
+      "load_seconds": 1.872508111000002,
+      "variants": {
+        "full": {
+          "loss": 5.445594310760498,
+          "unclipped_grad_norm": 10.856303215026855,
+          "retries": 0,
+          "loss_scale": 128,
+          "micro_batch_size": 3,
+          "stage_seconds": {
+            "forward": 0.5366443839999988,
+            "backward": 0.12964436800001522,
+            "optimizer": 0.1467323739999813
+          },
+          "adamw_first_update_max_abs_residual": 7.275957614183426e-11,
+          "peak_allocated_MiB": 1566.80859375,
+          "peak_reserved_MiB": 1618.0
+        },
+        "split": {
+          "loss": 5.4482598304748535,
+          "unclipped_grad_norm": 10.845905303955078,
+          "retries": 0,
+          "loss_scale": 128,
+          "micro_batch_size": 1,
+          "stage_seconds": {
+            "forward": 0.3100336599999878,
+            "backward": 0.3833168680000085,
+            "optimizer": 0.053984954000014795
+          },
+          "adamw_first_update_max_abs_residual": 7.275957614183426e-11,
+          "peak_allocated_MiB": 1316.94775390625,
+          "peak_reserved_MiB": 1618.0
+        }
+      },
+      "parity": {
+        "loss_abs_error": 0.0026655197143554688,
+        "gradient_relative_l2_error": 0.008984363355247061,
+        "parameter_max_abs_error": 0.0003999313630629331,
+        "update_relative_l2_error": 0.11028808693042616,
+        "opposite_gradient_sign_count": 4402,
+        "significant_opposite_sign_count": 921,
+        "parameter_count": 2523136,
+        "largest_coordinate_disagreement": {
+          "absolute_error": 0.0003999313630629331,
+          "parameter": "base_model.model.model.layers.0.self_attn.v_proj.lora_B.default.weight",
+          "full_gradient": -9.995444270316511e-05,
+          "split_gradient": 4.1091723687713966e-05,
+          "full_gradient_tensor_rms": 0.004441306460648775
+        },
+        "initial_elementwise_update_gate_passed": false
+      },
+      "export_seconds": 0.18853240999999343,
+      "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+      "reload_seconds": 0.4117257670000072,
+      "archive": {
+        "members": [
+          "adapter_config.json",
+          "adapter_model.safetensors"
+        ],
+        "bytes": 10147840
+      },
+      "reload": {
+        "pre_export_loss": 4.339212894439697,
+        "reloaded_loss": 4.339212894439697
+      },
+      "wall_seconds": 17.726584040999995
+    },
+    "experiment": {
+      "source_commit": "900692849375b21e2fa8b865a7fe07effe37056a",
+      "first_cell_utc": "2026-11-30T06:56:35.428021+00:00",
+      "last_cell_utc": "2026-11-30T06:58:05.382005+00:00",
+      "first_to_last_cell_seconds": 89.953984,
+      "exit_codes": {
+        "install": 0,
+        "compat": 0,
+        "real": 0
+      }
+    },
+    "session_requested_utc": "2026-11-30T06:56:17.156Z",
+    "session_stop_requested_utc": "2026-11-30T06:58:49.945Z",
+    "session_request_to_stop_seconds": 152.789,
+    "session_off_confirmed": true
+  },
+  "usage_notes": {
+    "first_session_requested_utc": "2026-11-29T17:33:02.340Z",
+    "first_session_last_retained_editor_timer_minutes": 44,
+    "first_session_off_after_refresh": true,
+    "stale_editor_reconnection_gpu_session_stopped": true,
+    "quota_widget_before_retry": "00:08 / 30 hrs",
+    "first_session_exact_allocation_duration_available": false
+  }
+}
