@@ -48,12 +48,13 @@ with log.open('w') as output:
         except subprocess.TimeoutExpired:
             os.killpg(process.pid, signal.SIGKILL)
             process.wait()
-print(log.read_text(errors='replace')[-12000:])
 print('Experiment exit code:', code)
 result = RUN / 'phase2.json'
 if result.exists():
     report = json.loads(result.read_text())
     print('Status:', report['status'], 'wall seconds:', report.get('wall_seconds'))
+    if 'error' in report:
+        print('Error:', report['error'])
     for mode in ('dual', 'single'):
         measured = report.get(mode)
         if measured:
@@ -67,6 +68,7 @@ end = datetime.now(timezone.utc)
 }, indent=2))
 archive = shutil.make_archive(str(Path('/kaggle/working') / ('soup-phase2-' + RUN.name)), 'zip', RUN)
 print('Download evidence:', archive)
+print(log.read_text(errors='replace')[-12000:])
 """
     return {
         "nbformat": 4, "nbformat_minor": 2,

@@ -223,6 +223,7 @@ def run_service(mode, output, scratch, snapshot=None):
             except subprocess.TimeoutExpired:
                 os.killpg(process.pid, signal.SIGKILL)
                 process.wait()
+            (output / f"{mode}-http.json").write_text(json.dumps(results, indent=2) + "\n")
     events = load_events(log)
     completed = {item["job_id"]: item for item in select(events, "job_completed")}
     assert set(completed) == {item["job_id"] for item in results.values()}
@@ -239,24 +240,28 @@ def run_service(mode, output, scratch, snapshot=None):
 
     readiness = select(events, "worker_ready")
     shutdown = select(events, "worker_stopped")
+    checks = {
+        "one_model_load_per_job": all(item["model_load_count"] == 1 for item in completed.values()),
+        "same_frozen_base_across_jobs": len({item["base_sha256"] for item in completed.values()}) == 1,
+    }
     if mode == "dual":
-        assert len(readiness) == 2 and {item["device"] for item in readiness} == {"cuda:0", "cuda:1"}
-        assert len({item["pid"] for item in readiness}) == 2
-        assert len({item["gpu_uuid"] for item in readiness}) == 2
-        assert all("T4" in item["gpu_name"] for item in readiness)
-        assert all(item["base_sha256"] == readiness[0]["base_sha256"] for item in readiness)
-        assert select(events, "coordinator_started")[0]["cuda_initialized"] is False
-        assert blocked and ready >= max(item["at"] for item in readiness)
-        assert len(shutdown) == 2 and all(item["exit_code"] == 0 for item in shutdown)
-        assert intervals and sum(intervals) > 0
-        assert all(sum(item["worker"] == i for item in completed.values()) >= 2 for i in (0, 1))
-        assert results["A"]["worker"]["worker"] == results["repeat"]["worker"]["worker"]
-    assert all(item["model_load_count"] == 1 for item in completed.values())
-    assert len({item["base_sha256"] for item in completed.values()}) == 1
+        checks.update(
+            expected_devices=len(readiness) == 2 and {item["device"] for item in readiness} == {"cuda:0", "cuda:1"},
+            independent_workers=len({item["pid"] for item in readiness}) == 2,
+            independent_gpus=len({item["gpu_uuid"] for item in readiness}) == 2,
+            tesla_t4_workers=bool(readiness) and all("T4" in item["gpu_name"] for item in readiness),
+            same_initial_base=len({item["base_sha256"] for item in readiness}) == 1,
+            coordinator_cpu_only=select(events, "coordinator_started")[0]["cuda_initialized"] is False,
+            readiness_after_both=bool(blocked and readiness and ready >= max(item["at"] for item in readiness)),
+            graceful_worker_shutdown=len(shutdown) == 2 and all(item["exit_code"] == 0 for item in shutdown),
+            training_overlap=sum(intervals) > 0,
+            worker_reuse=all(sum(item["worker"] == i for item in completed.values()) >= 2 for i in (0, 1)),
+            duplicate_on_same_worker=results["A"]["worker"]["worker"] == results["repeat"]["worker"]["worker"],
+        )
     makespan = finished - began
     devices_used = 2 if mode == "dual" else 1
     return {
-        "mode": mode, "cold": snapshot is None, "ready_seconds": ready - started,
+        "mode": mode, "cold": snapshot is None, "ready_seconds": ready - started, "checks": checks,
         "readiness_503_count": blocked,
         "bootstrap": capture_install(log),
         "model_acquisition": select(events, "model_acquisition"),
@@ -323,8 +328,6 @@ def evaluate(scratch, snapshot):
                         "heldout_loss_abs_error": abs(checks["dual"][name] - checks["single"][name])}
     duplicate = {"parameter_max_abs_error": difference("dual", "A", "dual", "repeat"),
                  "heldout_loss_abs_error": abs(checks["dual"]["A"] - checks["dual"]["repeat"])}
-    assert duplicate["parameter_max_abs_error"] <= 1e-6
-    assert duplicate["heldout_loss_abs_error"] <= 1e-6
     return {"heldout_examples": len(heldout), "reloaded_adapters": 12, "loss": checks,
             "matched_layout_dual_vs_single": parity, "same_worker_fresh_repeat": duplicate,
             "evaluator_torch": str(torch.__version__)}
@@ -370,6 +373,13 @@ def main():
             )
         evidence["peft_reload"] = json.loads(complete.stdout)
         evidence["wall_speedup"] = evidence["single"]["makespan_seconds"] / evidence["dual"]["makespan_seconds"]
+        problems = [f"{mode}:{name}" for mode in ("dual", "single")
+                    for name, passed in evidence[mode]["checks"].items() if not passed]
+        duplicate = evidence["peft_reload"]["same_worker_fresh_repeat"]
+        if any(error > 1e-6 for error in duplicate.values()):
+            problems.append("same-worker duplicate parity")
+        if problems:
+            raise RuntimeError("checks failed: " + ", ".join(problems))
         evidence["status"] = "passed"
     except Exception as error:
         evidence["error"] = {"type": type(error).__name__, "message": str(error)}
