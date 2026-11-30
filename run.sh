@@ -21,4 +21,5 @@ if [[ -z "$model_path" ]]; then
     model_path=$("${runner[@]}" -m soup_lora.assets model --cache-dir "${SOUP_HF_CACHE:-.local/hf-cache}")
 fi
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+export CUBLAS_WORKSPACE_CONFIG="${CUBLAS_WORKSPACE_CONFIG:-:4096:8}"
 exec "${runner[@]}" -m soup_lora --model-path "$model_path" "$@"

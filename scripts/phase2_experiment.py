@@ -406,11 +406,18 @@ def evaluate(scratch, snapshot):
     for name in checks["dual"]:
         parity[name] = {"parameter_max_abs_error": difference("dual", name, "single", name),
                         "heldout_loss_abs_error": abs(checks["dual"][name] - checks["single"][name])}
-    duplicate = {"parameter_max_abs_error": difference("dual", "A", "dual", "repeat"),
-                 "heldout_loss_abs_error": abs(checks["dual"]["A"] - checks["dual"]["repeat"])}
+    repeated = {
+        mode: {
+            "parameter_max_abs_error": difference(mode, "A", mode, "repeat"),
+            "heldout_loss_abs_error": abs(checks[mode]["A"] - checks[mode]["repeat"]),
+        }
+        for mode in ("dual", "single")
+    }
     return {"heldout_examples": len(heldout), "reloaded_adapters": 12, "loss": checks,
             "verified_adapter_tensors": tensors_verified,
-            "matched_layout_dual_vs_single": parity, "same_worker_fresh_repeat": duplicate,
+            "matched_layout_dual_vs_single": parity, "same_worker_fresh_repeat": repeated,
+            "cuda_deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+            "cuda_cudnn_sdp": torch.backends.cuda.cudnn_sdp_enabled(),
             "evaluator_torch": str(torch.__version__)}
 
 
@@ -456,9 +463,11 @@ def main():
         evidence["wall_speedup"] = evidence["single"]["makespan_seconds"] / evidence["dual"]["makespan_seconds"]
         problems = [f"{mode}:{name}" for mode in ("dual", "single")
                     for name, passed in evidence[mode]["checks"].items() if not passed]
-        duplicate = evidence["peft_reload"]["same_worker_fresh_repeat"]
-        if any(error > 1e-6 for error in duplicate.values()):
-            problems.append("same-worker duplicate parity")
+        repeats = evidence["peft_reload"]["same_worker_fresh_repeat"]
+        problems.extend(
+            f"{mode}:same-worker duplicate parity"
+            for mode, duplicate in repeats.items() if any(error > 1e-6 for error in duplicate.values())
+        )
         if problems:
             raise RuntimeError("checks failed: " + ", ".join(problems))
         evidence["status"] = "passed"

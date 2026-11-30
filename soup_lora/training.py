@@ -1,4 +1,5 @@
 import logging
+import os
 import random
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -95,6 +96,13 @@ def make_optimizer(parameters, lr: float) -> torch.optim.AdamW:
         parameters, lr=lr, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.01,
         foreach=False, fused=False,
     )
+
+
+def configure_cuda_training() -> None:
+    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+    torch.use_deterministic_algorithms(True)
+    # PyTorch 2.11 does not guarantee deterministic cuDNN attention backward.
+    torch.backends.cuda.enable_cudnn_sdp(False)
 
 
 def _clock(device: torch.device, profile: bool) -> float:
@@ -198,6 +206,8 @@ class SingleAdapterTrainer:
     """One resident frozen base and exactly one independent adapter at a time."""
 
     def __init__(self, model_path: Path, device: torch.device, pad_id: int, *, profile: bool = False):
+        if device.type == "cuda":
+            configure_cuda_training()
         self.model_path = model_path
         self.device = device
         self.pad_id = pad_id

@@ -1,5 +1,6 @@
 import json
 import math
+import os
 import tarfile
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from soup_lora.training import (
     SingleAdapterTrainer,
     accumulate_gradients,
     attach_adapter,
+    configure_cuda_training,
     logical_batches,
     make_optimizer,
     train_logical_step,
@@ -29,6 +31,22 @@ ROWS = (
     EncodedExample((9, 10, 11, 12), (-100, -100, 11, 12)),
 )
 LORA = LoraSpec(r=4, alpha=8, targets=["q_proj", "v_proj"])
+
+
+def test_cuda_training_configuration_sets_strict_algorithms(monkeypatch):
+    monkeypatch.delenv("CUBLAS_WORKSPACE_CONFIG", raising=False)
+    deterministic = torch.are_deterministic_algorithms_enabled()
+    warn_only = torch.is_deterministic_algorithms_warn_only_enabled()
+    cudnn = torch.backends.cuda.cudnn_sdp_enabled()
+    try:
+        configure_cuda_training()
+        assert os.environ["CUBLAS_WORKSPACE_CONFIG"] == ":4096:8"
+        assert torch.are_deterministic_algorithms_enabled()
+        assert not torch.is_deterministic_algorithms_warn_only_enabled()
+        assert not torch.backends.cuda.cudnn_sdp_enabled()
+    finally:
+        torch.use_deterministic_algorithms(deterministic, warn_only=warn_only)
+        torch.backends.cuda.enable_cudnn_sdp(cudnn)
 
 
 def tiny_base():
