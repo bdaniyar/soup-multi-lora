@@ -70,32 +70,48 @@ print('Source:', COMMIT, 'snapshot:', BUNDLE_SHA, 'evidence:', RUN)
 """
 
     install = """# Resolve and install in an overlay that inherits Kaggle's CUDA Torch.
-OVERLAY = Path('/kaggle/working/.soup-phase1-env')
+OVERLAY = Path('/tmp/soup-phase1-env')
 PYTHON = OVERLAY / 'bin/python'
 if not PYTHON.exists():
-    venv.EnvBuilder(system_site_packages=True, with_pip=True).create(OVERLAY)
+    venv.EnvBuilder(system_site_packages=True, with_pip=False).create(OVERLAY)
+print(subprocess.check_output([str(PYTHON), '-m', 'pip', '--version'], text=True).strip(), flush=True)
 
 def run_stage(name, args):
     log = RUN / (name + '.log')
     env = dict(os.environ, HF_HUB_DISABLE_IMPLICIT_TOKEN='1',
                HF_HUB_DISABLE_TELEMETRY='1', PYTHONUNBUFFERED='1')
+    print('Starting', name, 'log:', log, flush=True)
     with log.open('w') as stream:
-        result = subprocess.run([str(PYTHON), *args], cwd=ROOT, env=env,
-                                stdout=stream, stderr=subprocess.STDOUT)
+        try:
+            result = subprocess.run([str(PYTHON), *args], cwd=ROOT, env=env,
+                                    stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
+                                    timeout=480)
+            code = result.returncode
+        except subprocess.TimeoutExpired:
+            print('Stage timed out after 480 seconds.', file=stream)
+            code = 124
     print(log.read_text(errors='replace')[-15000:])
-    result.check_returncode()
+    print(name, 'exit code:', code)
+    return code
 
-run_stage('install', ['scripts/install_kaggle.py', '--evidence', str(RUN / 'install.json')])
+install_code = run_stage('install', ['scripts/install_kaggle.py', '--evidence', str(RUN / 'install.json')])
 """
     compat = """# No model weights. Verifies Torch, built-in SDPA, PEFT and AdamW on both T4s.
-run_stage('compat', ['-m', 'scripts.probe_kaggle', 'compat', '--commit', COMMIT,
-                     '--evidence', str(RUN / 'compat.json')])
+compat_code = None
+if install_code == 0 and (RUN / 'install.json').is_file():
+    compat_code = run_stage('compat', ['-m', 'scripts.probe_kaggle', 'compat', '--commit', COMMIT,
+                                       '--evidence', str(RUN / 'compat.json')])
+else:
+    print('Compatibility probe skipped because the protected install failed.')
 """
     real = """# Run only after the tiny two-device check passes.
-assert json.loads((RUN / 'compat.json').read_text())['status'] == 'passed'
-run_stage('real', ['-m', 'scripts.probe_kaggle', 'real', '--commit', COMMIT,
-                   '--cache', '/kaggle/working/.soup-model-cache',
-                   '--evidence', str(RUN / 'real.json')])
+real_code = None
+if compat_code == 0 and json.loads((RUN / 'compat.json').read_text())['status'] == 'passed':
+    real_code = run_stage('real', ['-m', 'scripts.probe_kaggle', 'real', '--commit', COMMIT,
+                                   '--cache', '/kaggle/working/.soup-model-cache',
+                                   '--evidence', str(RUN / 'real.json')])
+else:
+    print('Real model probe skipped because the tiny CUDA check failed.')
 """
     finish = """# Preserve small evidence and then stop the interactive GPU session.
 import shutil
@@ -103,6 +119,7 @@ end = datetime.now(timezone.utc)
 (RUN / 'experiment.json').write_text(json.dumps({
     'source_commit': COMMIT, 'first_cell_utc': started.isoformat(), 'last_cell_utc': end.isoformat(),
     'first_to_last_cell_seconds': (end - started).total_seconds(),
+    'exit_codes': {'install': install_code, 'compat': compat_code, 'real': real_code},
 }, indent=2))
 print(shutil.make_archive(str(Path('/kaggle/working') / ('soup-phase1-' + RUN.name)), 'zip', RUN))
 """

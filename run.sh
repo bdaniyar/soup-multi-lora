@@ -5,9 +5,9 @@ cd -- "$(dirname -- "$0")"
 if [[ -n "${SOUP_KAGGLE_PYTHON:-}" ]]; then
     runner=("$SOUP_KAGGLE_PYTHON")
 elif [[ -d /kaggle/working ]]; then
-    overlay="$PWD/.local/kaggle-env"
+    overlay="${TMPDIR:-/tmp}/soup-phase1-service-env"
     if [[ ! -x "$overlay/bin/python" ]]; then
-        python -m venv --system-site-packages "$overlay"
+        python -m venv --system-site-packages --without-pip "$overlay"
     fi
     runner=("$overlay/bin/python")
     "${runner[@]}" scripts/install_kaggle.py
