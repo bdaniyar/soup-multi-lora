@@ -221,3 +221,42 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+.local/
+.env
+.venv/
+__pycache__/
+.DS_Store
+outputs/
+artifacts/
+checkpoints/
+*.safetensors
+
+# Local credentials and provider configuration
+.env.*
+!.env.example
+.kaggle/
+kaggle.json
+/.config/kaggle/
+.huggingface/
+/.config/huggingface/
+.netrc
+
+# Generated model and experiment directories at the repository root
+/hf_cache/
+/model_cache/
+/models/
+/adapters/
+/runs/
+/wandb/
+/mlruns/
+/stand-out/
+
+# macOS and archive metadata
+._*
+.AppleDouble/
+__MACOSX/
+.Spotlight-V100/
+.Trashes/
+.fseventsd/

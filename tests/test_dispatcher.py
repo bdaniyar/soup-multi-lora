@@ -1,0 +1,228 @@
+import hashlib
+import json
+import logging
+import os
+import tarfile
+from io import BytesIO
+from pathlib import Path
+from time import perf_counter, sleep
+
+from fastapi.testclient import TestClient
+
+from soup_lora.archive import ADAPTER_FILES, publish_archive
+from soup_lora.data import EncodedExample
+from soup_lora.dispatcher import DualService, Task, WaitingJobs
+from soup_lora.schema import JobRequest, JobStatus
+from soup_lora.service import Job, Work, create_service_app
+from soup_lora.worker import Assign, BootFailed, Completed, Ready, Started, Step, Stop, Stopping, WorkerEvent
+
+
+def fake_worker(config, pipe):
+    control = config.model_path
+
+    def send(payload, generation=config.generation):
+        pipe.send(WorkerEvent(generation, payload))
+
+    if config.index == 0 and config.generation == 1 and (control / "boot_failure").exists():
+        send(BootFailed("InjectedInitializationFailure"))
+        return
+
+    entered = perf_counter()
+    while (control / "hold_ready").exists() and not (control / f"ready_{config.index}").exists():
+        sleep(0.01)
+    send(Ready(os.getpid(), entered, perf_counter(), 0.01, "CPU fixture", config.visible, "frozen"))
+    while isinstance(command := pipe.recv(), Assign):
+        body = json.loads(command.payload.read_text())
+        train = body["training"]["train"]
+        rows = body["rows"]
+        total = ((len(rows) + train["batch_size"] - 1) // train["batch_size"]) * train["epochs"]
+        send(Started(command.assignment))
+        # Explicit negative controls for stale generations, IDs and out-of-order step messages.
+        send(Step(command.assignment, 1, 999.0), config.generation - 1)
+        send(Step("obsolete-assignment", 1, 999.0))
+        send(Step(command.assignment, 2, 999.0))
+
+        started = perf_counter()
+        for step in range(1, total + 1):
+            sleep(0.025)
+            send(Step(command.assignment, step, 0.125))
+            send(Step(command.assignment, step, 999.0))
+            if train["seed"] == 101 and not (control / "crashed").exists():
+                (control / "crashed").touch()
+                os._exit(47)
+        while (control / "hold_delivery").exists() and not (control / "release").exists():
+            sleep(0.01)
+        if train["seed"] == 202:
+            command.candidate.write_bytes(b"invalid tar")
+        else:
+            with open(command.candidate.parent / "adapter_config.json", "w") as output:
+                json.dump({"peft_type": "LORA", "r": body["training"]["lora"]["r"]}, output)
+            values = hashlib.sha256(json.dumps([train["seed"], rows]).encode()).digest()
+            header = json.dumps({"fixture": {"dtype": "U8", "shape": [len(values)], "data_offsets": [0, len(values)]}}).encode()
+            weights = command.candidate.parent / "adapter_model.safetensors"
+            weights.write_bytes(len(header).to_bytes(8, "little") + header + values)
+            publish_archive(command.candidate.parent, command.candidate)
+            weights.unlink()
+            (command.candidate.parent / "adapter_config.json").unlink()
+        finished = perf_counter()
+        send(Completed(
+            command.assignment, total,
+            {"started": started, "finished": finished, "total_step_seconds": finished - started},
+            1, "frozen",
+        ))
+    if isinstance(command, Stop):
+        send(Stopping())
+        if (control / "slow_exit").exists():
+            sleep(3.1)
+
+
+def prepare(job):
+    return tuple(
+        EncodedExample((1, 2), (-100, 2 + sum(ord(c) for c in row.output) % 100)) for row in job.examples
+    )
+
+
+def events(caplog, kind):
+    records = [json.loads(r.message.removeprefix("SOUP_EVENT ")) for r in caplog.records if r.message.startswith("SOUP_EVENT ")]
+    return [record for record in records if record["event"] == kind]
+
+
+def until(check, seconds=8):
+    stop = perf_counter() + seconds
+    while perf_counter() < stop:
+        result = check()
+        if result:
+            return result
+        sleep(0.02)
+    raise AssertionError("condition not reached before timeout")
+
+
+def post(client, payload, *, seed=None):
+    if seed is not None:
+        payload = {**payload, "train": {**payload["train"], "seed": seed}}
+    result = client.post("/v1/jobs", json=payload)
+    assert result.status_code == 200, result.text
+    return result.json()
+
+
+def auth(job):
+    return {"Authorization": "Bearer " + job["token"]}
+
+
+def status(client, job):
+    return client.get("/v1/jobs/" + job["job_id"], headers=auth(job)).json()
+
+
+def adapter(client, job, bearer=None):
+    return client.get("/v1/jobs/" + job["job_id"] + "/adapter", headers=auth(job if bearer is None else bearer))
+
+
+def adapter_contents(response):
+    assert response.status_code == 200
+    with tarfile.open(fileobj=BytesIO(response.content), mode="r:") as archive:
+        assert tuple(archive.getnames()) == ADAPTER_FILES
+        return archive.extractfile(ADAPTER_FILES[1]).read()
+
+
+def test_spawned_workers_readiness_parallel_delivery_and_isolation(tmp_path, payload, caplog):
+    caplog.set_level(logging.INFO, logger="soup_lora.events")
+    (tmp_path / "hold_ready").touch()
+    (tmp_path / "ready_0").touch()
+    (tmp_path / "hold_delivery").touch()
+    service = DualService(prepare, tmp_path / "artifacts", tmp_path, 0, ("0", "1"), worker_target=fake_worker)
+    with TestClient(create_service_app(service)) as client:
+        try:
+            until(lambda: len(events(caplog, "worker_ready")) == 1)
+            assert client.get("/v1/stats").status_code == 503
+            (tmp_path / "ready_1").touch()
+            until(lambda: client.get("/v1/stats").status_code == 200)
+            assert service.context.get_start_method() == "spawn"
+            workers = events(caplog, "worker_ready")
+            assert {w["visible"] for w in workers} == {"0", "1"}
+            assert len({record["pid"] for record in workers} | {os.getpid()}) == 3
+
+            first = post(client, payload)
+            second = post(client, payload, seed=8)
+            assert first["job_id"] != second["job_id"] and first["token"] != second["token"]
+            until(lambda: all(status(client, job).get("done_steps") == 4 for job in (first, second)))
+            assert status(client, first)["status"] == status(client, second)["status"] == "running"
+            assert status(client, first)["loss"] == status(client, second)["loss"] == 0.125
+            assert adapter(client, first).status_code == 409
+            assert adapter(client, second, first).status_code == 404
+            wrong = client.get("/v1/jobs/" + first["job_id"], headers=auth(second))
+            assert wrong.status_code == 404 and wrong.json() == {"detail": "job not found"}
+            assert not (tmp_path / "artifacts" / first["job_id"] / "adapter.tar").exists()
+        finally:
+            (tmp_path / "release").touch()
+
+        until(lambda: all(status(client, job)["status"] == "done" for job in (first, second)))
+        repeat = post(client, payload)
+        until(lambda: status(client, repeat)["status"] == "done")
+        assert adapter_contents(adapter(client, first)) == adapter_contents(adapter(client, repeat))
+        assert adapter_contents(adapter(client, first)) != adapter_contents(adapter(client, second))
+        completed = until(lambda: events(caplog, "job_completed") if len(events(caplog, "job_completed")) == 3 else None)
+        a, b = (next(event for event in completed if event["job_id"] == x["job_id"]) for x in (first, second))
+        assert {a["worker"], b["worker"]} == {0, 1}
+        assert max(a["training"]["started"], b["training"]["started"]) < min(a["training"]["finished"], b["training"]["finished"])
+        assert all(event["steps"] == 4 and event["model_load_count"] == 1 for event in completed)
+
+    assert not service.supervisor.is_alive()
+    stopped = events(caplog, "worker_stopped")
+    assert len(stopped) == 2
+    assert all(record["exit_code"] == 0 and record["stop_acknowledged"] for record in stopped)
+    assert all(slot.process is None for slot in service.slots)
+
+
+def test_worker_death_replays_and_invalid_delivery_fails(tmp_path, payload, caplog):
+    caplog.set_level(logging.INFO, logger="soup_lora.events")
+    service = DualService(prepare, tmp_path / "artifacts", tmp_path, 0, ("0", "1"), worker_target=fake_worker)
+    with TestClient(create_service_app(service)) as client:
+        until(lambda: client.get("/v1/stats").status_code == 200)
+        interrupted = post(client, payload, seed=101)
+        until(lambda: status(client, interrupted)["status"] == "done")
+        assert status(client, interrupted)["done_steps"] == 4
+        assert (tmp_path / "crashed").exists()
+        assert any(e["job_id"] == interrupted["job_id"] for e in events(caplog, "job_requeued"))
+        until(lambda: client.get("/v1/stats").status_code == 200)
+        assert any(e["generation"] == 2 for e in events(caplog, "worker_ready"))
+
+        invalid = post(client, payload, seed=202)
+        until(lambda: status(client, invalid)["status"] == "failed")
+        assert adapter(client, invalid).status_code == 409
+        tries = [e["attempt"] for e in events(caplog, "job_assigned") if e["job_id"] == invalid["job_id"]]
+        assert tries == [1, 2]
+        assert not (tmp_path / "artifacts" / invalid["job_id"] / "adapter.tar").exists()
+        valid = post(client, payload)
+        until(lambda: status(client, valid)["status"] == "done")
+
+
+def test_initialization_failure_gets_one_replacement(tmp_path, caplog):
+    caplog.set_level(logging.INFO, logger="soup_lora.events")
+    (tmp_path / "boot_failure").touch()
+    service = DualService(prepare, tmp_path, tmp_path, 0, ("0", "1"), worker_target=fake_worker)
+    with TestClient(create_service_app(service)) as client:
+        until(lambda: client.get("/v1/stats").status_code == 200)
+        assert any(e["reason"] == "initialization:InjectedInitializationFailure" for e in events(caplog, "worker_stopped"))
+        assert any(e["index"] == 0 and e["generation"] == 2 for e in events(caplog, "worker_ready"))
+
+
+def test_slow_acknowledged_shutdown_exits_without_signals(tmp_path, caplog):
+    caplog.set_level(logging.INFO, logger="soup_lora.events")
+    (tmp_path / "slow_exit").touch()
+    service = DualService(prepare, tmp_path, tmp_path, 0, ("0", "1"), worker_target=fake_worker)
+    with TestClient(create_service_app(service)) as client:
+        until(lambda: client.get("/v1/stats").status_code == 200)
+    stopped = events(caplog, "worker_stopped")
+    assert len(stopped) == 2
+    assert all(item["stop_acknowledged"] and item["exit_code"] == 0 for item in stopped)
+
+
+def test_fast_priority_bounded_with_fifo_per_tier(payload):
+    jobs = WaitingJobs()
+    for i, tier in enumerate(["batch", "fast", "fast", "fast", "fast", "batch"]):
+        job = Job(str(i), b"token", Path("staged"),
+                  JobStatus(status="queued", done_steps=0, total_steps=4, loss=None, done_at=None))
+        request = JobRequest.model_validate({**payload, "tier": tier})
+        jobs.put(Task(Work(job, request, ())))
+    assert [jobs.take().work.job.job_id for _ in range(6)] == ["1", "2", "3", "0", "4", "5"]
+    assert jobs.take() is None

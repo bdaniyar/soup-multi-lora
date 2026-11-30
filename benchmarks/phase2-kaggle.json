@@ -1,0 +1,1750 @@
+{
+  "source_commit": "b257bb4320a834b9ebe25fe00515da926a6c217d",
+  "source_zip_sha256": "a00bbf222b014a8e99fada20714ffe3afeae4a4832a15b5de18bbff4b6581214",
+  "notebook": {
+    "url": "https://www.kaggle.com/code/dnaiyarbbb/soup-multi-lora-phase-2-verification/edit",
+    "private_verified": true,
+    "saved_version": null
+  },
+  "status": "passed",
+  "model": "Qwen/Qwen3-0.6B",
+  "model_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "attempts": [
+    {
+      "started_utc": "2026-11-30T07:20:31.543Z",
+      "result": "Kaggle blocked startup at its one-interactive-GPU-session cap"
+    },
+    {
+      "started_utc": "2026-11-30T07:21:38.232Z",
+      "first_cell_utc": "2026-11-30T07:22:22.700840Z",
+      "result": "dual HTTP workload completed; experiment script exited with an error before the single-device comparison appeared in the notebook output"
+    }
+  ],
+  "cold": {
+    "ready_seconds": 85.205,
+    "resolution_seconds": 6.404986739999998,
+    "installation_seconds": 23.44170989700001,
+    "model_acquisition_seconds": 3.810134664000003,
+    "tokenizer_seconds": 0.8484330160000013,
+    "coordinator": {
+      "event": "coordinator_started",
+      "at": 202.167152013,
+      "pid": 101,
+      "cuda_initialized": false
+    },
+    "workers": [
+      {
+        "event": "worker_ready",
+        "at": 220.229339807,
+        "index": 0,
+        "generation": 1,
+        "pid": 213,
+        "device": "cuda:0",
+        "visible": "0",
+        "gpu_name": "Tesla T4",
+        "gpu_uuid": "76004c9b-d52d-3207-dcda-10e2c8143cfe",
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "spawn_seconds": 0.18662460099997702,
+        "load_seconds": 2.894159263000006,
+        "model_loaded_at": 216.304091895
+      },
+      {
+        "event": "worker_ready",
+        "at": 220.208607056,
+        "index": 1,
+        "generation": 1,
+        "pid": 214,
+        "device": "cuda:1",
+        "visible": "1",
+        "gpu_name": "Tesla T4",
+        "gpu_uuid": "eff799e8-0c04-f764-6332-9e85684bb5ca",
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "spawn_seconds": 0.13901184799999555,
+        "load_seconds": 2.8449642530000006,
+        "model_loaded_at": 216.254847485
+      }
+    ]
+  },
+  "environment": {
+    "python": "3.13.16",
+    "packages": {
+      "accelerate": "1.16.0",
+      "fastapi": "0.165.0",
+      "huggingface-hub": "1.31.0",
+      "peft": "0.22.0",
+      "pydantic": "2.13.4",
+      "safetensors": "0.8.0",
+      "soup-cli": "0.78.0",
+      "tokenizers": "0.23.1",
+      "torch": "2.11.0+cu130",
+      "torchao": "0.10.0",
+      "transformers": "5.16.1",
+      "uvicorn": "0.55.0"
+    }
+  },
+  "dual": {
+    "completed_jobs_observed_in_notebook": 6,
+    "completed_jobs_in_live_log": [
+      {
+        "event": "job_completed",
+        "at": 228.298973988,
+        "job_id": "a94c977353eda0c66a2f7901975b4798",
+        "worker": 0,
+        "generation": 1,
+        "pid": 213,
+        "steps": 8,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 220.524172933,
+          "finished": 224.189169842,
+          "total_step_seconds": 3.663866651999996,
+          "max_step_seconds": 2.1701309040000183,
+          "export_seconds": 0.08212248499998509,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 2664800256,
+          "peak_reserved_bytes": 2776629248,
+          "max_encoded_tokens": 83
+        }
+      },
+      {
+        "event": "job_completed",
+        "at": 228.340969092,
+        "job_id": "c258c6e12bce79bfbf3e872365c19a0d",
+        "worker": 1,
+        "generation": 1,
+        "pid": 214,
+        "steps": 8,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 220.553848003,
+          "finished": 224.199701846,
+          "total_step_seconds": 3.6446942430000036,
+          "max_step_seconds": 2.140435021000002,
+          "export_seconds": 0.0777645989999769,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 2684573184,
+          "peak_reserved_bytes": 2910846976,
+          "max_encoded_tokens": 84
+        }
+      },
+      {
+        "event": "job_completed",
+        "at": 234.316137489,
+        "job_id": "f364b474f140c2e3f3f8b3bf62f99876",
+        "worker": 0,
+        "generation": 1,
+        "pid": 213,
+        "steps": 8,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 228.62799518,
+          "finished": 230.144534266,
+          "total_step_seconds": 1.5154210079999757,
+          "max_step_seconds": 0.21013776600000256,
+          "export_seconds": 0.07736455700000988,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 2673960448,
+          "peak_reserved_bytes": 3405774848,
+          "max_encoded_tokens": 84
+        }
+      },
+      {
+        "event": "job_completed",
+        "at": 234.39896641,
+        "job_id": "4b7179eca5d7c1c45a10d7af047e90b6",
+        "worker": 1,
+        "generation": 1,
+        "pid": 214,
+        "steps": 8,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 228.688100581,
+          "finished": 230.24062337,
+          "total_step_seconds": 1.5514615260000255,
+          "max_step_seconds": 0.22120275000000333,
+          "export_seconds": 0.0775216950000015,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 2681009664,
+          "peak_reserved_bytes": 2929721344,
+          "max_encoded_tokens": 83
+        }
+      }
+    ],
+    "train_overlap_seconds_observed_in_live_log": [
+      3.6353218389999995,
+      1.4564336850000075
+    ],
+    "train_overlap_seconds_lower_bound": 5.091755524000007
+  },
+  "single_device_comparison": "verified in phase2_1_final_run",
+  "peft_reload": "12 of 12 verified in phase2_1_final_run",
+  "same_worker_repeat": "zero weight and held-out loss deltas in phase2_1_final_run",
+  "quota": {
+    "before_run_hours_remaining_displayed": 28,
+    "last_observed_phase2_session_state": "draft off after recovering attempt 1",
+    "stop_confirmed": true
+  },
+  "raw_live_log": {
+    "path": ".local/phase2/attempt-1-live/dual-service.log",
+    "sha256": "43d71210d17bb201a333ff404f7cf9999e0cddab3ac6f95bdbfd383034bae60b"
+  },
+  "evidence_zip_name_seen_in_editor": "soup-phase2-20261130T072222.700840Z.zip",
+  "official_stand": "not run",
+  "recovered_attempt_1": {
+    "hardware": [
+      "0, GPU-76004c9b-d52d-3207-dcda-10e2c8143cfe, Tesla T4, 15360 MiB, 580.178.04",
+      "1, GPU-eff799e8-0c04-f764-6332-9e85684bb5ca, Tesla T4, 15360 MiB, 580.178.04"
+    ],
+    "driver_result": "failed",
+    "driver_error": {
+      "type": "AssertionError",
+      "message": ""
+    },
+    "failure_check": "scripts/phase2_experiment.py:250 required two zero exit codes",
+    "worker_shutdown": [
+      {
+        "event": "worker_stopped",
+        "at": 249.145227199,
+        "index": 0,
+        "generation": 1,
+        "pid": 213,
+        "reason": "shutdown",
+        "exit_code": -15
+      },
+      {
+        "event": "worker_stopped",
+        "at": 249.484842698,
+        "index": 1,
+        "generation": 1,
+        "pid": 214,
+        "reason": "shutdown",
+        "exit_code": -15
+      }
+    ],
+    "driver_wall_seconds": 114.537429734,
+    "notebook": {
+      "commit": "b257bb4320a834b9ebe25fe00515da926a6c217d",
+      "source_zip_sha256": "a00bbf222b014a8e99fada20714ffe3afeae4a4832a15b5de18bbff4b6581214",
+      "exit_code": 1,
+      "first_cell_utc": "2026-11-30T07:22:22.700840+00:00",
+      "last_cell_utc": "2026-11-30T07:24:17.437829+00:00",
+      "first_to_last_cell_seconds": 114.736989
+    },
+    "jobs": {
+      "A": {
+        "event": "job_completed",
+        "at": 228.298973988,
+        "job_id": "a94c977353eda0c66a2f7901975b4798",
+        "worker": 0,
+        "generation": 1,
+        "pid": 213,
+        "steps": 8,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 220.524172933,
+          "finished": 224.189169842,
+          "total_step_seconds": 3.663866651999996,
+          "max_step_seconds": 2.1701309040000183,
+          "export_seconds": 0.08212248499998509,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 2664800256,
+          "peak_reserved_bytes": 2776629248,
+          "max_encoded_tokens": 83
+        }
+      },
+      "B": {
+        "event": "job_completed",
+        "at": 228.340969092,
+        "job_id": "c258c6e12bce79bfbf3e872365c19a0d",
+        "worker": 1,
+        "generation": 1,
+        "pid": 214,
+        "steps": 8,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 220.553848003,
+          "finished": 224.199701846,
+          "total_step_seconds": 3.6446942430000036,
+          "max_step_seconds": 2.140435021000002,
+          "export_seconds": 0.0777645989999769,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 2684573184,
+          "peak_reserved_bytes": 2910846976,
+          "max_encoded_tokens": 84
+        }
+      },
+      "C": {
+        "event": "job_completed",
+        "at": 234.316137489,
+        "job_id": "f364b474f140c2e3f3f8b3bf62f99876",
+        "worker": 0,
+        "generation": 1,
+        "pid": 213,
+        "steps": 8,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 228.62799518,
+          "finished": 230.144534266,
+          "total_step_seconds": 1.5154210079999757,
+          "max_step_seconds": 0.21013776600000256,
+          "export_seconds": 0.07736455700000988,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 2673960448,
+          "peak_reserved_bytes": 3405774848,
+          "max_encoded_tokens": 84
+        }
+      },
+      "D": {
+        "event": "job_completed",
+        "at": 234.39896641,
+        "job_id": "4b7179eca5d7c1c45a10d7af047e90b6",
+        "worker": 1,
+        "generation": 1,
+        "pid": 214,
+        "steps": 8,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 228.688100581,
+          "finished": 230.24062337,
+          "total_step_seconds": 1.5514615260000255,
+          "max_step_seconds": 0.22120275000000333,
+          "export_seconds": 0.0775216950000015,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 2681009664,
+          "peak_reserved_bytes": 2929721344,
+          "max_encoded_tokens": 83
+        }
+      },
+      "repeat": {
+        "event": "job_completed",
+        "at": 240.498821885,
+        "job_id": "0fd35915a21e5d225ff1315194767e65",
+        "worker": 0,
+        "generation": 1,
+        "pid": 213,
+        "steps": 8,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 234.700900568,
+          "finished": 236.373673978,
+          "total_step_seconds": 1.6715616620000162,
+          "max_step_seconds": 0.25499294900001246,
+          "export_seconds": 0.07241183299998966,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 2664800256,
+          "peak_reserved_bytes": 3405774848,
+          "max_encoded_tokens": 83
+        }
+      },
+      "r64-long": {
+        "event": "job_completed",
+        "at": 244.836208056,
+        "job_id": "d983fb981aac2f2371e5439e050a3010",
+        "worker": 1,
+        "generation": 1,
+        "pid": 214,
+        "steps": 4,
+        "model_load_count": 1,
+        "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+        "training": {
+          "started": 235.466374522,
+          "finished": 240.218844802,
+          "total_step_seconds": 4.751967242000006,
+          "max_step_seconds": 1.2375045660000126,
+          "export_seconds": 0.6083283629999983,
+          "retries": 0,
+          "oom_retries": 0,
+          "peak_allocated_bytes": 7398323200,
+          "peak_reserved_bytes": 8124366848,
+          "max_encoded_tokens": 836
+        }
+      }
+    },
+    "optimizer_steps": 44,
+    "model_loads_per_pid": {
+      "213": 1,
+      "214": 1
+    },
+    "training_overlap_seconds_by_wave": [
+      3.6353218389999995,
+      1.4564336850000075,
+      0.9072994560000041
+    ],
+    "training_overlap_seconds": 5.999054980000011,
+    "raw_artifacts": [
+      {
+        "path": ".local/phase2/attempt-1/driver.log",
+        "sha256": "71e65f8cfedc4f6dffb90f87d6a1e49e5125acdd2a4a315fe922a1029c228200"
+      },
+      {
+        "path": ".local/phase2/attempt-1/dual-service.log",
+        "sha256": "c8970007a82ee15f266bae1f2bd1b05a3cc668a5838a59e6fde08f0c9e7bc9cd"
+      },
+      {
+        "path": ".local/phase2/attempt-1/notebook.json",
+        "sha256": "9e3eb3864301a34904280c7e1e32efa920095e04004c27024b53d963baf158b8"
+      },
+      {
+        "path": ".local/phase2/attempt-1/phase2.json",
+        "sha256": "f79acfa4d012cc4c7a72745345c2498420df9ab1fb89a755b7a3a6717cfb4996"
+      },
+      {
+        "path": ".local/phase2/attempt-1/soup-multi-lora-phase-2-verification.ipynb",
+        "sha256": "7f512c917fa3bda25dcaea7d6011b5ef9b884d11591c24cc2e1d2108cf44b221"
+      },
+      {
+        "path": ".local/phase2/attempt-1/soup-phase2-20261130T072222.700840Z.zip",
+        "sha256": "bedf4ea2d3d47bd1e5b4665742262959bb39c90746c494ae25a8856b7a4d4b58"
+      },
+      {
+        "path": ".local/phase2/attempt-1/source.json",
+        "sha256": "3c321d28de6e78d0be575a4ec489bf2d4d8b2eb438ceccf05dd0f34933f02f12"
+      }
+    ],
+    "session": {
+      "stop_clicked_utc": "2026-11-30T08:02:20.130Z",
+      "stop_verified": true,
+      "last_displayed_running_minutes": 39,
+      "quota_display": "01:10 / 30 hrs",
+      "billed_duration_seconds": null
+    }
+  },
+  "phase2_1_draft_attempt": {
+    "source_commit": "d4b5767609af943f8ca41bda0778bbbd9a99f663",
+    "source_zip_sha256": "f28396c17be161cde97aae72b518e676f9038bde074228e05287b19e333e12aa",
+    "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebookcda46911a3/edit",
+    "run_requested_utc": "2026-11-30T08:22:45.136Z",
+    "source_cell_utc": "2026-11-30T08:23:07.663463Z",
+    "status": "failed",
+    "failed_check": "same-worker duplicate parity",
+    "driver_wall_seconds": 168.97017812800001,
+    "dual": {
+      "cold_ready_seconds": 72.162439923,
+      "makespan_seconds": 22.681822393000004,
+      "training_overlap_seconds": 5.061634277999985,
+      "delivered_jobs": 6,
+      "optimizer_steps": 44,
+      "jobs_per_wall_hour": 952.3044324104278,
+      "allocated_device_hours": 0.012601012440555557,
+      "jobs_per_allocated_device_hour": 476.1522162052139,
+      "active_device_hours": 0.012601012440555557,
+      "jobs_per_active_device_hour": 476.1522162052139
+    },
+    "single": {
+      "warm_ready_seconds": 16.24355115900002,
+      "makespan_seconds": 36.938137496000024,
+      "delivered_jobs": 6,
+      "optimizer_steps": 44,
+      "jobs_per_wall_hour": 584.7614813372502,
+      "allocated_device_hours": 0.02052118749777779,
+      "jobs_per_allocated_device_hour": 292.3807406686251,
+      "active_device_hours": 0.010260593748888895,
+      "jobs_per_active_device_hour": 584.7614813372502
+    },
+    "assertions_reached_before_failure": [
+      "all dual and sequential service checks",
+      "standard PEFT reload of 12 adapters, exact archive names, shapes and values, and finite held-out losses"
+    ],
+    "artifacts": {
+      "notebook": ".local/phase2/attempt-2/notebookcda46911a3.ipynb",
+      "notebook_sha256": "50b8c91e44e1b63adbe0666ea94de5814ce2b3644851da4e250a643840fef352",
+      "cell_output": ".local/phase2/attempt-2/cell-output.txt",
+      "unretrieved_archive": "soup-phase2-20261130T082307.663463Z.zip"
+    },
+    "session": {
+      "observed_draft_off": true,
+      "quota_display_start": "01:50 / 30 hrs",
+      "quota_display_before_next_save": "02:33 / 30 hrs",
+      "exact_billed_time_known": false
+    },
+    "wall_speedup": 1.6285348177049372,
+    "unavailable_exact_metrics": [
+      "API status latency",
+      "matched-layout numeric deltas",
+      "same-seed numeric deltas",
+      "retry-specific PID and VRAM readings"
+    ]
+  },
+  "phase2_1_saved_rerun": {
+    "version": 1,
+    "version_id": 376249967,
+    "url": "https://www.kaggle.com/code/dnaiyarbbb/notebookcda46911a3?scriptVersionId=376249967",
+    "private": true,
+    "commit_requested_utc": "2026-11-30T14:38:42.492Z",
+    "last_observed_status": "cancelled_before_execution",
+    "last_observed_output_bytes": 0,
+    "interactive_draft_off": true,
+    "benchmark_source_commit": "d4b5767609af943f8ca41bda0778bbbd9a99f663",
+    "reason": "obsolete CUDA settings superseded by a measured strict-mode fix"
+  },
+  "phase2_1_determinism_probe": {
+    "torch": "2.11.0+cu130",
+    "device": "Tesla T4",
+    "model_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "model_loads": 1,
+    "cublas_workspace_config": ":4096:8",
+    "initial_adapter_sha256": [
+      "dd07bdab6af8d2f9b557b909c90bb5030fa8a09dadb34abc74ccb960a0e431c4",
+      "c7bc1594cf9986138b472e151693f8922edc1036bd9fd8e485d881d0d03d8930",
+      "dd07bdab6af8d2f9b557b909c90bb5030fa8a09dadb34abc74ccb960a0e431c4"
+    ],
+    "repeats": {
+      "default": {
+        "adjacent": {
+          "weight_max_abs": 0.0006707720458507538,
+          "loss_max_abs": 0.002580404281616211
+        },
+        "after_other_job": {
+          "weight_max_abs": 0.000566801056265831,
+          "loss_max_abs": 0.00198519229888916
+        },
+        "losses": [
+          [
+            4.431828022003174,
+            3.677170991897583,
+            3.070131778717041,
+            2.6069130897521973,
+            2.096184015274048,
+            1.671612024307251,
+            1.207666039466858,
+            0.8674669861793518
+          ],
+          [
+            4.431828022003174,
+            3.6777234077453613,
+            3.067551374435425,
+            2.6051671504974365,
+            2.0946316719055176,
+            1.6700141429901123,
+            1.2051637172698975,
+            0.8653120994567871
+          ],
+          [
+            4.444192886352539,
+            3.406672716140747,
+            2.44181489944458,
+            1.7471846342086792,
+            1.1617302894592285,
+            0.6454535126686096,
+            0.28618454933166504,
+            0.1194366067647934
+          ],
+          [
+            4.431828022003174,
+            3.676825523376465,
+            3.0697600841522217,
+            2.605423927307129,
+            2.0957462787628174,
+            1.6711422204971313,
+            1.2056808471679688,
+            0.8668644428253174
+          ]
+        ]
+      },
+      "strict": {
+        "adjacent": {
+          "weight_max_abs": 0.0,
+          "loss_max_abs": 0.0
+        },
+        "after_other_job": {
+          "weight_max_abs": 0.0,
+          "loss_max_abs": 0.0
+        },
+        "losses": [
+          [
+            4.431828022003174,
+            3.678248167037964,
+            3.069453716278076,
+            2.6074676513671875,
+            2.0960943698883057,
+            1.6704127788543701,
+            1.2059816122055054,
+            0.8662602305412292
+          ],
+          [
+            4.431828022003174,
+            3.678248167037964,
+            3.069453716278076,
+            2.6074676513671875,
+            2.0960943698883057,
+            1.6704127788543701,
+            1.2059816122055054,
+            0.8662602305412292
+          ],
+          [
+            4.444192886352539,
+            3.406672716140747,
+            2.4429731369018555,
+            1.746894359588623,
+            1.1614701747894287,
+            0.645178496837616,
+            0.2872099280357361,
+            0.11982294172048569
+          ],
+          [
+            4.431828022003174,
+            3.678248167037964,
+            3.069453716278076,
+            2.6074676513671875,
+            2.0960943698883057,
+            1.6704127788543701,
+            1.2059816122055054,
+            0.8662602305412292
+          ]
+        ]
+      }
+    },
+    "source": {
+      "commit": "aa13d7d4c754aa6441c84e4e5c72978515ed47d3",
+      "status": "measured",
+      "source_zip_sha256": "45f45baa6d3c755eca0f3d1c95b1a989b7fe50b2bc794c24771ef4cad7d0a5b7",
+      "first_to_last_cell_seconds": 89.522094
+    },
+    "session": {
+      "run_requested_utc": "2026-11-30T14:55:45.325Z",
+      "stop_requested_utc": "2026-11-30T14:58:18.716Z",
+      "draft_off_verified": true
+    },
+    "raw_evidence": [
+      {
+        "path": ".local/phase2/repeat-probe/install.log",
+        "sha256": "178039e8b7e5c5d33a181bdb77324b507170a3ab47500dd4a217d283d9d4462b"
+      },
+      {
+        "path": ".local/phase2/repeat-probe/notebook.json",
+        "sha256": "3a63148910940aa66f5acacfe65c762710fefc03e8f106f00ffce47d3839af99"
+      },
+      {
+        "path": ".local/phase2/repeat-probe/repeat.json",
+        "sha256": "77971773213a5c4dce07a036aac8c14dbeb7f1fa28401dcc232a019c6611bba3"
+      },
+      {
+        "path": ".local/phase2/repeat-probe/repeat.log",
+        "sha256": "bb519eec6f0637cb98dbf596077fc6d2578e1afb2fd35b1c670908eb8c730b79"
+      },
+      {
+        "path": ".local/phase2/repeat-probe/soup-phase2-repeat-20261130T145612.275451Z.zip",
+        "sha256": "63e8c29533e67b0752badace43e410800baf3c2612c665a6b5b84bdfa7b1fc64"
+      },
+      {
+        "path": ".local/phase2/repeat-probe/source.json",
+        "sha256": "3438ca978e3a92463810787037f6c8749a13c82527ca51ea433a7dc9f751ac1b"
+      }
+    ]
+  },
+  "phase2_1_final_run": {
+    "commit": "f8048955dc0fb33d922d8ed2b01b427dc6bf0367",
+    "model": "Qwen/Qwen3-0.6B",
+    "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "status": "passed",
+    "hardware": [
+      "0, GPU-32e1aa76-e10b-23ce-d516-8ee0c59ce1fa, Tesla T4, 15360 MiB, 580.178.04",
+      "1, GPU-99f0d6e3-c714-a041-f611-7c4f90fedf08, Tesla T4, 15360 MiB, 580.178.04"
+    ],
+    "dual": {
+      "mode": "dual",
+      "cold": true,
+      "ready_seconds": 82.91645413199998,
+      "checks": {
+        "one_model_load_per_job": true,
+        "same_frozen_base_across_jobs": true,
+        "no_orphan_processes": true,
+        "gpu_memory_released": true,
+        "expected_devices": true,
+        "independent_workers": true,
+        "independent_gpus": true,
+        "tesla_t4_workers": true,
+        "same_initial_base": true,
+        "coordinator_cpu_only": true,
+        "readiness_after_both": true,
+        "graceful_worker_shutdown": true,
+        "training_overlap": true,
+        "worker_reuse": true,
+        "duplicate_on_same_worker": true
+      },
+      "readiness_503_count": 199,
+      "model_acquisition": [
+        {
+          "event": "model_acquisition",
+          "at": 221.714470099,
+          "seconds": 3.994347575000006,
+          "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+          "contents": "model"
+        }
+      ],
+      "tokenizer": [
+        {
+          "event": "tokenizer_ready",
+          "at": 252.311908367,
+          "seconds": 0.6750011720000089,
+          "pid": 85
+        }
+      ],
+      "workers": [
+        {
+          "event": "worker_ready",
+          "at": 268.900889889,
+          "index": 1,
+          "generation": 1,
+          "pid": 218,
+          "device": "cuda:1",
+          "visible": "1",
+          "gpu_name": "Tesla T4",
+          "gpu_uuid": "99f0d6e3-c714-a041-f611-7c4f90fedf08",
+          "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+          "spawn_seconds": 0.15221299099999896,
+          "load_seconds": 2.818303278999963,
+          "model_loaded_at": 265.083714554
+        },
+        {
+          "event": "worker_ready",
+          "at": 268.921333297,
+          "index": 0,
+          "generation": 1,
+          "pid": 217,
+          "device": "cuda:0",
+          "visible": "0",
+          "gpu_name": "Tesla T4",
+          "gpu_uuid": "32e1aa76-e10b-23ce-d516-8ee0c59ce1fa",
+          "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+          "spawn_seconds": 0.15884587100001113,
+          "load_seconds": 2.814423280000028,
+          "model_loaded_at": 265.079838271
+        }
+      ],
+      "reference": [],
+      "worker_shutdown": [
+        {
+          "event": "worker_stopped",
+          "at": 298.595898719,
+          "index": 0,
+          "generation": 1,
+          "pid": 217,
+          "reason": "shutdown",
+          "exit_code": 0,
+          "stop_acknowledged": true
+        },
+        {
+          "event": "worker_stopped",
+          "at": 298.596186852,
+          "index": 1,
+          "generation": 1,
+          "pid": 218,
+          "reason": "shutdown",
+          "exit_code": 0,
+          "stop_acknowledged": true
+        }
+      ],
+      "shutdown": {
+        "seconds": 4.473348763999979,
+        "exit_code": -15,
+        "pids_checked": [
+          85,
+          217,
+          218
+        ],
+        "alive_after": [],
+        "gpu_used_mib_before": {
+          "GPU-32e1aa76-e10b-23ce-d516-8ee0c59ce1fa": 0,
+          "GPU-99f0d6e3-c714-a041-f611-7c4f90fedf08": 0
+        },
+        "gpu_used_mib_after": {
+          "GPU-32e1aa76-e10b-23ce-d516-8ee0c59ce1fa": 0,
+          "GPU-99f0d6e3-c714-a041-f611-7c4f90fedf08": 0
+        }
+      },
+      "coordinator": [
+        {
+          "event": "coordinator_started",
+          "at": 252.32809727,
+          "pid": 85,
+          "cuda_initialized": false
+        }
+      ],
+      "jobs": {
+        "B": {
+          "job_id": "32598ef7b73be0d6ae4852194719fcb4",
+          "tier": "batch",
+          "seed": 209,
+          "rank": 8,
+          "max_len": 128,
+          "examples": 32,
+          "batch_size": 4,
+          "target_modules": [
+            "q_proj",
+            "v_proj"
+          ],
+          "learning_rate": 0.0002,
+          "expected_steps": 8,
+          "post_seconds": 0.07413349000000835,
+          "observed_running_at": 269.023190322,
+          "committed_steps": 8,
+          "final_loss": 1.0440096855163574,
+          "tar_bytes": 4608000,
+          "download_seconds": 0.015100005000022065,
+          "received_at": 277.246561304,
+          "worker": {
+            "event": "job_completed",
+            "at": 277.191504796,
+            "job_id": "32598ef7b73be0d6ae4852194719fcb4",
+            "worker": 0,
+            "generation": 1,
+            "pid": 217,
+            "steps": 8,
+            "model_load_count": 1,
+            "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+            "training": {
+              "started": 269.157936068,
+              "finished": 273.227513375,
+              "total_step_seconds": 4.068812791000084,
+              "max_step_seconds": 2.434739902999979,
+              "export_seconds": 0.06926765600002227,
+              "retries": 0,
+              "oom_retries": 0,
+              "peak_allocated_bytes": 2728445440,
+              "peak_reserved_bytes": 2944401408,
+              "min_encoded_tokens": 81,
+              "max_encoded_tokens": 84,
+              "max_physical_examples": 4,
+              "step_seconds": [
+                2.434739902999979,
+                0.27498695000002726,
+                0.22369274099997938,
+                0.26409021400002075,
+                0.2338857590000316,
+                0.21331849400002056,
+                0.20917408600001863,
+                0.214924644000007
+              ]
+            }
+          }
+        },
+        "A": {
+          "job_id": "8f6e20842f18c84e553d39e1205de499",
+          "tier": "fast",
+          "seed": 108,
+          "rank": 8,
+          "max_len": 128,
+          "examples": 32,
+          "batch_size": 4,
+          "target_modules": [
+            "q_proj",
+            "v_proj"
+          ],
+          "learning_rate": 0.0002,
+          "expected_steps": 8,
+          "post_seconds": 0.05328168800002686,
+          "committed_steps": 8,
+          "final_loss": 0.8662602305412292,
+          "tar_bytes": 4608000,
+          "download_seconds": 0.016720384999985072,
+          "received_at": 277.270528752,
+          "worker": {
+            "event": "job_completed",
+            "at": 277.21272599,
+            "job_id": "8f6e20842f18c84e553d39e1205de499",
+            "worker": 1,
+            "generation": 1,
+            "pid": 218,
+            "steps": 8,
+            "model_load_count": 1,
+            "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+            "training": {
+              "started": 269.226930154,
+              "finished": 273.240661965,
+              "total_step_seconds": 4.012949204000051,
+              "max_step_seconds": 2.3651919449999923,
+              "export_seconds": 0.06679809999997133,
+              "retries": 0,
+              "oom_retries": 0,
+              "peak_allocated_bytes": 2716062208,
+              "peak_reserved_bytes": 2789212160,
+              "min_encoded_tokens": 80,
+              "max_encoded_tokens": 83,
+              "max_physical_examples": 4,
+              "step_seconds": [
+                2.3651919449999923,
+                0.23437353600002098,
+                0.27578236499999775,
+                0.22896983399999726,
+                0.23366917800001374,
+                0.21995927599999732,
+                0.24110925500002622,
+                0.21389381500000582
+              ]
+            }
+          }
+        },
+        "C": {
+          "job_id": "58a4703a003c2173c3f77ba29466652e",
+          "tier": "fast",
+          "seed": 307,
+          "rank": 16,
+          "max_len": 128,
+          "examples": 32,
+          "batch_size": 4,
+          "target_modules": [
+            "q_proj",
+            "v_proj"
+          ],
+          "learning_rate": 0.0002,
+          "expected_steps": 8,
+          "post_seconds": 0.05199121099997228,
+          "committed_steps": 8,
+          "final_loss": 0.11982294172048569,
+          "tar_bytes": 9195520,
+          "download_seconds": 0.03336228400002028,
+          "received_at": 283.293106818,
+          "worker": {
+            "event": "job_completed",
+            "at": 283.243647786,
+            "job_id": "58a4703a003c2173c3f77ba29466652e",
+            "worker": 0,
+            "generation": 1,
+            "pid": 217,
+            "steps": 8,
+            "model_load_count": 1,
+            "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+            "training": {
+              "started": 277.45987396,
+              "finished": 279.278573092,
+              "total_step_seconds": 1.8179745149999462,
+              "max_step_seconds": 0.2584939630000349,
+              "export_seconds": 0.08172057900003438,
+              "retries": 0,
+              "oom_retries": 0,
+              "peak_allocated_bytes": 2724460032,
+              "peak_reserved_bytes": 2963275776,
+              "min_encoded_tokens": 81,
+              "max_encoded_tokens": 84,
+              "max_physical_examples": 4,
+              "step_seconds": [
+                0.2584939630000349,
+                0.2201925609999762,
+                0.2225424889999772,
+                0.2170322789999659,
+                0.22894729400002234,
+                0.22007787299997972,
+                0.21544012200001816,
+                0.2352479339999718
+              ]
+            }
+          }
+        },
+        "D": {
+          "job_id": "bade4dc0daef63597cb76c1659f7a63e",
+          "tier": "batch",
+          "seed": 401,
+          "rank": 16,
+          "max_len": 128,
+          "examples": 32,
+          "batch_size": 4,
+          "target_modules": [
+            "q_proj",
+            "v_proj"
+          ],
+          "learning_rate": 0.0002,
+          "expected_steps": 8,
+          "post_seconds": 0.0551151010000126,
+          "committed_steps": 8,
+          "final_loss": 0.08742444962263107,
+          "tar_bytes": 9195520,
+          "download_seconds": 0.03563467699996181,
+          "received_at": 283.339999477,
+          "worker": {
+            "event": "job_completed",
+            "at": 283.266349321,
+            "job_id": "bade4dc0daef63597cb76c1659f7a63e",
+            "worker": 1,
+            "generation": 1,
+            "pid": 218,
+            "steps": 8,
+            "model_load_count": 1,
+            "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+            "training": {
+              "started": 277.51517022,
+              "finished": 279.311322599,
+              "total_step_seconds": 1.7953858170000672,
+              "max_step_seconds": 0.2411961870000141,
+              "export_seconds": 0.07044161599998233,
+              "retries": 0,
+              "oom_retries": 0,
+              "peak_allocated_bytes": 2730426880,
+              "peak_reserved_bytes": 2808086528,
+              "min_encoded_tokens": 80,
+              "max_encoded_tokens": 83,
+              "max_physical_examples": 4,
+              "step_seconds": [
+                0.22578698900002792,
+                0.2411961870000141,
+                0.21264953700000433,
+                0.22294940000000452,
+                0.21879463400000532,
+                0.21595168900000772,
+                0.2172668389999899,
+                0.24079054200001337
+              ]
+            }
+          }
+        },
+        "r64-long": {
+          "job_id": "9d7fc887184acec14369c088532e731e",
+          "tier": "batch",
+          "seed": 509,
+          "rank": 64,
+          "max_len": 1024,
+          "examples": 8,
+          "batch_size": 2,
+          "target_modules": [
+            "q_proj",
+            "k_proj",
+            "v_proj",
+            "o_proj",
+            "gate_proj",
+            "up_proj",
+            "down_proj"
+          ],
+          "learning_rate": 0.0002,
+          "expected_steps": 4,
+          "post_seconds": 0.07348595099995237,
+          "observed_running_at": 283.448359912,
+          "committed_steps": 4,
+          "final_loss": 0.41071081161499023,
+          "tar_bytes": 161546240,
+          "download_seconds": 0.5588090490000468,
+          "received_at": 294.050487697,
+          "worker": {
+            "event": "job_completed",
+            "at": 293.461241514,
+            "job_id": "9d7fc887184acec14369c088532e731e",
+            "worker": 0,
+            "generation": 1,
+            "pid": 217,
+            "steps": 4,
+            "model_load_count": 1,
+            "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+            "training": {
+              "started": 284.171894915,
+              "finished": 289.36688983,
+              "total_step_seconds": 5.194598252999981,
+              "max_step_seconds": 1.3608986499999673,
+              "export_seconds": 0.512921423000023,
+              "retries": 0,
+              "oom_retries": 0,
+              "peak_allocated_bytes": 7451563008,
+              "peak_reserved_bytes": 8178892800,
+              "min_encoded_tokens": 836,
+              "max_encoded_tokens": 836,
+              "max_physical_examples": 1,
+              "step_seconds": [
+                1.3608986499999673,
+                1.2754192560000206,
+                1.2799018779999756,
+                1.2783784690000175
+              ]
+            }
+          }
+        },
+        "repeat": {
+          "job_id": "e32cc9561304a28cccc1e5e8e1bb06d4",
+          "tier": "fast",
+          "seed": 108,
+          "rank": 8,
+          "max_len": 128,
+          "examples": 32,
+          "batch_size": 4,
+          "target_modules": [
+            "q_proj",
+            "v_proj"
+          ],
+          "learning_rate": 0.0002,
+          "expected_steps": 8,
+          "post_seconds": 0.08675976400002128,
+          "committed_steps": 8,
+          "final_loss": 0.8662602305412292,
+          "tar_bytes": 4608000,
+          "download_seconds": 0.01888857299996971,
+          "received_at": 289.531522134,
+          "worker": {
+            "event": "job_completed",
+            "at": 289.485636952,
+            "job_id": "e32cc9561304a28cccc1e5e8e1bb06d4",
+            "worker": 1,
+            "generation": 1,
+            "pid": 218,
+            "steps": 8,
+            "model_load_count": 1,
+            "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+            "training": {
+              "started": 283.683050483,
+              "finished": 285.626737711,
+              "total_step_seconds": 1.9429180839999276,
+              "max_step_seconds": 0.28834736599998223,
+              "export_seconds": 0.0632610819999968,
+              "retries": 0,
+              "oom_retries": 0,
+              "peak_allocated_bytes": 2716062208,
+              "peak_reserved_bytes": 2808086528,
+              "min_encoded_tokens": 80,
+              "max_encoded_tokens": 83,
+              "max_physical_examples": 4,
+              "step_seconds": [
+                0.27865929000000733,
+                0.23640929300000835,
+                0.28834736599998223,
+                0.22908781199998884,
+                0.22062635099996442,
+                0.21648952800001098,
+                0.24794618099997479,
+                0.22535226299999067
+              ]
+            }
+          }
+        }
+      },
+      "makespan_seconds": 25.127012009999987,
+      "jobs_per_wall_hour": 859.6326531544493,
+      "allocated_device_hours": 0.01395945111666666,
+      "jobs_per_allocated_device_hour": 429.81632657722463,
+      "active_device_hours": 0.01395945111666666,
+      "jobs_per_active_device_hour": 429.81632657722463,
+      "train_overlap_seconds": 7.218828888999951,
+      "status_latency_during_training": {
+        "count": 822,
+        "p50_seconds": 0.001261682999995628,
+        "p95_seconds": 0.0037294350000252052,
+        "max_seconds": 0.007164866000039183
+      },
+      "delivered_jobs": 6,
+      "optimizer_steps": 44,
+      "bootstrap": {
+        "runtime_before": {
+          "python": "3.13.16",
+          "torch": "2.11.0+cu130",
+          "torchao": "0.10.0"
+        },
+        "runtime_after": {
+          "accelerate": "1.16.0",
+          "fastapi": "0.165.0",
+          "huggingface-hub": "1.31.0",
+          "peft": "0.22.0",
+          "pydantic": "2.13.4",
+          "safetensors": "0.8.0",
+          "soup-cli": "0.78.0",
+          "tokenizers": "0.23.1",
+          "torch": "2.11.0+cu130",
+          "torchao": "0.10.0",
+          "transformers": "5.16.1",
+          "uvicorn": "0.55.0"
+        },
+        "plan_seconds": 7.341849327000006,
+        "install_seconds": 21.164809247000022,
+        "protected_packages_verified_count": 51,
+        "installed_public_wheels_count": 29
+      }
+    },
+    "single": {
+      "mode": "single",
+      "cold": false,
+      "ready_seconds": 16.48767147000001,
+      "checks": {
+        "one_model_load_per_job": true,
+        "same_frozen_base_across_jobs": true,
+        "no_orphan_processes": true,
+        "gpu_memory_released": true
+      },
+      "readiness_503_count": 0,
+      "model_acquisition": [],
+      "tokenizer": [
+        {
+          "event": "tokenizer_ready",
+          "at": 309.10143262,
+          "seconds": 0.6769556899999998,
+          "pid": 265
+        }
+      ],
+      "workers": [],
+      "reference": [
+        {
+          "event": "reference_ready",
+          "at": 315.134603539,
+          "pid": 265,
+          "device": "cuda:0",
+          "load_seconds": 1.937994620999973
+        }
+      ],
+      "worker_shutdown": [],
+      "shutdown": {
+        "seconds": 0.5148293269999726,
+        "exit_code": -15,
+        "pids_checked": [
+          265
+        ],
+        "alive_after": [],
+        "gpu_used_mib_before": {
+          "GPU-32e1aa76-e10b-23ce-d516-8ee0c59ce1fa": 0,
+          "GPU-99f0d6e3-c714-a041-f611-7c4f90fedf08": 0
+        },
+        "gpu_used_mib_after": {
+          "GPU-32e1aa76-e10b-23ce-d516-8ee0c59ce1fa": 0,
+          "GPU-99f0d6e3-c714-a041-f611-7c4f90fedf08": 0
+        }
+      },
+      "coordinator": [],
+      "jobs": {
+        "B": {
+          "job_id": "b64744116e78af4eb5a32a9bb6fb9938",
+          "tier": "batch",
+          "seed": 209,
+          "rank": 8,
+          "max_len": 128,
+          "examples": 32,
+          "batch_size": 4,
+          "target_modules": [
+            "q_proj",
+            "v_proj"
+          ],
+          "learning_rate": 0.0002,
+          "expected_steps": 8,
+          "post_seconds": 0.07605268600002546,
+          "committed_steps": 8,
+          "final_loss": 1.0440096855163574,
+          "tar_bytes": 4608000,
+          "download_seconds": 0.04691588499997579,
+          "received_at": 321.630322154,
+          "worker": {
+            "event": "job_completed",
+            "at": 321.570630235,
+            "job_id": "b64744116e78af4eb5a32a9bb6fb9938",
+            "worker": 0,
+            "pid": 265,
+            "generation": 1,
+            "steps": 8,
+            "model_load_count": 1,
+            "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+            "training": {
+              "started": 315.505158532,
+              "finished": 317.906125466,
+              "total_step_seconds": 2.400694957999974,
+              "max_step_seconds": 0.7687322079999603,
+              "export_seconds": 0.0668733009999869,
+              "retries": 0,
+              "oom_retries": 0,
+              "peak_allocated_bytes": 2728445440,
+              "peak_reserved_bytes": 2944401408,
+              "min_encoded_tokens": 81,
+              "max_encoded_tokens": 84,
+              "max_physical_examples": 4,
+              "step_seconds": [
+                0.7687322079999603,
+                0.27644089400001803,
+                0.2271406130000173,
+                0.24813239499997053,
+                0.22395638900002268,
+                0.2188015469999982,
+                0.21789899999998852,
+                0.2195919119999985
+              ]
+            }
+          }
+        },
+        "A": {
+          "job_id": "7221fd1d11988842e8f0a28d3e7bdc5b",
+          "tier": "fast",
+          "seed": 108,
+          "rank": 8,
+          "max_len": 128,
+          "examples": 32,
+          "batch_size": 4,
+          "target_modules": [
+            "q_proj",
+            "v_proj"
+          ],
+          "learning_rate": 0.0002,
+          "expected_steps": 8,
+          "post_seconds": 0.10146561999999903,
+          "committed_steps": 8,
+          "final_loss": 0.8662602305412292,
+          "tar_bytes": 4608000,
+          "download_seconds": 0.017065551000030155,
+          "received_at": 327.294320907,
+          "worker": {
+            "event": "job_completed",
+            "at": 327.256047015,
+            "job_id": "7221fd1d11988842e8f0a28d3e7bdc5b",
+            "worker": 0,
+            "pid": 265,
+            "generation": 1,
+            "steps": 8,
+            "model_load_count": 1,
+            "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+            "training": {
+              "started": 321.733513944,
+              "finished": 323.581155083,
+              "total_step_seconds": 1.8473922599999923,
+              "max_step_seconds": 0.24665122599998313,
+              "export_seconds": 0.064104398999973,
+              "retries": 0,
+              "oom_retries": 0,
+              "peak_allocated_bytes": 2717033984,
+              "peak_reserved_bytes": 2944401408,
+              "min_encoded_tokens": 80,
+              "max_encoded_tokens": 83,
+              "max_physical_examples": 4,
+              "step_seconds": [
+                0.24437542200001872,
+                0.2238011019999817,
+                0.24665122599998313,
+                0.22118989699998792,
+                0.2297408070000415,
+                0.2190029419999746,
+                0.2426530970000158,
+                0.21997776699998894
+              ]
+            }
+          }
+        },
+        "C": {
+          "job_id": "0726e5ba86d30d4a2cd3bb7c46198f30",
+          "tier": "fast",
+          "seed": 307,
+          "rank": 16,
+          "max_len": 128,
+          "examples": 32,
+          "batch_size": 4,
+          "target_modules": [
+            "q_proj",
+            "v_proj"
+          ],
+          "learning_rate": 0.0002,
+          "expected_steps": 8,
+          "post_seconds": 0.06259875900002498,
+          "committed_steps": 8,
+          "final_loss": 0.11982294172048569,
+          "tar_bytes": 9195520,
+          "download_seconds": 0.07142724599998473,
+          "received_at": 333.136790526,
+          "worker": {
+            "event": "job_completed",
+            "at": 333.055521304,
+            "job_id": "0726e5ba86d30d4a2cd3bb7c46198f30",
+            "worker": 0,
+            "pid": 265,
+            "generation": 1,
+            "steps": 8,
+            "model_load_count": 1,
+            "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+            "training": {
+              "started": 327.538607922,
+              "finished": 329.438125854,
+              "total_step_seconds": 1.8992681429999152,
+              "max_step_seconds": 0.2613071779999814,
+              "export_seconds": 0.08048865999995769,
+              "retries": 0,
+              "oom_retries": 0,
+              "peak_allocated_bytes": 2724460032,
+              "peak_reserved_bytes": 2963275776,
+              "min_encoded_tokens": 81,
+              "max_encoded_tokens": 84,
+              "max_physical_examples": 4,
+              "step_seconds": [
+                0.2613071779999814,
+                0.22391531900001382,
+                0.2468228189999877,
+                0.24206993499996088,
+                0.21877188600001318,
+                0.22750756400000682,
+                0.2204834649999725,
+                0.2583899769999789
+              ]
+            }
+          }
+        },
+        "D": {
+          "job_id": "8c0e862809b3f4c1d2c303ab24f9b6b3",
+          "tier": "batch",
+          "seed": 401,
+          "rank": 16,
+          "max_len": 128,
+          "examples": 32,
+          "batch_size": 4,
+          "target_modules": [
+            "q_proj",
+            "v_proj"
+          ],
+          "learning_rate": 0.0002,
+          "expected_steps": 8,
+          "post_seconds": 0.0969404260000033,
+          "committed_steps": 8,
+          "final_loss": 0.08742444962263107,
+          "tar_bytes": 9195520,
+          "download_seconds": 0.028206293999971876,
+          "received_at": 338.678137818,
+          "worker": {
+            "event": "job_completed",
+            "at": 338.609545297,
+            "job_id": "8c0e862809b3f4c1d2c303ab24f9b6b3",
+            "worker": 0,
+            "pid": 265,
+            "generation": 1,
+            "steps": 8,
+            "model_load_count": 1,
+            "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+            "training": {
+              "started": 333.216945409,
+              "finished": 335.042804478,
+              "total_step_seconds": 1.8256215880001037,
+              "max_step_seconds": 0.2510139970000296,
+              "export_seconds": 0.06972138800000494,
+              "retries": 0,
+              "oom_retries": 0,
+              "peak_allocated_bytes": 2731398656,
+              "peak_reserved_bytes": 2963275776,
+              "min_encoded_tokens": 80,
+              "max_encoded_tokens": 83,
+              "max_physical_examples": 4,
+              "step_seconds": [
+                0.2299795529999642,
+                0.24093924700002844,
+                0.22379969700000402,
+                0.2179162770000289,
+                0.2510139970000296,
+                0.22007443000001103,
+                0.21774399000003086,
+                0.2241543970000066
+              ]
+            }
+          }
+        },
+        "r64-long": {
+          "job_id": "77948612af4c0488ad46338224206b79",
+          "tier": "batch",
+          "seed": 509,
+          "rank": 64,
+          "max_len": 1024,
+          "examples": 8,
+          "batch_size": 2,
+          "target_modules": [
+            "q_proj",
+            "k_proj",
+            "v_proj",
+            "o_proj",
+            "gate_proj",
+            "up_proj",
+            "down_proj"
+          ],
+          "learning_rate": 0.0002,
+          "expected_steps": 4,
+          "post_seconds": 0.08235601400002679,
+          "committed_steps": 4,
+          "final_loss": 0.41071081161499023,
+          "tar_bytes": 161546240,
+          "download_seconds": 0.8195576059999894,
+          "received_at": 350.125522085,
+          "worker": {
+            "event": "job_completed",
+            "at": 349.283138785,
+            "job_id": "77948612af4c0488ad46338224206b79",
+            "worker": 0,
+            "pid": 265,
+            "generation": 1,
+            "steps": 4,
+            "model_load_count": 1,
+            "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+            "training": {
+              "started": 339.497092778,
+              "finished": 344.799936215,
+              "total_step_seconds": 5.302689874999942,
+              "max_step_seconds": 1.364610564999964,
+              "export_seconds": 0.5237109400000008,
+              "retries": 0,
+              "oom_retries": 0,
+              "peak_allocated_bytes": 7451563008,
+              "peak_reserved_bytes": 8178892800,
+              "min_encoded_tokens": 836,
+              "max_encoded_tokens": 836,
+              "max_physical_examples": 1,
+              "step_seconds": [
+                1.364610564999964,
+                1.3071795540000153,
+                1.3110253559999592,
+                1.3198744000000033
+              ]
+            }
+          }
+        },
+        "repeat": {
+          "job_id": "4dcf708f52e8b98274ad9db05cd97246",
+          "tier": "fast",
+          "seed": 108,
+          "rank": 8,
+          "max_len": 128,
+          "examples": 32,
+          "batch_size": 4,
+          "target_modules": [
+            "q_proj",
+            "v_proj"
+          ],
+          "learning_rate": 0.0002,
+          "expected_steps": 8,
+          "post_seconds": 0.0681090449999715,
+          "committed_steps": 8,
+          "final_loss": 0.8662602305412292,
+          "tar_bytes": 4608000,
+          "download_seconds": 0.015798464999988937,
+          "received_at": 355.50631119,
+          "worker": {
+            "event": "job_completed",
+            "at": 355.469254777,
+            "job_id": "4dcf708f52e8b98274ad9db05cd97246",
+            "worker": 0,
+            "pid": 265,
+            "generation": 1,
+            "steps": 8,
+            "model_load_count": 1,
+            "base_sha256": "aa8785facfb5ecc34919b631d3d1bef9dfc8be4bce72100329a3625bc5f08856",
+            "training": {
+              "started": 349.494655813,
+              "finished": 351.785496406,
+              "total_step_seconds": 2.290592352000033,
+              "max_step_seconds": 0.6529711640000073,
+              "export_seconds": 0.06230790199998637,
+              "retries": 0,
+              "oom_retries": 0,
+              "peak_allocated_bytes": 2717950976,
+              "peak_reserved_bytes": 8178892800,
+              "min_encoded_tokens": 80,
+              "max_encoded_tokens": 83,
+              "max_physical_examples": 4,
+              "step_seconds": [
+                0.6529711640000073,
+                0.25024269300001833,
+                0.2463835600000266,
+                0.21964962399999877,
+                0.22247113499997795,
+                0.21728766900002938,
+                0.25463625600002615,
+                0.22695025099994837
+              ]
+            }
+          }
+        }
+      },
+      "makespan_seconds": 40.25174269300004,
+      "jobs_per_wall_hour": 536.6227287286207,
+      "allocated_device_hours": 0.02236207927388891,
+      "jobs_per_allocated_device_hour": 268.31136436431035,
+      "active_device_hours": 0.011181039636944456,
+      "jobs_per_active_device_hour": 536.6227287286207,
+      "train_overlap_seconds": 0,
+      "status_latency_during_training": {
+        "count": 736,
+        "p50_seconds": 0.001177578000010726,
+        "p95_seconds": 0.0019657819999565618,
+        "max_seconds": 0.04222812000000431
+      },
+      "delivered_jobs": 6,
+      "optimizer_steps": 44,
+      "bootstrap": {
+        "runtime_before": {
+          "python": "3.13.16",
+          "torch": "2.11.0+cu130",
+          "torchao": "0.10.0"
+        },
+        "runtime_after": {
+          "accelerate": "1.16.0",
+          "fastapi": "0.165.0",
+          "huggingface-hub": "1.31.0",
+          "peft": "0.22.0",
+          "pydantic": "2.13.4",
+          "safetensors": "0.8.0",
+          "soup-cli": "0.78.0",
+          "tokenizers": "0.23.1",
+          "torch": "2.11.0+cu130",
+          "torchao": "0.10.0",
+          "transformers": "5.16.1",
+          "uvicorn": "0.55.0"
+        },
+        "plan_seconds": 0.7076597020000008,
+        "install_seconds": 2.889999564104073e-07,
+        "protected_packages_verified_count": 51,
+        "installed_public_wheels_count": 0
+      }
+    },
+    "peft_reload": {
+      "heldout_examples": 2,
+      "reloaded_adapters": 12,
+      "loss": {
+        "dual": {
+          "B": 2.0114753246307373,
+          "A": 1.97487473487854,
+          "C": 1.4523309469223022,
+          "D": 1.4682979583740234,
+          "r64-long": 1.8614325523376465,
+          "repeat": 1.97487473487854
+        },
+        "single": {
+          "B": 2.0114753246307373,
+          "A": 1.97487473487854,
+          "C": 1.4523309469223022,
+          "D": 1.4682979583740234,
+          "r64-long": 1.8614325523376465,
+          "repeat": 1.97487473487854
+        }
+      },
+      "verified_adapter_tensors": {
+        "dual": {
+          "B": 112,
+          "A": 112,
+          "C": 112,
+          "D": 112,
+          "r64-long": 392,
+          "repeat": 112
+        },
+        "single": {
+          "B": 112,
+          "A": 112,
+          "C": 112,
+          "D": 112,
+          "r64-long": 392,
+          "repeat": 112
+        }
+      },
+      "matched_layout_dual_vs_single": {
+        "B": {
+          "parameter_max_abs_error": 0.0,
+          "heldout_loss_abs_error": 0.0
+        },
+        "A": {
+          "parameter_max_abs_error": 0.0,
+          "heldout_loss_abs_error": 0.0
+        },
+        "C": {
+          "parameter_max_abs_error": 0.0,
+          "heldout_loss_abs_error": 0.0
+        },
+        "D": {
+          "parameter_max_abs_error": 0.0,
+          "heldout_loss_abs_error": 0.0
+        },
+        "r64-long": {
+          "parameter_max_abs_error": 0.0,
+          "heldout_loss_abs_error": 0.0
+        },
+        "repeat": {
+          "parameter_max_abs_error": 0.0,
+          "heldout_loss_abs_error": 0.0
+        }
+      },
+      "same_worker_fresh_repeat": {
+        "dual": {
+          "parameter_max_abs_error": 0.0,
+          "heldout_loss_abs_error": 0.0
+        },
+        "single": {
+          "parameter_max_abs_error": 0.0,
+          "heldout_loss_abs_error": 0.0
+        }
+      },
+      "cuda_deterministic_algorithms": true,
+      "cuda_cudnn_sdp": false,
+      "evaluator_torch": "2.11.0+cu130"
+    },
+    "wall_speedup": 1.601931128021937,
+    "wall_seconds": 187.961062871,
+    "source": {
+      "zip_sha256": "b4a70f04a74481b8acb8157d567405a056a5c5daffa23e462dc19291e6eca238",
+      "files_verified": 16
+    },
+    "notebook": {
+      "commit": "f8048955dc0fb33d922d8ed2b01b427dc6bf0367",
+      "source_zip_sha256": "b4a70f04a74481b8acb8157d567405a056a5c5daffa23e462dc19291e6eca238",
+      "exit_code": 0,
+      "first_cell_utc": "2026-11-30T15:01:10.124904+00:00",
+      "last_cell_utc": "2026-11-30T15:04:18.277614+00:00",
+      "first_to_last_cell_seconds": 188.15271
+    },
+    "kaggle_version": {
+      "number": 2,
+      "id": 376260491,
+      "status": "successful",
+      "save_type": "Quick Save",
+      "private": true,
+      "rendered_cell_output_verified": true,
+      "url": "https://www.kaggle.com/code/dnaiyarbbb/notebookcda46911a3?scriptVersionId=376260491"
+    },
+    "session": {
+      "run_requested_utc": "2026-11-30T15:00:39.132Z",
+      "stop_requested_utc": "2026-11-30T15:05:19.343Z",
+      "elapsed_request_to_stop_seconds": 280.211,
+      "actual_billed_duration_known": false,
+      "draft_off_verified": true,
+      "no_active_gpu_events_observed": true,
+      "quota_before": "02:36 / 30 hrs"
+    },
+    "raw_artifacts": {
+      "driver.log": {
+        "path": ".local/phase2/attempt-final/driver.log",
+        "sha256": "1078a9abbe20d585d89cc3d96f0d47f41dcb2c9d5c315079d067d6cd627fee17"
+      },
+      "dual-http.json": {
+        "path": ".local/phase2/attempt-final/dual-http.json",
+        "sha256": "15d40f68362051edea371301c6e1748b671e9f81a63fad6f264a97c8ff77994b"
+      },
+      "dual-service.log": {
+        "path": ".local/phase2/attempt-final/dual-service.log",
+        "sha256": "9e3c4d9335b5babe4218cdd5de022b9df513ef307bc6ec2790b5bcad71ef0087"
+      },
+      "notebook.json": {
+        "path": ".local/phase2/attempt-final/notebook.json",
+        "sha256": "68bf48c82fc6a836c9a0041539f011e32cdbbb5906baaa91a2c5e3f196955f9a"
+      },
+      "notebookcda46911a3 (1).ipynb": {
+        "path": ".local/phase2/attempt-final/notebookcda46911a3 (1).ipynb",
+        "sha256": "f2f1704925dcf4cabdcdeab844f34e5126b14a78163e433ed6f639d1f7445124"
+      },
+      "peft-reload.log": {
+        "path": ".local/phase2/attempt-final/peft-reload.log",
+        "sha256": "277a15f6e08e12602e078ae8f15518607a9b7f223e022320a82a85e7100ec8e1"
+      },
+      "phase2.json": {
+        "path": ".local/phase2/attempt-final/phase2.json",
+        "sha256": "1d712239b847830c152d12685a2ad3b2c55b300958f5ffc2e8808ea32bdd14e7"
+      },
+      "single-http.json": {
+        "path": ".local/phase2/attempt-final/single-http.json",
+        "sha256": "d0aeeeb90b8a0bce4d70f1e2dde78112a5bdb0f77b024bb135314740f156cbb4"
+      },
+      "single-service.log": {
+        "path": ".local/phase2/attempt-final/single-service.log",
+        "sha256": "3414d1428ad97f4ee98af2fd98802649fe2a99bb5bb4085b9e66bd85f2cacd21"
+      },
+      "soup-phase2-20261130T150110.124904Z.zip": {
+        "path": ".local/phase2/attempt-final/soup-phase2-20261130T150110.124904Z.zip",
+        "sha256": "e8131ca16d5da6eeae8bc0452da6bc328e1337746f7dc2d0fb23099651095fb4"
+      },
+      "source.json": {
+        "path": ".local/phase2/attempt-final/source.json",
+        "sha256": "37d43fe4d729065a49e377abc172b0c7bc670797f3af33bb5b6fcbe0c565100c"
+      }
+    }
+  }
+}

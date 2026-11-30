@@ -1,0 +1,79 @@
+import argparse
+import logging
+import os
+import sys
+from dataclasses import asdict
+from pathlib import Path
+from time import perf_counter
+
+import uvicorn
+from transformers import AutoTokenizer
+
+from .data import PrepareExamples
+from .service import create_app, create_service_app
+from .telemetry import event
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model-path", type=Path, required=True)
+    parser.add_argument("--artifacts", type=Path, default=Path(".local/adapters"))
+    parser.add_argument("--device", help="use the Phase 1 single-device reference")
+    parser.add_argument("--audit", action="store_true", help="measure timing and frozen weight digests")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO)
+
+    start = perf_counter()
+    tokenizer = AutoTokenizer.from_pretrained(args.model_path, local_files_only=True)
+    pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
+    prepare = PrepareExamples(tokenizer)
+    event("tokenizer_ready", seconds=perf_counter() - start, pid=os.getpid())
+
+    if args.device is None:
+        from .dispatcher import DualService
+
+        visible = tuple(os.environ.get("CUDA_VISIBLE_DEVICES", "0,1").split(","))
+        visible = tuple(device.strip() for device in visible[:2] if device.strip())
+        if len(visible) != 2 or len(set(visible)) != 2:
+            parser.error("dual mode requires two distinct visible GPUs")
+        torch_module = sys.modules.get("torch")
+        initialized = bool(torch_module and torch_module.cuda.is_initialized())
+        if initialized:
+            raise RuntimeError("the dual coordinator already initialized CUDA")
+        event("coordinator_started", pid=os.getpid(), cuda_initialized=initialized)
+        app = create_service_app(
+            DualService(prepare, args.artifacts, args.model_path, pad_id, visible, audit=args.audit)
+        )
+    else:
+        import torch
+
+        from .training import SingleAdapterTrainer
+        from .worker import frozen_digest
+
+        device = torch.device(args.device)
+        if device.type == "cuda" and device.index is None:
+            device = torch.device("cuda", torch.cuda.current_device())
+        started = perf_counter()
+        trainer = SingleAdapterTrainer(args.model_path, device, pad_id, profile=args.audit)
+        loaded = perf_counter()
+        original_digest = frozen_digest(trainer.base) if args.audit else None
+        event("reference_ready", pid=os.getpid(), device=str(device), load_seconds=loaded - started)
+
+        def train(job, rows, destination, progress):
+            report = trainer(job, rows, destination, progress)
+            if args.audit:
+                after = frozen_digest(trainer.base)
+                if after != original_digest:
+                    raise RuntimeError("frozen reference digest changed")
+                event(
+                    "job_completed", job_id=destination.parent.name, worker=0, pid=os.getpid(),
+                    generation=1, steps=((len(rows) + job.train.batch_size - 1) // job.train.batch_size) * job.train.epochs,
+                    model_load_count=trainer.model_load_count, base_sha256=after, training=asdict(report),
+                )
+
+        app = create_app(prepare, train, args.artifacts)
+    uvicorn.run(app, host="127.0.0.1", port=8000, access_log=False)
+
+
+if __name__ == "__main__":
+    main()

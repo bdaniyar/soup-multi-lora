@@ -1,0 +1,44 @@
+{
+  "source_commit": "c809323b8067f97f30d71cde11bde3d3065d461a",
+  "platform": "Darwin 27.2.1",
+  "architecture": "arm64",
+  "python": "3.13.14",
+  "packages": {
+    "torch": "2.11.0",
+    "peft": "0.22.0",
+    "transformers": "5.16.1",
+    "accelerate": "1.16.0",
+    "safetensors": "0.8.0",
+    "soup-cli": "0.78.0",
+    "fastapi": "0.165.0",
+    "pydantic": "2.13.4",
+    "uvicorn": "0.55.0",
+    "pytest": "9.2.0",
+    "httpx": "0.28.1"
+  },
+  "pytest": {
+    "passed": 27,
+    "gpu_opt_in_skipped": 2
+  },
+  "test_command": "uv run --locked pytest -q -s",
+  "loopback": {
+    "scope": "macOS CPU tiny Qwen3 with pinned tokenizer",
+    "startup_seconds": 2.337283542001387,
+    "committed_updates": 1,
+    "loss": 11.944278717041016,
+    "archive_members": [
+      "adapter_config.json",
+      "adapter_model.safetensors"
+    ]
+  },
+  "cpu_parity": {
+    "loss_abs_error": 4.76837158203125e-07,
+    "gradient_max_abs_error": 2.9802322387695312e-08,
+    "parameter_max_abs_error_after_two_steps": 1.1641532182693481e-09,
+    "equal_means_gradient_max_abs_error": 0.08815556019544601
+  },
+  "cpu_export_reload": {
+    "commits_per_job": 4,
+    "inference_loss": 3.499370813369751
+  }
+}
