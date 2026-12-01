@@ -1,0 +1,23 @@
+{
+  "status": "prepared; Kaggle import pending",
+  "candidate_commit": "0227f0249698cdef5a9ca425fffa6a26ebd707a9",
+  "candidate_zip_sha256": "6f82ef2fec6bb792b065c65f9aea6445e629be469a051286fe98289bd424a13b",
+  "runner_commit": "e97a04405adbf3b7253803900c736b632991775e",
+  "notebook_editor": "https://www.kaggle.com/code/dnaiyarbbb/notebookf52a67b1ab/edit",
+  "saved_version": null,
+  "official_output_directory": "/kaggle/working/stand-out",
+  "published_reference": {
+    "steady": {"jobs": 40, "on_time_jobs_per_gpu_hour": 182.1},
+    "burst": {"jobs": 56, "on_time_jobs_per_gpu_hour": 114.9},
+    "hetero": {"jobs": 30, "on_time_jobs_per_gpu_hour": 128.5},
+    "tiny": {"jobs": 60, "on_time_jobs_per_gpu_hour": 302.8}
+  },
+  "official_score": null,
+  "api": null,
+  "quality": null,
+  "isolation": null,
+  "complete_delivery": null,
+  "shutdown": null,
+  "measured_scenarios": null,
+  "gpu_session_seconds": 0
+}

@@ -73,3 +73,5 @@ Kaggle displayed 27 hours remaining initially. The three Run All to Stop interva
 Build an exact committed snapshot with `uv run --locked python -m scripts.make_phase3_notebook --commit HEAD`. Import `.local/phase3/soup-phase3.ipynb` into a separate private Kaggle notebook. Enable T4 ×2 and Internet and run the cells in order. Download the most recent evidence ZIP and earlier failures. The setup cell starts from a fresh cache and records protected installs and hardware. Evidence is written after each stage. The HTTP comparisons use the same prepared checkpoint and dependency overlay, with fresh processes for each mode and a second synthetic trial through the existing workers.
 
 Use `--followup` for the fixed-checkpoint diagnostic and HTTP comparison, or `--math-control` for the separate attention-backend probe.
+
+Phase 3.1 adds a fixed-checkpoint operation trace, higher-concurrency tests and a separate notebook for the unmodified official stand. The measurements above remain tied to the original Phase 3 runs. [Phase 3.1 numerical diagnosis](PHASE3_NUMERICAL_DIAGNOSIS.md) · [Official open baseline](../benchmarks/official-open-baseline.json)

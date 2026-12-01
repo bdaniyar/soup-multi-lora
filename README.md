@@ -27,6 +27,8 @@ On Kaggle, start the shared-training backend with `bash run.sh`. It downloads th
 
 Use `--followup` for fixed-layout isolation and dual-T4 HTTP after the mixed-layout probe, and `--math-control` to rerun the targeted SDPA check with its original bounds.
 
+For Phase 3.1, generate the focused numeric and higher-concurrency probes with `uv run --locked python -m scripts.make_phase31_notebook diagnosis`. For the official baseline, use `uv run --locked python -m scripts.make_phase31_notebook official`. Use T4 ×2 with Internet in both cases. For the official notebook, attach the competition kit in **Input** and use **Save & Run All** once. The generated files are in `.local/phase31/`. [Phase 3.1 diagnosis](docs/PHASE3_NUMERICAL_DIAGNOSIS.md) · [Official baseline evidence](benchmarks/official-open-baseline.json)
+
 The Phase 1 generator is still available as `uv run --locked python scripts/make_phase1_notebook.py --commit HEAD`. Its weight-free checks precede real training, and its installer checks that Kaggle's Torch and CUDA packages are preserved.
 
 For prior experiments, use the source pins in the respective reports. [Phase 1 verification](docs/PHASE1_VERIFICATION.md) · [Phase 2 verification](docs/PHASE2_VERIFICATION.md) · [Phase 3 verification](docs/PHASE3_VERIFICATION.md)

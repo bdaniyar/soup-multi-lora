@@ -32,6 +32,8 @@ Common controls are source revision, exact image and package manifest, same two 
 
 The budgets are wall minutes in notebook sessions, often on T4 ×2. For two active devices the corresponding allocated device-hours are twice the session hours. Account quota charging can differ. Prioritize 1, 3, 7 and 5; other experiments need evidence that their bottleneck dominates. Track skipped/failed/rejected configurations with method and reason. Keep rejected hypotheses in the final Writeup.
 
+Phase 3.1 records local fixed-layout and three/four-adapter controls. The official open-seed result and real-T4 headroom for three and four contexts are pending. The current bottleneck priorities are based on Phase 3 synthetic timings. [Numerical diagnosis and priorities](PHASE3_NUMERICAL_DIAGNOSIS.md) · [Official baseline evidence](../benchmarks/official-open-baseline.json)
+
 ## Sequence and evidence
 
 1. Local validation of formatting and synthetic HTTP/gradient/archive checks, then the small T4 import/injection/SDPA probe and a fresh real-model step with export on each GPU. Allow ~20–30 min.

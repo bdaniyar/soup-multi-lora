@@ -2583,5 +2583,14 @@
     "phase_4_ready": false,
     "reason": "Registered cross-layout FP16 gradient bounds failed in strict mode and forced math SDPA.",
     "three_or_more_live_adapters": "CPU only; GPU admission stayed at two pending mixed-layout verification."
+  },
+  "phase31": {
+    "candidate_commit": "0227f0249698cdef5a9ca425fffa6a26ebd707a9",
+    "diagnosis_source_commit": "3a53efaa21b44948ffef3afc521445111c242c5e",
+    "diagnosis_zip_sha256": "76fd1c011d5e751a212c5b79275a5a3c746a6557ea7a5df63f7c1bd41918ce6a",
+    "diagnosis_t4_status": "prepared; not executed",
+    "higher_concurrency_t4_status": "prepared; not executed",
+    "official_open_baseline_evidence": "benchmarks/official-open-baseline.json",
+    "original_cross_layout_threshold": "unchanged; failed in Phase 3"
   }
 }
