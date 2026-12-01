@@ -96,6 +96,27 @@ def test_interleaved_routing_matches_peft_and_has_no_cross_gradient(tmp_path):
     assert loaded.peft_config["default"].base_model_name_or_path == "Qwen/Qwen3-0.6B"
 
 
+def test_routing_preserves_fp64_base_and_analytical_adapter_derivative():
+    class Projection(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.q_proj = torch.nn.Linear(2, 1, bias=False, dtype=torch.float64)
+
+        def forward(self, input_ids):
+            return self.q_proj(input_ids)
+
+    model = SharedModel(Projection())
+    adapter = model.new_adapter(spec(4, {"q_proj", "v_proj"}), 38)
+    x = torch.tensor([[0.5, 0.25], [2.0, -1.0]], dtype=torch.float64)
+    result = model.forward((adapter, None), input_ids=x)
+    assert result.dtype == torch.float64
+    torch.testing.assert_close(result, model.base(input_ids=x), rtol=1e-12, atol=1e-12)
+    a, b = adapter.weights["q_proj"]
+    result.sum().backward()
+    assert torch.count_nonzero(a.grad) == 0
+    torch.testing.assert_close(b.grad, (x[:1].float() @ a.detach().T) * adapter.scale, rtol=0, atol=0)
+
+
 def test_shared_adamw_logical_steps_isolation_and_refill(tmp_path):
     metadata = []
     snapshots = {}
@@ -177,3 +198,33 @@ def test_replays_uncommitted_partial_gradients_without_replaying_updates(tmp_pat
     baseline = clean.admit("a", a, ROWS, tmp_path / "clean.tar", lambda _loss: None)
     finish(clean)
     close(params(ctx.adapter), params(baseline.adapter))
+
+
+def test_one_adapter_clips_without_rescaling_its_neighbor(tmp_path):
+    norms = {}
+
+    def measure(ctx, stage):
+        if stage in ("unscaled", "clipped"):
+            norms[ctx.assignment, stage] = float(torch.nn.utils.get_total_norm(tuple(
+                param.grad for param in ctx.adapter.parameters()
+            )))
+
+    trainer = SharedTrainer(Path("."), CPU, 0, base=tiny_base(), observe_step=measure)
+    a = trainer.admit("a", job(4, {"q_proj", "v_proj"}), ROWS[:1], tmp_path / "a.tar", lambda _: None)
+    b = trainer.admit("b", job(8, ATTENTION_TARGETS, seed=33), ROWS[:1], tmp_path / "b.tar", lambda _: None)
+    original = trainer.backward
+
+    def large_a(rows):
+        result = original(rows)
+        for param in a.adapter.parameters():
+            param.grad.mul_(1000)
+        return result
+
+    trainer.backward = large_a
+    finish(trainer)
+    assert norms["a", "unscaled"] > 1 and norms["a", "clipped"] == pytest.approx(1)
+    assert norms["b", "clipped"] == pytest.approx(min(1, norms["b", "unscaled"]))
+    reference = SharedTrainer(Path("."), CPU, 0, base=tiny_base())
+    peer = reference.admit("b", b.request, ROWS[:1], tmp_path / "peer.tar", lambda _: None)
+    finish(reference)
+    close(params(b.adapter), params(peer.adapter))

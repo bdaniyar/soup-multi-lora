@@ -15,7 +15,7 @@ PATHS = (
 )
 
 
-def build(commit):
+def build(commit, *, followup=False):
     intro = """# Soup Multi-LoRA Phase 3 verification
 
 Use a private Kaggle Python notebook with GPU T4 ×2 and Internet on. Run the cells in order. This notebook installs into a clean overlay, acquires the original checkpoint once, checks solo parity first, verifies mixed backward and isolation, and finally exercises both GPUs through HTTP. All training and held-out examples are synthetic.
@@ -90,6 +90,10 @@ def run(stage, dependency):
     print(log.read_text(errors='replace')[-7000:])
     print(stage, 'exit code', code)
 """
+    stages = ("run('matched', 'setup')\n", "run('mixed', 'matched')\n", "run('http', 'mixed')\n")
+    if followup:
+        intro += "\nThis follow-up runs the mixed-gradient diagnostic against the same frozen model and then compares both HTTP modes. The failed cross-layout acceptance check remains separately reported.\n"
+        stages = ("run('diagnose', 'setup')\n", "run('http', 'diagnose')\n")
     return {
         "nbformat": 4, "nbformat_minor": 2,
         "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}},
@@ -97,9 +101,7 @@ def run(stage, dependency):
             cell(intro, markdown=True),
             source_cell(commit, PATHS, "/kaggle/working/phase3-evidence"),
             cell(setup),
-            cell("run('matched', 'setup')\n"),
-            cell("run('mixed', 'matched')\n"),
-            cell("run('http', 'mixed')\n"),
+            *(cell(stage) for stage in stages),
         ],
     }
 
@@ -108,8 +110,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--output", type=Path, default=Path(".local/phase3/soup-phase3.ipynb"))
+    parser.add_argument("--followup", action="store_true")
     args = parser.parse_args()
-    notebook = build(args.commit)
+    notebook = build(args.commit, followup=args.followup)
     args.output.parent.mkdir(exist_ok=True, parents=True)
     args.output.write_text(json.dumps(notebook, indent=1) + "\n")
     print(args.output.resolve())

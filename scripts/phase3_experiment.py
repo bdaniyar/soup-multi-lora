@@ -198,6 +198,65 @@ def reload(base, path, destination, job):
     return peft, weights
 
 
+def diagnose_final_gradient(base, jobs, initial, oracle_records, mixed_records, pad, device):
+    import torch
+    from torch.nn import functional as F
+
+    from soup_lora.data import collate
+    from soup_lora.routing import SharedModel
+    from soup_lora.training import logical_batches
+
+    rows = {
+        name: tuple(logical_batches(data, job.train.batch_size, job.train.epochs, job.train.seed))[-1]
+        for name, (job, data) in jobs.items()
+    }
+    a_rows, b_rows = rows["A"], rows["B"]
+    route = SharedModel(base.train())
+    ad_a, ad_b = (route.new_adapter(jobs[name][0].lora, jobs[name][0].train.seed) for name in ("A", "B"))
+    ad_a.load_weights(initial["A"])
+    keys, b_parameters = zip(*ad_b.named_parameters())
+    a_parameters = tuple(ad_a.parameters())
+
+    def measure(neighbor, with_neighbor):
+        examples = (*a_rows, *b_rows) if with_neighbor else b_rows
+        preceding = len(a_rows) if with_neighbor else 0
+        owners = (neighbor,) * preceding + (ad_b,) * len(b_rows)
+        ids, mask, labels = collate(examples, pad, device)
+        values = route.forward(owners, input_ids=ids, attention_mask=mask, use_cache=False).logits
+        denominator = sum(example.supervised_tokens for example in b_rows)
+        loss = F.cross_entropy(values[preceding:, :-1].float().flatten(0, 1), labels[preceding:, 1:].reshape(-1),
+                               ignore_index=-100, reduction="sum") / denominator
+        scale = 128.0 if device.type == "cuda" else 1.0
+        grads = torch.autograd.grad(loss * scale, (*b_parameters, *a_parameters), allow_unused=True)
+        return {
+            "gradient": {k: (p.detach().cpu() / scale) for k, p in zip(keys, grads[:len(keys)], strict=True)},
+            "loss": float(loss.detach()), "shape": list(ids.shape),
+            "cross_nonzero": sum(int(torch.count_nonzero(p)) for p in grads[len(keys):] if p is not None),
+        }
+
+    try:
+        ad_b.load_weights(oracle_records["B"][-2]["weights"])
+        solo = measure(None, False)
+        padding_control = measure(None, True)
+        with_neighbor = measure(ad_a, True)
+        ad_b.load_weights(mixed_records["B"][-2]["weights"])
+        previous_state_solo = measure(None, False)
+        previous_state_mixed = measure(ad_a, True)
+    finally:
+        route.close()
+    return {
+        "same_weights_solo_vs_padded": distance(padding_control["gradient"], solo["gradient"]),
+        "same_weights_and_layout_neighbor_effect": distance(with_neighbor["gradient"], padding_control["gradient"]),
+        "previous_update_effect_at_solo_layout": distance(previous_state_solo["gradient"], solo["gradient"]),
+        "previous_update_effect_at_shared_layout": distance(previous_state_mixed["gradient"], with_neighbor["gradient"]),
+        "solo_trace_vs_peft": distance(solo["gradient"], oracle_records["B"][-1]["unscaled"]),
+        "cross_adapter_nonzero_coordinates": with_neighbor["cross_nonzero"],
+        "solo_shape": solo["shape"], "shared_shape": with_neighbor["shape"],
+        "losses": {k: v["loss"] for k, v in {"solo": solo, "padding_control": padding_control, "with_neighbor": with_neighbor,
+                     "different_weights_solo": previous_state_solo, "different_weights_shared": previous_state_mixed}.items()},
+    }
+
+
 def long_tail(snapshot_path, scratch, report, *, mode, device_name):
     import copy
     import torch
@@ -219,7 +278,7 @@ def long_tail(snapshot_path, scratch, report, *, mode, device_name):
     b_hold = JobRequest.model_validate(payload("survey-holdout", 223, 16, b.lora.targets, count=2))
     held = {"A": prepare(a_hold), "B": prepare(b_hold)}
     jobs = {"A": (a, prepare(a))}
-    if mode == "mixed":
+    if mode != "matched":
         jobs["B"] = (b, prepare(b))
     control_base = SingleAdapterTrainer(snapshot_path, device, pad).base
     shared_base = copy.deepcopy(control_base)
@@ -227,6 +286,7 @@ def long_tail(snapshot_path, scratch, report, *, mode, device_name):
         torch.cuda.reset_peak_memory_stats(device)
     base_canary = eval_loss(control_base, held["A"], pad, device)
     initial, native, oracle_records, oracle_losses, oracle_eval = {}, {}, {}, {}, {}
+    canary_neighbor = {}
     route = SharedModel(shared_base)
     try:
         for name, (job, rows) in jobs.items():
@@ -235,6 +295,8 @@ def long_tail(snapshot_path, scratch, report, *, mode, device_name):
             native[name] = distance({n: p.detach().cpu() for n, p in initialized.items()}, state)
             initial[name], oracle_records[name], oracle_losses[name] = state, series, losses
             oracle_eval[name] = eval_loss(model, held[name], pad, device)
+            if name == "B":
+                canary_neighbor["oracle"] = eval_loss(model, held["A"], pad, device)
             control_base = model.unload()
             del model, initialized
     finally:
@@ -245,6 +307,8 @@ def long_tail(snapshot_path, scratch, report, *, mode, device_name):
         model, weights = reload(control_base, paths[name], scratch / f"{mode}-reload-{name}", job)
         assert all(torch.equal(weights[k], v) for k, v in records[name][-1]["weights"].items())
         measured = eval_loss(model, held[name], pad, device)
+        if name == "B":
+            canary_neighbor["shared"] = eval_loss(model, held["A"], pad, device)
         assert math.isfinite(measured)
         validation = compare(records[name], oracle_records[name], losses[name], oracle_losses[name],
                              measured, oracle_eval[name])
@@ -256,12 +320,21 @@ def long_tail(snapshot_path, scratch, report, *, mode, device_name):
     thresholds = MATCHED if mode == "matched" else MIXED
     failures = [(name, metric, value, thresholds[metric]) for name, result in seen.items()
                 for metric, value in result["maxima"].items() if value > thresholds[metric]]
-    if failures:
+    report["cross_layout_threshold_failures"] = failures
+    if failures and mode != "diagnose":
         raise AssertionError(f"parity thresholds: {failures}")
     if mode == "matched":
         return
     assert any(set(batch["assignments"]) == {"A", "B"} for batch in batches)
     assert seen["A"]["validation_loss"] < base_canary
+    report["canary_neighbor"] = canary_neighbor
+    if mode == "diagnose":
+        diagnosis = diagnose_final_gradient(shared_base, jobs, initial, oracle_records, records, pad, device)
+        report["fixed_checkpoint_diagnosis"] = diagnosis
+        assert diagnosis["same_weights_and_layout_neighbor_effect"]["maximum_absolute"] == 0
+        assert diagnosis["cross_adapter_nonzero_coordinates"] == 0
+        assert diagnosis["solo_trace_vs_peft"]["relative_l2"] <= MATCHED["raw_gradient"]
+    assert abs(canary_neighbor["shared"] - canary_neighbor["oracle"]) <= NEIGHBOR_HELDOUT
 
     # The first intervention preserves physical shapes and supervision masks.
     rng = random.Random(51608)
@@ -286,11 +359,15 @@ def long_tail(snapshot_path, scratch, report, *, mode, device_name):
                                                for row in b.examples]})
     initial_c = SharedModel(shared_base)
     try:
-        varied = {"A": initial["A"], "B": dict(initial_c.new_adapter(altered.lora, altered.train.seed).named_parameters()),
-                  "C": dict(initial_c.new_adapter(c.lora, c.train.seed).named_parameters())}
+        varied = {"A": initial["A"], "B": {k: p.detach().cpu() for k, p in
+                  initial_c.new_adapter(altered.lora, altered.train.seed).named_parameters()}}
+        if not failures:
+            varied["C"] = {k: p.detach().cpu() for k, p in initial_c.new_adapter(c.lora, c.train.seed).named_parameters()}
     finally:
         initial_c.close()
-    broad = {"A": jobs["A"], "B": (altered, prepare(longer)), "C": (c, prepare(c))}
+    broad = {"A": jobs["A"], "B": (altered, prepare(longer))}
+    if not failures:
+        broad["C"] = (c, prepare(c))
     _, _, further_paths, broad_batches, _ = train_shared(shared_base, snapshot_path, broad, varied, scratch, "three", pad, device)
     reload_a, _ = reload(control_base, further_paths["A"], scratch / "three-reload-A", a)
     altered_loss = eval_loss(reload_a, held["A"], pad, device)
@@ -301,7 +378,8 @@ def long_tail(snapshot_path, scratch, report, *, mode, device_name):
         "peak_reserved_bytes": torch.cuda.max_memory_reserved(device) if device.type == "cuda" else 0,
     })
     assert math.isfinite(altered_loss) and abs(altered_loss - seen["A"]["validation_loss"]) <= NEIGHBOR_HELDOUT
-    assert report["isolation"]["three_adapter_shared_batches"] > 0
+    if not failures:
+        assert report["isolation"]["three_adapter_shared_batches"] > 0
 
 
 def http_payloads():
@@ -501,7 +579,7 @@ def http_reload(snapshot_path, scratch, bodies, trials, report, device_name):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=("matched", "mixed", "http"))
+    parser.add_argument("stage", choices=("matched", "mixed", "diagnose", "http"))
     parser.add_argument("--snapshot", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--scratch", type=Path, required=True)
