@@ -1,0 +1,11 @@
+{
+  "status": "optimized full run pending; Phase 3.1 remains the highest fully evaluated candidate",
+  "best_fully_evaluated_commit": "0227f0249698cdef5a9ca425fffa6a26ebd707a9",
+  "best_fully_evaluated_score": 0.5331,
+  "baseline_evidence": "benchmarks/official-open-baseline.json",
+  "pass_threshold": 1.2,
+  "official_score": null,
+  "gates": null,
+  "scenarios": null,
+  "targeted_results": null
+}

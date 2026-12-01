@@ -1,0 +1,44 @@
+# Phase 4 performance optimization
+
+Phase 4 starts from `a37335e68b3418cdc53e7a4c87ed8cc34a0c8ee5`. The first complete official run remains the baseline, with score **0.5331**, all gates passed and all 198 requests delivered. Its tested service source is `0227f0249698cdef5a9ca425fffa6a26ebd707a9`. The pass threshold is **1.20**. [Baseline metrics and evidence](../benchmarks/official-open-baseline.json)
+
+## Baseline bottlenecks
+
+| Scenario | Optimizer steps | Adapter participations in physical batches | Inferred physical passes | Participations per logical step | Median training window (s) | Median export (s) | Median POST (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Steady | 600 | 3,361 | 1,740 | 5.60 | 52.05 | 0.099 | 0.541 |
+| Burst | 1,044 | 5,560 | 2,836 | 5.33 | 62.56 | 0.098 | 0.538 |
+| Mixed | 1,981 | 4,563 | 2,433 | 2.30 | 52.74 | 0.039 | 0.474 |
+| Tiny | 2,087 | 2,087 | 1,107 | 1.00 | 20.98 | 0.092 | 0.189 |
+
+Each mixed pass in the two-context baseline contributes two participations. The physical pass estimate subtracts one duplicate for each such pair. The Burst batch tier separately measured 526.1 s median end-to-end, 65.2 s median within the interleaved training window and 471.9 s median outside that window. Both GPUs had nominal job training windows covering most of the workload, about 892 and 916 seconds of the 916.9-second Burst. These windows include interleaving and CPU work. The preserved baseline images provide memory samples, with no exact historical GPU utilization or per-operation timing. The combined evidence identifies extensive fragmentation and insufficient throughput, with active-slot queueing cascading behind them. Export and POST medians are much smaller.
+
+## Paired T4 controls
+
+The pinned Qwen3-0.6B model ran on both Tesla T4s under Python 3.13.16 and Torch 2.11.0+cu130. Both used fresh adapters, the same inputs and optimizer settings per comparison and reversed configurations on the second device during the sweep. The two GPU processes ran concurrently in one session. This setup gives independent device results with possible shared CPU and disk contention. Each timed window includes adapter export and excludes model startup and job admission. The synchronized CUDA-event profile is separate.
+
+The supervised-head path runs the same decoder over every causal input position. It gathers only hidden states at positions whose *next* token is supervised, projects those through Qwen's original tied head and computes FP32 cross-entropy over the full vocabulary. The per-adapter sum uses the original denominator over the whole optimizer step. With the same physical layout, the two-device maximum relative gradient error was 0.1680% raw and 0.1676% clipped. Maximum absolute post-update weight difference was 0.000134, maximum moment relative L2 was 0.0666%, and maximum absolute held-out loss difference was 0.001181. The same-layout neighbor-input replacement had exactly zero effect for the fixed adapter. The separately compared fused AdamW variant reached 0.7435% raw relative gradient and 0.001113 absolute held-out difference. All 16 archives across both GPUs reloaded through standard PEFT. The Phase 3 cross-layout 5% failure remains preserved.
+
+| Change | Measured result | Decision |
+|---|---|---|
+| Supervised head at fixed 1,024 budget and original row cap | Medium workload, 4.15–8.87% more useful tokens/s. Peak reserved fell from 6.389 to 4.131 GiB. | Retain for targeted validation. |
+| Actual length and 2,048 tokens | Medium workload, nine to five physical passes. Useful throughput reached 1,430–1,432 tok/s from 1,214–1,235 for the selected-only 1,024 control. Reserved peak 6.727 GiB. | Retain for targeted validation. |
+| 3,072 or 4,096 tokens | Medium throughput stayed within about 1.2% of 2,048 on both devices. Heavy rank-64 and short mixed fixture peaked at 10.986 GiB at 4,096 and was slower than the 1,024 control. | Reject as a universal budget. |
+| Three and four active adapters | Medium three-context workload had six of seven passes with three owners. Four contexts had eight of nine with four owners. Peak reserved was 6.746 and 7.297 GiB. Workload size increased with context count, so normalized rates are descriptive. | Target three contexts with a resident-state bound. |
+| Length sorting within a step | At four contexts padding fell from 16,664 to 15,204 tokens and throughput rose 6.2–7.7%. It slightly reduced throughput in the two-context medium fixture. | Keep an opt-in flag. Omit from the first targeted configuration. |
+| Fused AdamW | At 2,048 tokens, profiled medium optimizer plus export fell from 0.458–0.513 s to 0.227–0.228 s. Medium total throughput rose another 3.1–6.9%. | Retain for targeted validation. |
+| Fast-slot reservation and aged work ordering | Local tests exercise fast admission, bounded aging and memory-based selection. Official deadline effect remains unmeasured. | Evaluate in the targeted run. |
+
+In the medium profile, LM head and CE forward CUDA-event totals fell from approximately 70 and 75 ms to 16 and 8 ms. Synchronized backward wall time fell from 2.61–2.64 s to 2.47–2.54 s. Baseline forward/backward still dominate over isolated head and CE time. Routing and clipping remain candidates for profiling. The heavier mixed-shape test exposes the cost of padding short rows up to long ones, even when larger capacity reduces pass count. The experiment logged zero OOM or overflow retries.
+
+The configured admission bound estimates FP32 parameters, gradients and two moments from the model's local geometry. It handles GPU activation pressure separately through the padded-token cap and the original retry/replay path. The experimental scheduler reserves one place on GPU 0 for fast work while its live jobs are batch-tier. For batch jobs it prefers lower encoded token work in a bounded look-ahead window, with FIFO for aged jobs. It uses only submitted jobs and service state. The selected projection, capacity, scheduler, length sorting and optimizer all have independent switches. The full-logit shared trainer and sequential PEFT modes remain available.
+
+## Reproduce and verify
+
+- `uv run --locked pytest -q` ran **45 passed, 2 optional CUDA tests skipped**, one Starlette deprecation warning.
+- `uv run --locked python -m scripts.phase4_baseline .local/phase31/official-v1/raw/stand-output` reconstructs the baseline profile from its preserved output.
+- `uv run --locked python -m scripts.make_phase4_notebook --commit c2bc98f78f1d69736b48baeaab472eb7afd765e6` generates the paired synthetic notebook. Its two ZIPs are under `.local/phase4/t4-paired/`. The observed GPU session interval was 5 min 31 s and the draft was stopped. Kaggle displayed 26 hours remaining before it started.
+- `uv run --locked python -m scripts.make_phase4_targeted --candidate 5f4603d3101d624bbb77c198b7d9f184135aa4d2 --commit 5f4603d3101d624bbb77c198b7d9f184135aa4d2 -- --supervised-head --actual-lengths --shared-token-budget 2048 --shared-capacity 3 --fused-adamw --schedule-by-work --reserve-fast` creates the targeted private notebook. Attach the official kit, use T4 ×2 and Internet, and choose Save & Run All once. The notebook verifies all kit files and uses the unmodified `stand_drive.py --scenarios burst,tiny`. Official quality output includes missing paths for scenarios outside this diagnostic. Its targeted summary reads the two selected quality results. Aggregate official score requires the full wrapper.
+- For the full official evaluation, run `uv run --locked python -m scripts.make_phase31_notebook official --candidate <selected-commit> --commit <tooling-commit>` with the selected service flags at its normal entry point. This invokes the unmodified `run_stand.sh`.
+
+The targeted notebook is prepared. The Phase 4 optimized official score and gates are pending. The highest verified official result remains 0.5331. [T4 experiment data](../benchmarks/phase4-experiments.json) · [Official score status](../benchmarks/phase4-official.json)
