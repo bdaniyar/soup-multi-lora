@@ -19,6 +19,7 @@ def main() -> None:
     parser.add_argument("--model-path", type=Path, required=True)
     parser.add_argument("--artifacts", type=Path, default=Path(".local/adapters"))
     parser.add_argument("--device", help="use the Phase 1 single-device reference")
+    parser.add_argument("--sequential-workers", action="store_true", help="use the Phase 2 dual-GPU reference")
     parser.add_argument("--audit", action="store_true", help="measure timing and frozen weight digests")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
@@ -42,7 +43,8 @@ def main() -> None:
             raise RuntimeError("the dual coordinator already initialized CUDA")
         event("coordinator_started", pid=os.getpid(), cuda_initialized=initialized)
         app = create_service_app(
-            DualService(prepare, args.artifacts, args.model_path, pad_id, visible, audit=args.audit)
+            DualService(prepare, args.artifacts, args.model_path, pad_id, visible, audit=args.audit,
+                        shared=not args.sequential_workers)
         )
     else:
         import torch

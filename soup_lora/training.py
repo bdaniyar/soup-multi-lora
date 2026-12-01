@@ -48,9 +48,15 @@ class TrainingReport:
     max_encoded_tokens: int
     max_physical_examples: int
     step_seconds: tuple[float, ...]
+    physical_batches: int
+    useful_tokens: int
+    padded_tokens: int
+    forward_seconds: float
+    backward_seconds: float
+    optimizer_seconds: float
 
 
-def logical_batches(rows: Rows, batch_size: int, epochs: int, seed: int) -> Iterator[Rows]:
+def logical_batches[T](rows: tuple[T, ...], batch_size: int, epochs: int, seed: int) -> Iterator[tuple[T, ...]]:
     rng = random.Random(seed)
     for _ in range(epochs):
         order = list(rows)
@@ -250,6 +256,8 @@ class SingleAdapterTrainer:
             total_step_seconds = max_step_seconds = 0.0
             max_physical_examples = 0
             step_seconds = []
+            useful = padded = batches = 0
+            times = {"forward": 0.0, "backward": 0.0, "optimizer": 0.0}
             started = perf_counter()
             for step_rows in logical_batches(rows, job.train.batch_size, job.train.epochs, job.train.seed):
                 step_started = perf_counter()
@@ -266,6 +274,14 @@ class SingleAdapterTrainer:
                 max_physical_examples = max(max_physical_examples, min(len(step_rows), micro))
                 if self.profile:
                     step_seconds.append(elapsed)
+                    for stage in times:
+                        times[stage] += step.seconds[stage]
+                    for offset in range(0, len(step_rows), micro):
+                        group = step_rows[offset : offset + micro]
+                        lengths = [len(row.input_ids) for row in group]
+                        useful += sum(lengths)
+                        padded += len(group) * max(lengths)
+                        batches += 1
                 progress(step.loss)
             finished = perf_counter()
             export_adapter(model, destination, MODEL_ID)
@@ -275,7 +291,8 @@ class SingleAdapterTrainer:
                 torch.cuda.max_memory_allocated(self.device) if cuda else 0,
                 torch.cuda.max_memory_reserved(self.device) if cuda else 0,
                 min(len(row.input_ids) for row in rows), max(len(row.input_ids) for row in rows),
-                max_physical_examples, tuple(step_seconds),
+                max_physical_examples, tuple(step_seconds), batches, useful, padded,
+                times["forward"], times["backward"], times["optimizer"],
             )
         finally:
             try:

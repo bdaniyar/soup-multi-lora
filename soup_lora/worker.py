@@ -16,6 +16,7 @@ class WorkerConfig:
     model_path: Path
     pad_id: int
     audit: bool
+    capacity: int = 1
 
 
 @dataclass(frozen=True)
@@ -83,7 +84,12 @@ class Failed:
     error: str
 
 
-EventPayload = Ready | Heartbeat | Stopping | BootFailed | Started | Step | Completed | Failed
+@dataclass(frozen=True)
+class SharedBatch:
+    metrics: dict
+
+
+EventPayload = Ready | Heartbeat | Stopping | BootFailed | Started | Step | Completed | Failed | SharedBatch
 
 
 @dataclass(frozen=True)
@@ -100,6 +106,60 @@ def frozen_digest(base) -> str:
         digest.update(name.encode())
         digest.update(memoryview(parameter.detach().cpu().contiguous().numpy()).cast("B"))
     return digest.hexdigest()
+
+
+def read_assignment(command):
+    from .data import EncodedExample
+    from .schema import TrainingRequest
+
+    body = json.loads(command.payload.read_bytes())
+    job = TrainingRequest.model_validate(body["training"])
+    rows = tuple(EncodedExample(tuple(ids), tuple(labels)) for ids, labels in body["rows"])
+    return job, rows
+
+
+def shared_loop(trainer, pipe, send, digest, capacity):
+    from .shared_training import SharedCompletion
+
+    def admit(command):
+        steps = 0
+
+        def progress(loss):
+            nonlocal steps
+            steps += 1
+            send(Step(command.assignment, steps, loss))
+
+        send(Started(command.assignment))
+        try:
+            job, rows = read_assignment(command)
+            trainer.admit(command.assignment, job, rows, command.candidate, progress)
+        except (OSError, RuntimeError, ValueError) as exc:
+            send(Failed(command.assignment, type(exc).__name__))
+
+    while True:
+        if not trainer.active:
+            command = pipe.recv()
+            if isinstance(command, Stop):
+                return
+            admit(command)
+            # Wait once when starting an idle group. Subsequent refills are non-blocking.
+            if trainer.active:
+                pipe.poll(0.08)
+        while pipe.poll():
+            command = pipe.recv()
+            if isinstance(command, Stop):
+                return
+            if len(trainer.active) >= capacity:
+                raise RuntimeError("worker received more assignments than capacity")
+            admit(command)
+        for result in trainer.tick():
+            if isinstance(result, SharedCompletion):
+                after = frozen_digest(trainer.base) if digest is not None else None
+                if digest != after:
+                    raise RuntimeError("frozen base digest changed")
+                send(Completed(result.assignment, result.steps, result.report, trainer.model_load_count, after))
+            else:
+                send(Failed(result.assignment, result.reason))
 
 
 def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
@@ -126,8 +186,6 @@ def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
         try:
             import torch
 
-            from .data import EncodedExample
-            from .schema import TrainingRequest
             from .training import SingleAdapterTrainer
 
             if torch.cuda.device_count() != 1:
@@ -136,7 +194,15 @@ def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
             device = torch.device("cuda:0")
             properties = torch.cuda.get_device_properties(device)
             load_start = perf_counter()
-            trainer = SingleAdapterTrainer(config.model_path, device, config.pad_id, profile=config.audit)
+            if config.capacity > 1:
+                from .shared_training import SharedTrainer
+
+                trainer = SharedTrainer(
+                    config.model_path, device, config.pad_id, profile=config.audit,
+                    record_batch=(lambda metrics: send(SharedBatch(metrics))) if config.audit else None,
+                )
+            else:
+                trainer = SingleAdapterTrainer(config.model_path, device, config.pad_id, profile=config.audit)
             torch.cuda.synchronize(device)
             loaded = perf_counter()
             digest = frozen_digest(trainer.base) if config.audit else None
@@ -150,6 +216,16 @@ def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
         ))
         pulse.start()
 
+        if config.capacity > 1:
+            try:
+                shared_loop(trainer, pipe, send, digest, config.capacity)
+            finally:
+                trainer.model.close()
+            stopped.set()
+            send(Stopping())
+            del trainer
+            return
+
         while isinstance(command := pipe.recv(), Assign):
             steps = 0
 
@@ -160,11 +236,7 @@ def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
 
             send(Started(command.assignment))
             try:
-                body = json.loads(command.payload.read_bytes())
-                job = TrainingRequest.model_validate(body["training"])
-                rows = tuple(
-                    EncodedExample(tuple(ids), tuple(labels)) for ids, labels in body["rows"]
-                )
+                job, rows = read_assignment(command)
                 report = trainer(job, rows, command.candidate, progress)
                 after = frozen_digest(trainer.base) if config.audit else None
                 if digest != after:

@@ -1,0 +1,279 @@
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+from time import perf_counter
+
+import torch
+from torch.nn import functional as F
+
+from .data import EncodedExample, IGNORE_INDEX, collate
+from .routing import SharedAdapter, SharedModel
+from .schema import TrainingRequest
+from .training import Progress, SingleAdapterTrainer, _clock, logical_batches, make_optimizer
+
+IndexRow = tuple[int, EncodedExample]
+
+
+@dataclass
+class LogicalStep:
+    number: int
+    rows: tuple[IndexRow, ...]
+    denominator: int
+    cursor: int = 0
+    loss: torch.Tensor | None = None
+    overflows: int = 0
+
+
+@dataclass
+class Context:
+    assignment: str
+    request: TrainingRequest
+    adapter: SharedAdapter
+    optimizer: torch.optim.AdamW
+    steps: Iterator[tuple[IndexRow, ...]]
+    candidate: Path
+    progress: Progress
+    scale: float
+    step: LogicalStep | None = None
+    committed: int = 0
+    started: float = field(default_factory=perf_counter)
+    shared_batches: int = 0
+    batches: int = 0
+    oom_retries: int = 0
+    overflows: int = 0
+    total_step_seconds: float = 0
+    encoded_lengths: tuple[int, ...] = ()
+
+    def advance(self) -> None:
+        rows = next(self.steps, None)
+        self.step = None if rows is None else LogicalStep(
+            self.committed + 1, rows, sum(row.supervised_tokens for _, row in rows)
+        )
+
+    def replay(self) -> None:
+        self.optimizer.zero_grad(set_to_none=True)
+        self.step.cursor = 0
+        self.step.loss = None
+
+
+@dataclass(frozen=True)
+class PhysicalRow:
+    assignment: str
+    step: int
+    index: int
+    example: EncodedExample
+
+
+@dataclass(frozen=True)
+class SharedCompletion:
+    assignment: str
+    steps: int
+    report: dict
+
+
+@dataclass(frozen=True)
+class SharedFailure:
+    assignment: str
+    reason: str
+
+
+class SharedTrainer:
+    """One shared autograd graph per tick and one independent state machine per adapter."""
+
+    def __init__(
+        self, model_path: Path, device: torch.device, pad_id: int, *,
+        profile: bool = False, base=None, token_budget: int = 1024,
+        record_batch: Callable[[dict], None] | None = None,
+        observe_step: Callable[[Context, str], None] | None = None,
+    ):
+        self.device = device
+        self.pad_id = pad_id
+        self.profile = profile
+        self.token_budget = token_budget
+        self.record_batch = record_batch
+        self.observe_step = observe_step
+        self.model_load_count = 1 if base is None else 0
+        self.base = SingleAdapterTrainer(model_path, device, pad_id, profile=profile).base if base is None else base
+        self.base.train()
+        self.model = SharedModel(self.base)
+        self.active: dict[str, Context] = {}
+        self.turn = 0
+
+    def admit(
+        self, assignment: str, job: TrainingRequest, rows: tuple[EncodedExample, ...],
+        candidate: Path, progress: Progress,
+    ) -> Context:
+        if assignment in self.active or not rows or any(not row.supervised_tokens for row in rows):
+            raise ValueError("duplicate assignment or unsupervised examples")
+        adapter = self.model.new_adapter(job.lora, job.train.seed)
+        context = Context(
+            assignment, job, adapter, make_optimizer(adapter.parameters(), job.train.lr),
+            logical_batches(tuple(enumerate(rows)), job.train.batch_size, job.train.epochs, job.train.seed),
+            candidate, progress, 128.0 if self.device.type == "cuda" else 1.0,
+            encoded_lengths=tuple(len(row.input_ids) for row in rows),
+        )
+        context.advance()
+        self.active[assignment] = context
+        return context
+
+    def _plan(self) -> tuple[PhysicalRow, ...]:
+        contexts = list(self.active.values())
+        turn = self.turn % len(contexts)
+        order = contexts[turn:] + contexts[:turn]
+        self.turn += 1
+        groups: dict[str, list[PhysicalRow]] = {context.assignment: [] for context in order}
+        count = longest = 0
+        for offset in range(max(context.request.train.batch_size for context in order)):
+            for context in order:
+                step = context.step
+                position = step.cursor + offset
+                limit = max(1, 1024 // context.request.train.max_len)
+                if position >= len(step.rows) or offset >= limit or len(groups[context.assignment]) != offset:
+                    continue
+                index, example = step.rows[position]
+                length = len(example.input_ids)
+                if count and (count + 1) * max(longest, length) > self.token_budget:
+                    continue
+                groups[context.assignment].append(PhysicalRow(context.assignment, step.number, index, example))
+                count += 1
+                longest = max(longest, length)
+        return tuple(row for group in groups.values() for row in group)
+
+    def backward(self, rows: tuple[PhysicalRow, ...]):
+        """Build separate losses and differentiate their sum through one model call."""
+        from itertools import groupby
+
+        examples = tuple(row.example for row in rows)
+        owners = tuple(self.active[row.assignment].adapter for row in rows)
+        ids, mask, labels = collate(examples, self.pad_id, self.device)
+        start = _clock(self.device, self.profile)
+        logits = self.model.forward(owners, input_ids=ids, attention_mask=mask, use_cache=False).logits
+        sums = {}
+        offset = 0
+        for assignment, group in groupby(rows, key=lambda row: row.assignment):
+            end = offset + sum(1 for _ in group)
+            loss = F.cross_entropy(
+                logits[offset:end, :-1].float().flatten(0, 1),
+                labels[offset:end, 1:].reshape(-1), ignore_index=IGNORE_INDEX, reduction="sum",
+            )
+            sums[assignment] = loss if assignment not in sums else sums[assignment] + loss
+            offset = end
+        forward_done = _clock(self.device, self.profile)
+        objective = sum(
+            value * (self.active[name].scale / self.active[name].step.denominator)
+            for name, value in sums.items()
+        )
+        objective.backward()
+        backward_done = _clock(self.device, self.profile)
+        return {name: value.detach() for name, value in sums.items()}, forward_done - start, backward_done - forward_done
+
+    def _failed(self, context: Context, reason: str) -> SharedFailure:
+        self.active.pop(context.assignment)
+        return SharedFailure(context.assignment, reason)
+
+    def _finish_step(self, context: Context):
+        step = context.step
+        params = tuple(context.adapter.parameters())
+        grads = tuple(parameter.grad for parameter in params)
+        if any(grad is None for grad in grads):
+            return self._failed(context, "MissingAdapterGradient")
+        if context.scale != 1.0:
+            for grad in grads:
+                grad.div_(context.scale)
+        norm = torch.nn.utils.get_total_norm(grads, norm_type=2.0)
+        if not bool(torch.isfinite(norm) & torch.isfinite(step.loss)):
+            if context.scale < 2**-7 or step.overflows >= 10:
+                return self._failed(context, "NonfiniteAdapterGradient")
+            context.scale /= 4
+            step.overflows += 1
+            context.overflows += 1
+            context.replay()
+            return None
+        if self.observe_step is not None:
+            self.observe_step(context, "unscaled")
+        torch.nn.utils.clip_grads_with_norm_(params, 1.0, norm)
+        if self.observe_step is not None:
+            self.observe_step(context, "clipped")
+        try:
+            context.optimizer.step()
+        except RuntimeError as exc:
+            # The state may have changed. An entire assignment can be restarted by the coordinator.
+            return self._failed(context, f"Optimizer:{type(exc).__name__}")
+        if self.observe_step is not None:
+            self.observe_step(context, "updated")
+        context.optimizer.zero_grad(set_to_none=True)
+        context.committed += 1
+        context.progress(float(step.loss))
+        context.advance()
+        if context.step is not None:
+            return None
+
+        finished = perf_counter()
+        try:
+            context.adapter.export(context.candidate)
+        except (RuntimeError, OSError, ValueError) as exc:
+            return self._failed(context, f"Export:{type(exc).__name__}")
+        self.active.pop(context.assignment)
+        return SharedCompletion(context.assignment, context.committed, {
+            "started": context.started, "finished": finished, "export_seconds": perf_counter() - finished,
+            "total_step_seconds": context.total_step_seconds,
+            "physical_batches": context.batches, "shared_batches": context.shared_batches,
+            "retries": context.oom_retries + context.overflows, "oom_retries": context.oom_retries,
+            "peak_allocated_bytes": torch.cuda.max_memory_allocated(self.device) if self.device.type == "cuda" else 0,
+            "peak_reserved_bytes": torch.cuda.max_memory_reserved(self.device) if self.device.type == "cuda" else 0,
+            "min_encoded_tokens": min(context.encoded_lengths), "max_encoded_tokens": max(context.encoded_lengths),
+        })
+
+    def tick(self) -> list[SharedCompletion | SharedFailure]:
+        if not self.active:
+            return []
+        started = perf_counter()
+        rows = self._plan()
+        counts = {}
+        for row in rows:
+            counts[row.assignment] = counts.get(row.assignment, 0) + 1
+        participants = [self.active[name] for name in counts]
+        try:
+            sums, forward, backward = self.backward(rows)
+        except torch.OutOfMemoryError:
+            sums = None
+        if sums is None:
+            for context in participants:
+                context.oom_retries += 1
+                context.replay()
+            if self.device.type == "cuda":
+                torch.cuda.empty_cache()
+            if len(rows) == 1:
+                return [self._failed(participants[0], "SingleRowOOM")]
+            padded = len(rows) * max(len(row.example.input_ids) for row in rows)
+            self.token_budget = max(1, min(self.token_budget, padded // 2))
+            return []
+
+        elapsed = perf_counter() - started
+        for context in participants:
+            step = context.step
+            step.cursor += counts[context.assignment]
+            partial = sums[context.assignment] / step.denominator
+            step.loss = partial if step.loss is None else step.loss + partial
+            context.batches += 1
+            context.shared_batches += len(participants) > 1
+            context.total_step_seconds += elapsed
+
+        outputs = []
+        optimizer_start = _clock(self.device, self.profile)
+        for context in participants:
+            if context.step.cursor == len(context.step.rows):
+                result = self._finish_step(context)
+                if result is not None:
+                    outputs.append(result)
+        if self.record_batch is not None:
+            self.record_batch({
+                "assignments": list(counts), "sequences": len(rows),
+                "supervised_tokens": sum(row.example.supervised_tokens for row in rows),
+                "useful_tokens": sum(len(row.example.input_ids) for row in rows),
+                "padded_tokens": len(rows) * max(len(row.example.input_ids) for row in rows),
+                "forward_calls": 1, "backward_calls": 1, "forward_seconds": forward,
+                "backward_seconds": backward, "optimizer_and_export_seconds": _clock(self.device, self.profile) - optimizer_start,
+                "started": started, "compute_finished": started + elapsed, "finished": perf_counter(),
+            })
+        return outputs
