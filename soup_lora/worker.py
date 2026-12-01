@@ -19,6 +19,8 @@ class SharedOptions:
     reserve_fast: bool = False
     profile_batches: bool = False
     schedule_by_work: bool = False
+    causal_sdpa: bool = False
+    limit_padding: bool = False
 
 
 @dataclass(frozen=True)
@@ -216,6 +218,8 @@ def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
                     supervised_head=config.shared_options.supervised_head,
                     token_budget=config.shared_options.token_budget,
                     actual_lengths=config.shared_options.actual_lengths,
+                    causal_sdpa=config.shared_options.causal_sdpa,
+                    limit_padding=config.shared_options.limit_padding,
                     length_aware=config.shared_options.length_aware,
                     fused_adamw=config.shared_options.fused_adamw,
                     record_batch=(lambda metrics: send(SharedBatch(metrics)))

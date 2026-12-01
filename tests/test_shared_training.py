@@ -300,3 +300,35 @@ def test_actual_capacity_and_length_order_keep_logical_membership(tmp_path):
     assert [len(row.example.input_ids) for row in selected] == [12, 13, 21, 23, 31]
     assert {row.step for row in selected} == {1}
     assert tuned.active["a"].step.denominator == baseline.active["a"].step.denominator == 5
+
+
+def test_right_pad_causal_matches_masked_losses_and_gradients(tmp_path):
+    base = tiny_base()
+    results = []
+    for causal in (False, True):
+        model = copy.deepcopy(base)
+        attention = model.config._attn_implementation
+        trainer = SharedTrainer(tmp_path, CPU, 0, base=model, supervised_head=True, causal_sdpa=causal)
+        a = trainer.admit("a", job(4, ALL_TARGETS), ROWS, tmp_path / "a.tar", lambda _: None)
+        b = trainer.admit("b", job(8, ATTENTION_TARGETS), ROWS[::-1], tmp_path / "b.tar", lambda _: None)
+        with torch.no_grad():
+            for _, weight in (*a.adapter.weights.values(), *b.adapter.weights.values()):
+                weight.fill_(0.01)
+        losses, *_ = trainer.backward(trainer._plan())
+        results.append((losses, {name: p.grad for name, p in a.adapter.named_parameters()}))
+        assert model.config._attn_implementation == attention
+    close(results[0][0], results[1][0])
+    close(results[0][1], results[1][1])
+
+
+def test_padding_limit_rotates_incompatible_rows_and_delivers(tmp_path):
+    def example(size):
+        return EncodedExample((1,) * size, (-100,) * (size - 1) + (1,))
+
+    trainer = SharedTrainer(tmp_path, CPU, 0, base=tiny_base(), actual_lengths=True, limit_padding=True)
+    req = job(4, {"q_proj", "v_proj"}, batch=2)
+    trainer.admit("long", req, (example(50), example(50)), tmp_path / "long.tar", lambda _: None)
+    trainer.admit("short", req, (example(3), example(3)), tmp_path / "short.tar", lambda _: None)
+    assert [row.assignment for row in trainer._plan()] == ["long", "long"]
+    assert [row.assignment for row in trainer._plan()] == ["short", "short"]
+    assert {item.assignment: item.steps for item in finish(trainer)} == {"long": 1, "short": 1}

@@ -15,6 +15,21 @@ from .assets import MODEL_ID, MODEL_REVISION
 from .schema import ALL_TARGETS, LoraSpec
 
 
+def repeated_kv_sdpa(module, query, key, value, attention_mask, dropout=0.0, scaling=None, **kwargs):
+    from transformers.integrations.sdpa_attention import repeat_kv, sdpa_attention_forward
+
+    if attention_mask is not None:
+        return sdpa_attention_forward(module, query, key, value, attention_mask, dropout, scaling, **kwargs)
+    # Turing's efficient SDPA supports equal head counts. Native GQA would
+    # otherwise select math SDPA for an unmasked Qwen3 training batch.
+    groups = module.num_key_value_groups
+    output = F.scaled_dot_product_attention(
+        query, repeat_kv(key, groups), repeat_kv(value, groups),
+        dropout_p=dropout, scale=scaling, is_causal=module.is_causal and query.shape[2] > 1,
+    )
+    return output.transpose(1, 2).contiguous(), None
+
+
 class SharedAdapter:
     def __init__(self, projections: dict[str, nn.Linear], spec: LoraSpec, seed: int):
         self.spec = spec
@@ -74,8 +89,15 @@ class SharedAdapter:
 class SharedModel:
     """Route LoRA residuals after each common, frozen Qwen projection."""
 
-    def __init__(self, base: nn.Module):
+    def __init__(self, base: nn.Module, *, causal_sdpa: bool = False):
         self.base = base.requires_grad_(False)
+        self.causal_sdpa = causal_sdpa
+        if causal_sdpa:
+            from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, sdpa_mask
+            from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
+
+            ALL_MASK_ATTENTION_FUNCTIONS.register("soup_repeated_kv_sdpa", sdpa_mask)
+            ALL_ATTENTION_FUNCTIONS.register("soup_repeated_kv_sdpa", repeated_kv_sdpa)
         self.projections = {
             name: module for name, module in base.named_modules()
             if isinstance(module, nn.Linear) and name.rsplit(".", 1)[-1] in ALL_TARGETS
@@ -102,10 +124,15 @@ class SharedModel:
             groups.append((owner, slice(offset, end)))
             offset = end
         token = self.routes.set(tuple(groups))
+        attention = self.base.config._attn_implementation if self.causal_sdpa else None
         try:
+            if self.causal_sdpa:
+                self.base.config._attn_implementation = "soup_repeated_kv_sdpa"
             model = self.base.model if decoder_only else self.base
             return model(**inputs)
         finally:
+            if self.causal_sdpa:
+                self.base.config._attn_implementation = attention
             self.routes.reset(token)
 
     def _hook(self, name: str):

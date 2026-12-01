@@ -9,7 +9,7 @@ from .make_phase31_notebook import SERVICE_PATHS
 from .make_phase3_notebook import build as phase3_notebook
 
 
-def notebook(commit):
+def notebook(commit, *, tuning=False):
     result = phase3_notebook(commit)
     result["cells"][0] = cell(
         "# Soup Multi-LoRA Phase 4 paired T4 experiments\n\n"
@@ -39,7 +39,7 @@ def notebook(commit):
             log = scope.enter_context((RUN / f'{stage}-{i}.log').open('w'))
             command = [PYTHON, '-m', 'scripts.phase4_experiment', stage, '--snapshot', snapshot,
                        '--output', RUN, '--scratch', RUN / f'{stage}-scratch-{i}', '--device', f'cuda:{i}']
-            if i == 1 and stage == 'sweep':
+            if i == 1 and stage in ('sweep', 'tuning'):
                 command.append('--reverse')
             procs.append(subprocess.Popen(command, cwd=ROOT, env=env, stdout=log,
                                           stderr=subprocess.STDOUT, start_new_session=True))
@@ -63,14 +63,40 @@ def notebook(commit):
 
 run_pair('parity')
 """), cell("run_pair('sweep')\n")]
+    if tuning:
+        result["cells"][0] = cell(
+            "# Phase 4 paired attention and length experiment\n\n"
+            "Use T4 ×2 and Internet in this private notebook. Run once with new adapters and "
+            "synthetic jobs. Download the evidence ZIP and stop the draft.\n", markdown=True,
+        )
+        runner = "".join(result["cells"][3]["source"]).replace("run_pair('parity')", "run_pair('tuning')")
+        result["cells"][3:] = [cell(runner + """
+for i in range(2):
+    path = RUN / f'tuning-{i}.json'
+    if not path.exists():
+        path = RUN / f'tuning-partial-{i}.json'
+    if path.exists():
+        stats = json.loads(path.read_text())
+        print(json.dumps({
+            'device': stats['device'], 'status': stats['status'], 'seconds': stats.get('seconds'),
+            'backends': stats.get('sdpa_dispatch'), 'threshold_failures': stats.get('threshold_failures'),
+            'parity': {case: {name: detail['maxima'] for name, detail in payload['comparison'].items()}
+                       for case, payload in stats.get('cases', {}).items()},
+            'runs': {work: {variant: [{k: row[k] for k in ('seconds', 'physical_passes', 'padded_tokens',
+                            'useful_tokens_per_second', 'peak_reserved_bytes', 'retries')}
+                         for row in runs] for variant, runs in measurements.items()}
+                     for work, measurements in stats.get('runs', {}).items() if not work.endswith('_profile')},
+        }, indent=2))
+""")]
     return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--commit", default="HEAD")
+    parser.add_argument("--tuning", action="store_true")
     parser.add_argument("--output", type=Path, default=Path(".local/phase4/soup-phase4-paired.ipynb"))
     args = parser.parse_args()
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(notebook(args.commit), indent=1) + "\n")
+    args.output.write_text(json.dumps(notebook(args.commit, tuning=args.tuning), indent=1) + "\n")
     print(args.output.resolve())

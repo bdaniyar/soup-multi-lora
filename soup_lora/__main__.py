@@ -25,6 +25,8 @@ def main() -> None:
     parser.add_argument("--shared-capacity", type=int, choices=(2, 3, 4), default=2)
     parser.add_argument("--actual-lengths", action="store_true", help="use actual padded tokens as the only row cap")
     parser.add_argument("--length-aware", action="store_true", help="sort rows within each logical step by encoded length")
+    parser.add_argument("--causal-sdpa", action="store_true", help="use repeated KV heads and causal right-padded SDPA")
+    parser.add_argument("--limit-padding", action="store_true", help="keep at least two thirds of each batch useful")
     parser.add_argument("--fused-adamw", action="store_true", help="use fused AdamW for shared adapter updates")
     parser.add_argument("--reserve-fast", action="store_true", help="reserve one active slot across the two devices")
     parser.add_argument("--schedule-by-work", action="store_true", help="prefer shorter batch jobs with bounded aging")
@@ -58,6 +60,7 @@ def main() -> None:
             length_aware=args.length_aware, fused_adamw=args.fused_adamw,
             reserve_fast=args.reserve_fast, profile_batches=args.profile_batches,
             schedule_by_work=args.schedule_by_work,
+            causal_sdpa=args.causal_sdpa, limit_padding=args.limit_padding,
         )
         app = create_service_app(
             DualService(prepare, args.artifacts, args.model_path, pad_id, visible, audit=args.audit,

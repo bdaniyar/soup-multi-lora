@@ -31,7 +31,7 @@ def prepare_jobs(prepare, definitions):
     return jobs
 
 
-def parity(base, snapshot, prepare, scratch, pad, device, report):
+def parity(base, snapshot, prepare, scratch, pad, device, report, *, causal=False):
     fixtures = [("a", 4, {"q_proj", "v_proj"}, 5, 2, 128, 22),
                 ("b", 8, ATTENTION_TARGETS, 7, 3, 128, 245)]
     jobs = prepare_jobs(prepare, fixtures)
@@ -46,13 +46,22 @@ def parity(base, snapshot, prepare, scratch, pad, device, report):
     result = {}
     report["cases"] = result
     observation = {}
-    for name, flags, data in (
+    cases = (
         ("full", {}, jobs),
         ("selected", {"supervised_head": True}, jobs),
         ("neighbor_changed", {"supervised_head": True},
          {"a": jobs["a"], "b": (jobs["b"][0], garbage(jobs["b"][1]))}),
         ("selected_fused", {"supervised_head": True, "fused_adamw": True}, jobs),
-    ):
+    )
+    if causal:
+        selected = {"supervised_head": True}
+        fast = {**selected, "causal_sdpa": True}
+        cases = (
+            ("selected", selected, jobs),
+            ("causal", fast, jobs),
+            ("neighbor_changed", fast, {"a": jobs["a"], "b": (jobs["b"][0], garbage(jobs["b"][1]))}),
+        )
+    for name, flags, data in cases:
         series, losses, paths, batches, details = train_shared(
             base, snapshot, data, initial, scratch, name, pad, device, **flags)
         held = {}
@@ -64,7 +73,10 @@ def parity(base, snapshot, prepare, scratch, pad, device, report):
             assert math.isfinite(held[owner])
             base = model.unload()
             del model
-        reference_name = "selected" if name in ("neighbor_changed", "selected_fused") else "full"
+        if causal:
+            reference_name = "causal" if name == "neighbor_changed" else "selected"
+        else:
+            reference_name = "selected" if name in ("neighbor_changed", "selected_fused") else "full"
         observation[name] = (series, losses, held, batches)
         ref, ref_losses, ref_held, ref_batches = observation[reference_name]
         assert [(entry["assignments"], entry["sequences"], entry["padded_tokens"]) for entry in batches] == [
@@ -83,7 +95,7 @@ def parity(base, snapshot, prepare, scratch, pad, device, report):
     report["limits"] = limits
     report["threshold_failures"] = [
         (case, adapter, key, value, limits[key])
-        for case in ("selected", "selected_fused")
+        for case in (("causal",) if causal else ("selected", "selected_fused"))
         for adapter, metrics in result[case]["comparison"].items()
         for key, value in metrics["maxima"].items() if value > limits[key]
     ]
@@ -229,9 +241,64 @@ def sweep(base, prepare, scratch, pad, device, report, *, reverse=False):
     }
 
 
+def tuning(base, snapshot, prepare, scratch, pad, device, report, *, reverse):
+    from soup_lora.data import EncodedExample, collate
+
+    parity(base, snapshot, prepare, scratch, pad, device, report, causal=True)
+    control = {"supervised_head": True, "actual_lengths": True, "token_budget": 2048, "fused_adamw": True}
+    variants = {
+        "control": control,
+        "causal": {**control, "causal_sdpa": True},
+        "padding": {**control, "limit_padding": True, "length_aware": True},
+        "both": {**control, "causal_sdpa": True, "limit_padding": True, "length_aware": True},
+    }
+    heavy = prepare_jobs(prepare, [
+        ("heavy", 64, ALL_TARGETS, 12, 6, 1024, 283),
+        ("medium", 16, ALL_TARGETS, 19, 6, 384, 693),
+        ("short", 8, ATTENTION_TARGETS, 26, 8, 128, 64),
+    ])
+    for key, (request, rows) in heavy.items():
+        extra = {"heavy": 370, "medium": 97, "short": 0}[key]
+        heavy[key] = request, tuple(EncodedExample(
+            row.input_ids[:10] + (200,) * (extra + i % 3 * (extra // 3)) + row.input_ids[10:],
+            row.labels[:10] + (-100,) * (extra + i % 3 * (extra // 3)) + row.labels[10:],
+        ) for i, row in enumerate(rows))
+    short = prepare_jobs(prepare, [
+        (str(i), 4+i*4, ATTENTION_TARGETS, 30, 2+i, 128, 302+i) for i in range(3)
+    ])
+    report["sdpa_dispatch"] = {}
+    example_rows = tuple(heavy[name][1][0] for name in heavy)
+    ids, mask, _ = collate(example_rows, pad, device)
+    for causal in (False, True):
+        router = SharedModel(base, causal_sdpa=causal)
+        try:
+            with torch.no_grad(), torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CPU]) as profile:
+                router.forward((None,) * len(example_rows), input_ids=ids, attention_mask=None if causal else mask,
+                               use_cache=False, decoder_only=True)
+            report["sdpa_dispatch"][str(causal)] = {
+                entry.key: entry.count for entry in profile.key_averages() if "scaled_dot_product" in entry.key
+            }
+        finally:
+            router.close()
+
+    report["configurations"] = variants
+    report["runs"] = {}
+    profile_keys = ("control", "causal")
+    ordering = tuple(variants)
+    for workload, jobs in (("mixed_lengths", heavy), ("short", short)):
+        outcomes = report["runs"][workload] = {}
+        time_group(base, jobs, scratch, pad, device, control)
+        for key in reversed(ordering) if reverse else ordering:
+            outcomes[key] = [time_group(base, jobs, scratch, pad, device, variants[key]) for _ in range(2)]
+            write(scratch.parent / f"tuning-partial-{device.index}.json", report)
+        report["runs"][workload + "_profile"] = {
+            key: time_group(base, jobs, scratch, pad, device, variants[key], profile=True) for key in profile_keys
+        }
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=("parity", "sweep"))
+    parser.add_argument("stage", choices=("parity", "sweep", "tuning"))
     parser.add_argument("--snapshot", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--scratch", type=Path, required=True)
@@ -251,6 +318,8 @@ def main():
     try:
         if args.stage == "parity":
             parity(base, args.snapshot, prepare, args.scratch, pad, device, report)
+        elif args.stage == "tuning":
+            tuning(base, args.snapshot, prepare, args.scratch, pad, device, report, reverse=args.reverse)
         else:
             sweep(base, prepare, args.scratch, pad, device, report, reverse=args.reverse)
         report["status"] = "passed"

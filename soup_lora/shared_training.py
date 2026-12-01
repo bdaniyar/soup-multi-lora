@@ -85,6 +85,7 @@ class SharedTrainer:
         self, model_path: Path, device: torch.device, pad_id: int, *,
         profile: bool = False, base=None, token_budget: int = 1024, supervised_head: bool = False,
         actual_lengths: bool = False, length_aware: bool = False, fused_adamw: bool = False,
+        causal_sdpa: bool = False, limit_padding: bool = False,
         record_batch: Callable[[dict], None] | None = None,
         observe_step: Callable[[Context, str], None] | None = None,
     ):
@@ -96,12 +97,14 @@ class SharedTrainer:
         self.actual_lengths = actual_lengths
         self.length_aware = length_aware
         self.fused_adamw = fused_adamw
+        self.causal_sdpa = causal_sdpa
+        self.limit_padding = limit_padding
         self.record_batch = record_batch
         self.observe_step = observe_step
         self.model_load_count = 1 if base is None else 0
         self.base = SingleAdapterTrainer(model_path, device, pad_id, profile=profile).base if base is None else base
         self.base.train()
-        self.model = SharedModel(self.base)
+        self.model = SharedModel(self.base, causal_sdpa=causal_sdpa)
         self.active: dict[str, Context] = {}
         self.turn = 0
 
@@ -132,7 +135,7 @@ class SharedTrainer:
         order = contexts[turn:] + contexts[:turn]
         self.turn += 1
         groups: dict[str, list[PhysicalRow]] = {context.assignment: [] for context in order}
-        count = longest = 0
+        count = longest = useful = 0
         for offset in range(max(context.request.train.batch_size for context in order)):
             for context in order:
                 step = context.step
@@ -144,11 +147,15 @@ class SharedTrainer:
                     continue
                 index, example = step.rows[position]
                 length = len(example.input_ids)
-                if count and (count + 1) * max(longest, length) > self.token_budget:
+                padded = (count + 1) * max(longest, length)
+                if count and padded > self.token_budget:
+                    continue
+                if self.limit_padding and 3 * (useful + length) < 2 * padded:
                     continue
                 groups[context.assignment].append(PhysicalRow(context.assignment, step.number, index, example))
                 count += 1
                 longest = max(longest, length)
+                useful += length
         return tuple(row for group in groups.values() for row in group)
 
     def backward(self, rows: tuple[PhysicalRow, ...]):
@@ -157,7 +164,9 @@ class SharedTrainer:
         owners = tuple(self.active[row.assignment].adapter for row in rows)
         ids, mask, labels = collate(examples, self.pad_id, self.device)
         start = _clock(self.device, self.profile)
-        inputs = dict(input_ids=ids, attention_mask=mask, use_cache=False)
+        # With right padding, no real query can see a pad token through causal
+        # attention. All pad predictions remain excluded from the objective.
+        inputs = dict(input_ids=ids, attention_mask=None if self.causal_sdpa else mask, use_cache=False)
         if self.supervised_head:
             sums = self._supervised_losses(rows, owners, inputs)
         else:
