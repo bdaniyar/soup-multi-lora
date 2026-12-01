@@ -37,7 +37,7 @@ The configured admission bound estimates FP32 parameters, gradients and two mome
 
 The notebook's saved run version 1 stayed queued and was canceled before execution. The subsequent interactive draft completed once. Its exported notebook retained the source, setup checks and targeted JSON. The draft already showed **Draft Session off** and **0 Active Events** during recovery. The final ZIP was created but its Kaggle working directory was empty after shutdown, so the ZIP could not be downloaded. The exported notebook and the three recovered cell logs are in `.local/phase4/targeted-recovered/`. The small sanitized summary and its checksums are tracked. [Targeted notebook](https://www.kaggle.com/code/dnaiyarbbb/notebookd6b7683c59/edit) · [Machine-readable summary](../benchmarks/phase4-official.json)
 
-All 19 service archive members matched Git commit `5f4603d3101d624bbb77c198b7d9f184135aa4d2`; the embedded runner and diagnostic also matched that commit. The setup cell verified two T4 devices and the official kit hashes. The preserved stdout establishes successful dependency setup. It does not preserve the full runtime package inventory. The notebook ran supervised head, actual lengths, a 2,048 padded-token cap, three active contexts, fused AdamW, work-based scheduling and one reserved fast slot. The run reported 72.00 s readiness and took 24 min 55 s in the diagnostic process. Exact account billing is unavailable.
+All 19 service archive members, the embedded runner and the diagnostic matched Git commit `5f4603d3101d624bbb77c198b7d9f184135aa4d2`. The setup cell verified two T4 devices and the official kit hashes. The preserved stdout establishes successful dependency setup. The full runtime package inventory is unavailable for this diagnostic. The notebook ran supervised head, actual lengths, a 2,048 padded-token cap, three active contexts, fused AdamW, work-based scheduling and one reserved fast slot. The run reported 72.00 s readiness and took 24 min 55 s in the diagnostic process. Exact account billing is unavailable.
 
 | Scenario | Makespan, baseline → targeted | Fast on time | Batch on time | Delivered | Jobs/GPU-hour | Ratio | Mean / worst loss delta |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -63,6 +63,25 @@ Maximum matched-layout raw/clipped gradient relative L2 was 0.7578%/0.7524%. Max
 
 The 2/3 padding bound and sort together reduced mixed-fixture padding from 4,437 to 1,570 tokens but increased the number of forward/backward pairs from 19 to 21. On their own these options reduced useful throughput by 0.65–1.34%. Combined with causal SDPA they added approximately 3.5–6.3% over causal SDPA alone. That variant changes physical layouts and has no corresponding PEFT held-out parity result. The candidate for the full stand keeps the measured causal SDPA change and the Burst/Tiny rollout's physical planner and scheduler. Its exact source is `aff68d6d1f08ce7c794fda2df2ca9b6800329d04`. [Full private version](https://www.kaggle.com/code/dnaiyarbbb/notebook7d4a22a6d3?scriptVersionId=376780212)
 
+## Full official open-seed result
+
+**VALID BUT BELOW PASSING THRESHOLD.** The unchanged official stand scored **0.7433**, up **39.43%** from Phase 3.1's **0.5331**. The passing threshold is **1.20**. API, quality, isolation and all four scenarios passed. The service delivered all 186 scenario adapters, all 11 isolation adapters and the API probe. It committed 5,865 optimizer steps across the 198 requests. [Saved private Kaggle version 1](https://www.kaggle.com/code/dnaiyarbbb/notebook7d4a22a6d3?scriptVersionId=376780212) · [Official benchmark record](../benchmarks/phase4-official.json)
+
+| Scenario | Makespan, baseline → Phase 4 | On time, baseline → Phase 4 | Phase 4 fast / batch on time | Ratio, baseline → Phase 4 | Jobs/GPU-hour | Fast slowdown p95 | Mean / worst loss delta |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Steady | 569.1 → 468.3 s | 30 → 30/40 | 3/13 · 27/27 | 0.5211 → 0.6332 | 115.3 | 9.005 | −0.002208 / +0.014622 |
+| Burst | 916.9 → 710.1 s | 17 → 24/56 | 2/6 · 22/50 | 0.2907 → 0.5292 | 60.8 | 9.790 | −0.000004 / +0.014869 |
+| Mixed (`hetero`) | 558.8 → 429.0 s | 23 → 26/30 | 5/9 · 21/21 | 0.5767 → 0.8490 | 109.1 | 8.230 | −0.000257 / +0.049618 |
+| Tiny | 385.9 → 332.4 s | 60 → 60/60 | 12/12 · 48/48 | 0.9244 → 1.0730 | 324.9 | 5.169 | +0.001449 / +0.064450 |
+
+The largest canary neighbor loss change was 0.002212 against a 0.03 limit. Canary A's loss fell from 7.313758 to 1.078301. The garbage neighbor changed loss by 0.00007062. Quality reported zero failures. Peak allocation was 9.26 GiB, with up to 14.37 GiB reserved on a 15 GiB T4. No scenario reported an OOM or overflow retry, and the service did not requeue jobs. Hardware was two Tesla T4s with driver 580.178.04, Python 3.13.16 and unchanged Torch 2.11.0+cu130. The pinned Qwen3-0.6B revision `c1899de289a04d12100db370d81485cdf75e47ca` downloaded in 3.85 s. Stand dependency planning and installation took 6.34 s and 32.79 s. The service reported cold readiness in 74 s, the official wrapper ran for 2,639.12 s, and Kaggle reported a 44 min 58 s saved run. Quota showed 24 hours before the paired test. Exact billing is unavailable.
+
+Both official-wrapper workers exited on SIGTERM with code −15 and no IPC Stop acknowledgment. Both worker PIDs were absent after the wrapper. The first process-free GPU sample reported 0 MiB on both devices about 0.43 s after the first observed wrapper wait, before the quality evaluator began. This matches the shutdown mechanism of the unchanged official wrapper. The earlier Burst/Tiny direct-service diagnostic separately verified both IPC Stop acknowledgments and exit code 0. Kaggle showed **Successful** and **0 Active Events** after recovery.
+
+Burst remains the largest bottleneck. Batch jobs spent a median 331.5 s outside their interleaved training window, down from 471.9 s. Coupled with training, that left 28 of 50 batch jobs late. The fast tier still delivered only 2 of 6 on time, and its p95 slowdown rose from 7.60 to 9.79. The full run's Burst ratio matched the targeted diagnostic despite the causal path's synthetic throughput gain. Tiny exceeded the reference rate and delivered all 60 jobs on time. The open-seed result supports further work on Burst admission and usable throughput under a fixed memory budget. It does not establish performance on hidden seeds.
+
+The official ZIP contains the original `score.json`, delivery, quality and isolation logs, runtime and source manifests, and the GPU timeline. The recovered SHA-256 is `64a9ada19dccb9dd745cc4608ca7a6ec9084fd774979ec2ca96f2462b38b015a`. It is stored in `.local/phase4/official-v1/` alongside the extracted evidence. The embedded runner, service manifest and official kit checksums were verified independently after download.
+
 ## Reproduce and verify
 
 - `uv run --locked pytest -q` ran **47 passed, 2 optional CUDA tests skipped**, one Starlette deprecation warning.
@@ -72,4 +91,4 @@ The 2/3 padding bound and sort together reduced mixed-fixture padding from 4,437
 - `uv run --locked python -m scripts.make_phase4_notebook --tuning --commit b9a4a5106dbcbeccb3c00be7c19df7d71d33cea3 --output .local/phase4/soup-phase4-tuning.ipynb` creates the attention and padding A/B notebook.
 - For the full official evaluation, run `uv run --locked python -m scripts.make_phase31_notebook official --phase4 --candidate aff68d6 --commit aff68d6 --output .local/phase4/soup-phase4-official.ipynb`. Import it in a private notebook, attach the official kit, enable T4 ×2 and Internet, and use Save & Run All once. The service uses the selected options through its normal `bash run.sh` entry point. The notebook invokes the unmodified `run_stand.sh`.
 
-The new full version is running. The highest verified full official result is 0.5331. [Official score status](../benchmarks/phase4-official.json)
+The highest verified full official result is 0.7433 at `aff68d6d1f08ce7c794fda2df2ca9b6800329d04`. [Official score status](../benchmarks/phase4-official.json)

@@ -1,12 +1,234 @@
 {
-  "status": "Phase 4 saved full run in progress; Phase 3.1 remains the highest fully evaluated candidate",
-  "best_fully_evaluated_commit": "0227f0249698cdef5a9ca425fffa6a26ebd707a9",
-  "best_fully_evaluated_score": 0.5331,
+  "status": "VALID BUT BELOW PASSING THRESHOLD",
+  "best_fully_evaluated_commit": "aff68d6d1f08ce7c794fda2df2ca9b6800329d04",
+  "best_fully_evaluated_score": 0.7433,
   "baseline_evidence": "benchmarks/official-open-baseline.json",
   "pass_threshold": 1.2,
-  "official_score": null,
-  "gates": null,
-  "scenarios": null,
+  "official_score": 0.7433,
+  "gates": {
+    "api": true,
+    "quality": true,
+    "isolation": true,
+    "all_four_scenarios": true
+  },
+  "scenarios": {
+    "steady": {
+      "official_metrics": {
+        "n_jobs": 40,
+        "n_done": 40,
+        "n_fast": 13,
+        "makespan_s": 468.3,
+        "gpu_hours": 0.2602,
+        "in_sla": 30,
+        "in_sla_per_gpu_hour": 115.3,
+        "fast_slowdown_p50": 4.2191046099290785,
+        "fast_slowdown_p95": 9.00508372472943,
+        "batch_max_wait_s": 259.38199999999995,
+        "mean_t_service_s": 18.8,
+        "sum_t_service_s": 752.2,
+        "ratio_vs_reference": 0.6332
+      },
+      "published_reference_jobs_per_gpu_hour": 182.1,
+      "tiers": {
+        "fast": {
+          "jobs": 13,
+          "on_time": 3,
+          "delivered": 13
+        },
+        "batch": {
+          "jobs": 27,
+          "on_time": 27,
+          "delivered": 27
+        }
+      },
+      "quality": {
+        "n": 40,
+        "n_scored": 40,
+        "mean_delta": -0.0022081100074245325,
+        "max_delta": 0.01462243784818662,
+        "n_over_max": 0,
+        "pass": true
+      },
+      "training_reports_joined": 40,
+      "successful_attempt_oom_retries": 0,
+      "successful_attempt_overflow_retries": 0,
+      "peak_allocated_bytes": 9939592192,
+      "peak_reserved_bytes": 15426650112,
+      "comparisons": {
+        "baseline_makespan_seconds": 569.1,
+        "makespan_improvement_pct": 17.712177121771223,
+        "baseline_ratio": 0.5211,
+        "baseline_in_sla": 30,
+        "baseline_fast_p95": 9.858478405146009,
+        "adapter_batch_participations": 2414,
+        "mixed_batch_participations": 2356,
+        "successful_optimizer_steps": 600,
+        "median_batch_outside_training_window_seconds": 148.81932373400002
+      }
+    },
+    "burst": {
+      "official_metrics": {
+        "n_jobs": 56,
+        "n_done": 56,
+        "n_fast": 6,
+        "makespan_s": 710.1,
+        "gpu_hours": 0.3945,
+        "in_sla": 24,
+        "in_sla_per_gpu_hour": 60.8,
+        "fast_slowdown_p50": 3.8557004751360675,
+        "fast_slowdown_p95": 9.790050659194213,
+        "batch_max_wait_s": 710.144,
+        "mean_t_service_s": 20.1,
+        "sum_t_service_s": 1127.0,
+        "ratio_vs_reference": 0.5292
+      },
+      "published_reference_jobs_per_gpu_hour": 114.9,
+      "tiers": {
+        "fast": {
+          "jobs": 6,
+          "on_time": 2,
+          "delivered": 6
+        },
+        "batch": {
+          "jobs": 50,
+          "on_time": 22,
+          "delivered": 50
+        }
+      },
+      "quality": {
+        "n": 56,
+        "n_scored": 56,
+        "mean_delta": -4.320681160108594e-06,
+        "max_delta": 0.014868734289719132,
+        "n_over_max": 0,
+        "pass": true
+      },
+      "training_reports_joined": 56,
+      "successful_attempt_oom_retries": 0,
+      "successful_attempt_overflow_retries": 0,
+      "peak_allocated_bytes": 9939592192,
+      "peak_reserved_bytes": 15432941568,
+      "comparisons": {
+        "baseline_makespan_seconds": 916.9,
+        "makespan_improvement_pct": 22.554258915912307,
+        "baseline_ratio": 0.2907,
+        "baseline_in_sla": 17,
+        "baseline_fast_p95": 7.603219967397251,
+        "adapter_batch_participations": 3754,
+        "mixed_batch_participations": 3720,
+        "successful_optimizer_steps": 1044,
+        "median_batch_outside_training_window_seconds": 331.491970092
+      }
+    },
+    "hetero": {
+      "official_metrics": {
+        "n_jobs": 30,
+        "n_done": 30,
+        "n_fast": 9,
+        "makespan_s": 429.0,
+        "gpu_hours": 0.2383,
+        "in_sla": 26,
+        "in_sla_per_gpu_hour": 109.1,
+        "fast_slowdown_p50": 3.272118826055834,
+        "fast_slowdown_p95": 8.23010318711639,
+        "batch_max_wait_s": 275.201,
+        "mean_t_service_s": 26.3,
+        "sum_t_service_s": 789.2,
+        "ratio_vs_reference": 0.849
+      },
+      "published_reference_jobs_per_gpu_hour": 128.5,
+      "tiers": {
+        "fast": {
+          "jobs": 9,
+          "on_time": 5,
+          "delivered": 9
+        },
+        "batch": {
+          "jobs": 21,
+          "on_time": 21,
+          "delivered": 21
+        }
+      },
+      "quality": {
+        "n": 30,
+        "n_scored": 30,
+        "mean_delta": -0.0002567138870837445,
+        "max_delta": 0.04961803466045844,
+        "n_over_max": 0,
+        "pass": true
+      },
+      "training_reports_joined": 30,
+      "successful_attempt_oom_retries": 0,
+      "successful_attempt_overflow_retries": 0,
+      "peak_allocated_bytes": 9939592192,
+      "peak_reserved_bytes": 15432941568,
+      "comparisons": {
+        "baseline_makespan_seconds": 558.8,
+        "makespan_improvement_pct": 23.228346456692904,
+        "baseline_ratio": 0.5767,
+        "baseline_in_sla": 23,
+        "baseline_fast_p95": 13.544923446478887,
+        "adapter_batch_participations": 3044,
+        "mixed_batch_participations": 2880,
+        "successful_optimizer_steps": 1981,
+        "median_batch_outside_training_window_seconds": 1.5902986439999722
+      }
+    },
+    "tiny": {
+      "official_metrics": {
+        "n_jobs": 60,
+        "n_done": 60,
+        "n_fast": 12,
+        "makespan_s": 332.4,
+        "gpu_hours": 0.1846,
+        "in_sla": 60,
+        "in_sla_per_gpu_hour": 324.9,
+        "fast_slowdown_p50": 3.0525436578321195,
+        "fast_slowdown_p95": 5.168855871629555,
+        "batch_max_wait_s": 198.528,
+        "mean_t_service_s": 11.7,
+        "sum_t_service_s": 704.0,
+        "ratio_vs_reference": 1.073
+      },
+      "published_reference_jobs_per_gpu_hour": 302.8,
+      "tiers": {
+        "fast": {
+          "jobs": 12,
+          "on_time": 12,
+          "delivered": 12
+        },
+        "batch": {
+          "jobs": 48,
+          "on_time": 48,
+          "delivered": 48
+        }
+      },
+      "quality": {
+        "n": 60,
+        "n_scored": 60,
+        "mean_delta": 0.0014492904594770447,
+        "max_delta": 0.0644503054411516,
+        "n_over_max": 0,
+        "pass": true
+      },
+      "training_reports_joined": 60,
+      "successful_attempt_oom_retries": 0,
+      "successful_attempt_overflow_retries": 0,
+      "peak_allocated_bytes": 9939592192,
+      "peak_reserved_bytes": 15432941568,
+      "comparisons": {
+        "baseline_makespan_seconds": 385.9,
+        "makespan_improvement_pct": 13.863695257838815,
+        "baseline_ratio": 0.9244,
+        "baseline_in_sla": 60,
+        "baseline_fast_p95": 4.405260448637403,
+        "adapter_batch_participations": 2087,
+        "mixed_batch_participations": 2018,
+        "successful_optimizer_steps": 2087,
+        "median_batch_outside_training_window_seconds": 86.66054500650006
+      }
+    }
+  },
   "targeted_results": {
     "candidate_commit": "5f4603d3101d624bbb77c198b7d9f184135aa4d2",
     "source_zip_sha256": "f0a82670f29a79d463dd42d60a05814d59483d60c20381c1783083f9bb322d48",
@@ -183,7 +405,176 @@
     "saved_version": 1,
     "execution": "Save & Run All",
     "accelerator": "2 × Tesla T4",
-    "status": "running",
-    "quota_hours_before_paired_run": 24
+    "status": "successful",
+    "quota_hours_before_paired_run": 24,
+    "official_passed": false,
+    "score_json": {
+      "score": 0.7433,
+      "geo_mean_ratio": 0.7433,
+      "gates": {
+        "api": true,
+        "quality": true,
+        "isolation": true,
+        "all_four_scenarios": true
+      },
+      "ratios": {
+        "steady": 0.6332,
+        "burst": 0.5292,
+        "hetero": 0.849,
+        "tiny": 1.073
+      },
+      "pass_threshold": 1.2,
+      "passed": false,
+      "tiebreak_fast_p95": 8.049,
+      "contest_version": "2026-11-29"
+    },
+    "all_required_outputs_present": true,
+    "runner_sha256": "f231d69eab17e8cb7dfffa5708bc97a763c3ca96e0455a51f80867464171f053",
+    "official_kit_files_verified": 11,
+    "official_kit_mount": "/kaggle/input/competitions/soup-backend-multi-lora",
+    "stage_exit_codes": {
+      "setup": 0,
+      "official": 0
+    },
+    "ready_seconds": 74,
+    "notebook_started_utc": "2026-12-01T16:50:42.772159+00:00",
+    "notebook_results_saved_utc": "2026-12-01T17:35:24.349674+00:00",
+    "notebook_measured_seconds": 2681.577515,
+    "reported_kaggle_runtime_seconds": 2697.7,
+    "wrapper_seconds": 2639.121078304,
+    "gpu_session_state": "saved version successful; 0 Active Events",
+    "evidence_zip": ".local/phase4/official-v1/soup-phase4-official-20261201T165042.772159Z-official.zip",
+    "evidence_zip_sha256": "64a9ada19dccb9dd745cc4608ca7a6ec9084fd774979ec2ca96f2462b38b015a",
+    "evidence_raw_directory": ".local/phase4/official-v1/raw",
+    "configuration": {
+      "capacity": 3,
+      "supervised_head": true,
+      "token_budget": 2048,
+      "actual_lengths": true,
+      "length_aware": false,
+      "fused_adamw": true,
+      "reserve_fast": true,
+      "profile_batches": false,
+      "schedule_by_work": true,
+      "causal_sdpa": true,
+      "limit_padding": false
+    },
+    "runtime": {
+      "python": "3.13.16",
+      "package_versions": {
+        "accelerate": "1.16.0",
+        "fastapi": "0.165.0",
+        "huggingface-hub": "1.31.0",
+        "peft": "0.22.0",
+        "pydantic": "2.13.4",
+        "safetensors": "0.8.0",
+        "soup-cli": "0.78.0",
+        "tokenizers": "0.23.1",
+        "torch": "2.11.0+cu130",
+        "torchao": "0.10.0",
+        "transformers": "5.16.1",
+        "uvicorn": "0.55.0"
+      },
+      "driver": "580.178.04",
+      "gpu_count": 2,
+      "gpu_mib_per_device": 15360,
+      "model_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+      "model_acquisition_seconds": 3.8485836549999988,
+      "stand_overlay_install_seconds": 32.785896482,
+      "stand_overlay_plan_seconds": 6.344157777000021
+    },
+    "complete_delivery": {
+      "expected_scenario_adapters": 186,
+      "delivered_scenario_adapters": 186,
+      "isolation_rounds": {
+        "round1": {
+          "expected": 6,
+          "delivered": 6,
+          "errors": 0
+        },
+        "round2": {
+          "expected": 5,
+          "delivered": 5,
+          "errors": 0
+        }
+      },
+      "api_probe_adapters": 1,
+      "all_delivered_requests": 198
+    },
+    "quality_failures": 0,
+    "api": {
+      "post_ok": true,
+      "post_fields": true,
+      "adapter_before_ready": 409,
+      "status_wrong_token": 404,
+      "adapter_wrong_token": 404,
+      "status_no_token": 404,
+      "status_unknown_job": 404,
+      "post_bad_tier": 400,
+      "post_bad_examples": 400,
+      "stats": 200,
+      "status_fields": true,
+      "adapter_after_done": 200,
+      "adapter_files_ok": true,
+      "pass": true
+    },
+    "isolation": {
+      "pass": true,
+      "canary": [
+        {
+          "neighbour": "N0",
+          "with_A": 5.095444679260254,
+          "without_A": 5.095394134521484,
+          "pass": true
+        },
+        {
+          "neighbour": "N1",
+          "with_A": 5.0912206172943115,
+          "without_A": 5.089008569717407,
+          "pass": true
+        },
+        {
+          "neighbour": "N2",
+          "with_A": 5.160811901092529,
+          "without_A": 5.161760210990906,
+          "pass": true
+        }
+      ],
+      "canary_A": {
+        "base": 7.31375789642334,
+        "A": 1.0783012211322784,
+        "learned": true
+      },
+      "garbage": {
+        "P_with_Q": 0.716032869788606,
+        "P_with_garbage": 0.7159622479317731,
+        "delta": 7.062185683293087e-05,
+        "pass": true
+      },
+      "suspect_reuse": []
+    },
+    "shutdown": {
+      "first_observed_wrapper_wait_seconds": 2299.078110042,
+      "first_two_gpu_zero_mib_seconds": 2299.5046614350003,
+      "first_quality_sample_seconds": 2304.083361974,
+      "mib_at_first_quality_sample": [
+        0,
+        0
+      ],
+      "gpu_processes_at_first_quality_sample": 0,
+      "worker_exit_codes": {
+        "1": -15,
+        "0": -15
+      },
+      "stop_acknowledgments": {
+        "1": false,
+        "0": false
+      },
+      "all_service_worker_pids_absent_after_wrapper": true,
+      "gpu_timeline_samples": 2391
+    },
+    "service_requeues": [],
+    "service_files_verified": 19,
+    "completed_optimizer_steps_all_requests": 5865
   }
 }
