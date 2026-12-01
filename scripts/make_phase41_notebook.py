@@ -9,12 +9,14 @@ from .make_phase31_notebook import SERVICE_PATHS
 from .make_phase3_notebook import build as phase3_notebook
 
 
-def notebook(commit):
+def notebook(commit, stage="profile"):
     result = phase3_notebook(commit)
+    title = ("# Soup Multi-LoRA Phase 4.1 baseline profiler" if stage == "profile"
+             else "# Soup Multi-LoRA Phase 4.1 paired optimization trials")
     result["cells"][0] = cell(
-        "# Soup Multi-LoRA Phase 4.1 baseline profiler\n\n"
+        title + "\n\n"
         "Use T4 ×2 and Internet in a private notebook. Save & Run All once. "
-        "Both GPUs run the same pinned real-model synthetic workloads. Timed runs and CUPTI traces are separate. "
+        "Both GPUs run the same pinned real-model synthetic workloads. Timed runs and kernel measurements are separate. "
         "Download the final evidence ZIP from Output.\n", markdown=True,
     )
     paths = SERVICE_PATHS + (
@@ -22,9 +24,11 @@ def notebook(commit):
         "scripts/phase31_official.py", "scripts/phase4_baseline.py", "scripts/phase4_experiment.py",
         "scripts/phase41_profile.py",
     )
-    result["cells"][1] = source_cell(commit, paths, "/kaggle/working/phase41-profile-evidence")
+    if stage == "ab":
+        paths += ("scripts/phase41_ab.py",)
+    result["cells"][1] = source_cell(commit, paths, f"/kaggle/working/phase41-{stage}-evidence")
     setup = "".join(result["cells"][2]["source"]).split("\ndef run(stage, dependency):", 1)[0]
-    result["cells"][2] = cell(setup.replace("soup-phase3-", "soup-phase41-profile-"))
+    result["cells"][2] = cell(setup.replace("soup-phase3-", f"soup-phase41-{stage}-"))
     result["cells"][3:] = [cell("""from contextlib import ExitStack
 
 if status['setup'] != 0:
@@ -57,14 +61,21 @@ for i, code in enumerate(codes):
 if len(codes) != 2 or any(codes):
     raise RuntimeError(f'Profile failed; see saved evidence ({codes})')
 """)]
+    if stage == "ab":
+        runner = "".join(result["cells"][3]["source"])
+        runner = (runner.replace("scripts.phase41_profile", "scripts.phase41_ab").replace("'profile'", "'ab'")
+                  .replace("f'profile-", "f'ab-").replace("timeout=360", "timeout=600"))
+        result["cells"][3] = cell(runner)
     return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--commit", default="HEAD")
-    parser.add_argument("--output", type=Path, default=Path(".local/phase41/soup-phase41-profile.ipynb"))
+    parser.add_argument("--stage", choices=("profile", "ab"), default="profile")
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(notebook(args.commit), indent=1) + "\n")
-    print(args.output.resolve())
+    output = args.output or Path(f".local/phase41/soup-phase41-{args.stage}.ipynb")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(notebook(args.commit, args.stage), indent=1) + "\n")
+    print(output.resolve())
