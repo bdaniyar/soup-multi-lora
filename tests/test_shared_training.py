@@ -228,3 +228,75 @@ def test_one_adapter_clips_without_rescaling_its_neighbor(tmp_path):
     peer = reference.admit("b", b.request, ROWS[:1], tmp_path / "peer.tar", lambda _: None)
     finish(reference)
     close(params(b.adapter), params(peer.adapter))
+
+
+@pytest.mark.parametrize("supervised", [True, False])
+def test_lm_head_shift_and_zero_label_microbatch(tmp_path, supervised):
+    from soup_lora.shared_training import PhysicalRow
+
+    base = tiny_base()
+    trainer = SharedTrainer(tmp_path, CPU, 0, base=base, supervised_head=supervised)
+    a = trainer.admit("a", job(4, {"q_proj", "v_proj"}), (ROWS[0],), tmp_path / "a.tar", lambda _: None)
+    b = trainer.admit("b", job(8, ALL_TARGETS), (ROWS[1],), tmp_path / "b.tar", lambda _: None)
+    empty = EncodedExample((1, 2, 3), (1, -100, -100))
+    rows = (PhysicalRow("a", 1, 0, empty), PhysicalRow("b", 1, 0, ROWS[1]))
+    ids, mask, labels = collate((empty, ROWS[1]), 0, CPU)
+    logits = trainer.model.forward((a.adapter, b.adapter), input_ids=ids, attention_mask=mask, use_cache=False).logits
+    expected = F.cross_entropy(logits[1, :-1], labels[1, 1:], ignore_index=-100, reduction="sum")
+    sums, _, _ = trainer.backward(rows)
+    assert float(sums["a"]) == 0
+    assert all(p.grad is not None and not torch.count_nonzero(p.grad) for p in a.adapter.parameters())
+    torch.testing.assert_close(sums["b"], expected)
+    only_empty, _, _ = trainer.backward(rows[:1])
+    assert float(only_empty["a"]) == 0
+    assert all(p.grad is not None and not torch.count_nonzero(p.grad) for p in a.adapter.parameters())
+
+
+def test_supervised_head_matches_steps_and_moments(tmp_path):
+    base = tiny_base()
+    train = job(4, ALL_TARGETS, batch=2, epochs=2)
+    results = []
+    examples = (*ROWS, ROWS[1], ROWS[0])
+    for supervised in (False, True):
+        records = []
+        losses = []
+        def observe(ctx, stage):
+            records.append({name: (
+                param.detach().clone(), param.grad.detach().clone(),
+                *(ctx.optimizer.state[param][key].detach().clone() for key in ("exp_avg", "exp_avg_sq"))
+            ) for name, param in ctx.adapter.named_parameters()} if stage == "updated" else {
+                name: (param.grad.detach().clone(),) for name, param in ctx.adapter.named_parameters()
+            })
+
+        trainer = SharedTrainer(tmp_path, CPU, 0, base=copy.deepcopy(base),
+                                supervised_head=supervised, observe_step=observe)
+        trainer.admit("a", train, examples, tmp_path / f"{supervised}-a.tar", losses.append)
+        trainer.admit("b", job(8, ATTENTION_TARGETS, seed=91), ROWS, tmp_path / f"{supervised}-b.tar", lambda _: None)
+        done = finish(trainer)
+        assert sorted(item.steps for item in done) == [2, 6]
+        results.append((losses, records))
+    torch.testing.assert_close(torch.tensor(results[0][0]), torch.tensor(results[1][0]))
+    for oracle, selected in zip(results[0][1], results[1][1], strict=True):
+        assert oracle.keys() == selected.keys()
+        for name in oracle:
+            for a, b in zip(oracle[name], selected[name], strict=True):
+                torch.testing.assert_close(a, b, atol=1e-7, rtol=5e-4)
+
+
+def test_actual_capacity_and_length_order_keep_logical_membership(tmp_path):
+    examples = tuple(EncodedExample(tuple([1] * size), tuple([-100] * (size - 1) + [1]))
+                     for size in (31, 12, 23, 21, 13))
+    req = job(4, {"q_proj", "v_proj"}, batch=5)
+    req = req.model_copy(update={"train": req.train.model_copy(update={"max_len": 1024})})
+    baseline = SharedTrainer(tmp_path, CPU, 0, base=tiny_base())
+    tuned = SharedTrainer(tmp_path, CPU, 0, base=tiny_base(), token_budget=1536,
+                          actual_lengths=True, length_aware=True)
+    for trainer in (baseline, tuned):
+        trainer.admit("a", req, examples, tmp_path / "a.tar", lambda _: None)
+    assert len(baseline._plan()) == 1
+    selected = tuned._plan()
+    assert len(selected) == len(examples)
+    assert sorted(row.index for row in selected) == list(range(len(examples)))
+    assert [len(row.example.input_ids) for row in selected] == [12, 13, 21, 23, 31]
+    assert {row.step for row in selected} == {1}
+    assert tuned.active["a"].step.denominator == baseline.active["a"].step.denominator == 5

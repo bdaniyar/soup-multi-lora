@@ -92,7 +92,7 @@ class SharedModel:
     def new_adapter(self, spec: LoraSpec, seed: int) -> SharedAdapter:
         return SharedAdapter(self.projections, spec, seed)
 
-    def forward(self, owners: tuple[SharedAdapter | None, ...], **inputs):
+    def forward(self, owners: tuple[SharedAdapter | None, ...], *, decoder_only: bool = False, **inputs):
         if len(owners) != inputs["input_ids"].shape[0]:
             raise ValueError("one adapter owner is required for every physical row")
         offset = 0
@@ -103,7 +103,8 @@ class SharedModel:
             offset = end
         token = self.routes.set(tuple(groups))
         try:
-            return self.base(**inputs)
+            model = self.base.model if decoder_only else self.base
+            return model(**inputs)
         finally:
             self.routes.reset(token)
 

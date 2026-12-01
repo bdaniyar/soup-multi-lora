@@ -17,7 +17,7 @@ from .service import RegistryService, Work
 from .telemetry import event
 from .worker import (
     Assign, BootFailed, Completed, Failed, Heartbeat, Ready, SharedBatch, Started, Step, Stop, Stopping,
-    WorkerConfig, WorkerEvent, cuda_worker,
+    SharedOptions, WorkerConfig, WorkerEvent, cuda_worker,
 )
 
 
@@ -39,13 +39,13 @@ class WaitingJobs:
         lane = self.fast if task.work.request.tier == "fast" else self.batch
         lane.append(task)
 
-    def take(self, *, idle: bool = True) -> Task | None:
+    def take(self, *, idle: bool = True, reserve_fast: bool = False) -> Task | None:
         if self.fast and (not self.batch or self.fast_streak < self.fast_burst):
             if self.fast[0].exclusive and not idle:
                 return None
             self.fast_streak = min(self.fast_streak + 1, self.fast_burst)
             return self.fast.popleft()
-        if self.batch:
+        if self.batch and not reserve_fast:
             if self.batch[0].exclusive and not idle:
                 return None
             self.fast_streak = 0
@@ -83,13 +83,15 @@ class DualService(RegistryService):
 
     def __init__(
         self, prepare, artifacts: Path, model_path: Path, pad_id: int,
-        visible: tuple[str, str], *, audit: bool = False, shared: bool = False, worker_target=cuda_worker,
+        visible: tuple[str, str], *, audit: bool = False, shared: bool = False,
+        shared_options: SharedOptions = SharedOptions(), worker_target=cuda_worker,
     ):
         super().__init__(prepare, artifacts)
         self.model_path = model_path
         self.pad_id = pad_id
         self.audit = audit
-        self.capacity = 2 if shared else 1
+        self.capacity = shared_options.capacity if shared else 1
+        self.shared_options = shared_options
         self.worker_target = worker_target
         self.context = mp.get_context("spawn")
         self.slots = [Slot(index, device) for index, device in enumerate(visible)]
@@ -125,6 +127,7 @@ class DualService(RegistryService):
         slot.stop_acknowledged = False
         config = WorkerConfig(
             slot.index, slot.generation, slot.visible, self.model_path, self.pad_id, self.audit, self.capacity,
+            self.shared_options,
         )
         parent, child = self.context.Pipe()
         process = self.context.Process(
@@ -245,7 +248,10 @@ class DualService(RegistryService):
                 continue
             while len(slot.active) < self.capacity:
                 with self.lock:
-                    task = self.waiting.take(idle=not slot.active)
+                    reserve = (self.shared_options.reserve_fast and self.capacity > 1 and slot.index == 0
+                               and len(slot.active) == self.capacity - 1
+                               and all(active.task.work.request.tier == "batch" for active in slot.active.values()))
+                    task = self.waiting.take(idle=not slot.active, reserve_fast=reserve)
                 if task is None:
                     break
                 self._assign(slot, task)

@@ -9,6 +9,18 @@ from time import perf_counter
 
 
 @dataclass(frozen=True)
+class SharedOptions:
+    capacity: int = 2
+    supervised_head: bool = False
+    token_budget: int = 1024
+    actual_lengths: bool = False
+    length_aware: bool = False
+    fused_adamw: bool = False
+    reserve_fast: bool = False
+    profile_batches: bool = False
+
+
+@dataclass(frozen=True)
 class WorkerConfig:
     index: int
     generation: int
@@ -17,6 +29,7 @@ class WorkerConfig:
     pad_id: int
     audit: bool
     capacity: int = 1
+    shared_options: SharedOptions = SharedOptions()
 
 
 @dataclass(frozen=True)
@@ -199,7 +212,13 @@ def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
 
                 trainer = SharedTrainer(
                     config.model_path, device, config.pad_id, profile=config.audit,
-                    record_batch=(lambda metrics: send(SharedBatch(metrics))) if config.audit else None,
+                    supervised_head=config.shared_options.supervised_head,
+                    token_budget=config.shared_options.token_budget,
+                    actual_lengths=config.shared_options.actual_lengths,
+                    length_aware=config.shared_options.length_aware,
+                    fused_adamw=config.shared_options.fused_adamw,
+                    record_batch=(lambda metrics: send(SharedBatch(metrics)))
+                    if config.audit or config.shared_options.profile_batches else None,
                 )
             else:
                 trainer = SingleAdapterTrainer(config.model_path, device, config.pad_id, profile=config.audit)

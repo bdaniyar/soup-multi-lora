@@ -97,10 +97,10 @@ def trainable_parameters(model) -> tuple[torch.nn.Parameter, ...]:
     return tuple(param for _, param in named)
 
 
-def make_optimizer(parameters, lr: float) -> torch.optim.AdamW:
+def make_optimizer(parameters, lr: float, *, fused: bool = False) -> torch.optim.AdamW:
     return torch.optim.AdamW(
         parameters, lr=lr, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.01,
-        foreach=False, fused=False,
+        foreach=False, fused=fused,
     )
 
 
