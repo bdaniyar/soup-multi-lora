@@ -2036,13 +2036,17 @@
         },
         "seconds": 156.10369316999999
       }
-    ]
+    ],
+    "first_stop_requested_utc": "2026-12-01T13:03:06.924Z",
+    "active_events_cancellation_after_reappearance_utc": "2026-12-01T13:14:45.087Z",
+    "active_events_cancellation_verified": true,
+    "billed_seconds": null
   },
   "numerical_limitations": {
     "phase3_cross_layout_5_percent_failure_preserved": true
   },
   "targeted": {
-    "status": "prepared; pending import into private Kaggle draft",
+    "status": "interactive run started after cancelling queued version; final result pending",
     "editor": "https://www.kaggle.com/code/dnaiyarbbb/notebookd6b7683c59/edit",
     "path": ".local/phase4/soup-phase4-targeted.ipynb",
     "candidate": "5f4603d3101d624bbb77c198b7d9f184135aa4d2",
@@ -2060,6 +2064,18 @@
       "--fused-adamw",
       "--schedule-by-work",
       "--reserve-fast"
-    ]
+    ],
+    "saved_version": 1,
+    "bundle_sha256": "f0a82670f29a79d463dd42d60a05814d59483d60c20381c1783083f9bb322d48",
+    "save_requested_utc": "2026-12-01T13:14:06.747Z",
+    "quota_before": "25 hours remaining",
+    "saved_version_status": "cancelled before execution",
+    "interactive_start_requested_utc": "2026-12-01T13:20:17.852Z",
+    "first_cell_utc": "2026-12-01T13:20:29.796240Z",
+    "last_verified_outputs": [
+      "setup ZIP",
+      "stand-out directory"
+    ],
+    "last_browser_observation": "Mac locked before downloading complete results"
   }
 }
