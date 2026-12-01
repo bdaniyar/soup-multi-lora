@@ -29,7 +29,7 @@ Use `--followup` for fixed-layout isolation and dual-T4 HTTP after the mixed-lay
 
 For Phase 3.1, generate the focused numeric and higher-concurrency probes with `uv run --locked python -m scripts.make_phase31_notebook diagnosis`. For the official baseline, use `uv run --locked python -m scripts.make_phase31_notebook official`. Use T4 ×2 with Internet in both cases. For the official notebook, attach the competition kit in **Input** and use **Save & Run All** once. The generated files are in `.local/phase31/`. [Phase 3.1 diagnosis](docs/PHASE3_NUMERICAL_DIAGNOSIS.md) · [Official baseline evidence](benchmarks/official-open-baseline.json)
 
-Phase 4 experiments use `uv run --locked python -m scripts.make_phase4_notebook` for paired T4 comparisons. The targeted Burst/Tiny generator accepts independently selectable service options. The full-logit shared and sequential reference commands remain available. [Phase 4 report and notebook commands](docs/PHASE4_OPTIMIZATION.md)
+Phase 4 experiments use `uv run --locked python -m scripts.make_phase4_notebook` for paired T4 comparisons. Pass `--tuning` for the causal SDPA and padding experiment. The targeted Burst/Tiny generator accepts independently selectable service options. Start the selected Phase 4 candidate with `bash run.sh`. The full-logit shared and sequential controls remain available. [Phase 4 report and notebook commands](docs/PHASE4_OPTIMIZATION.md)
 
 The Phase 1 generator is still available as `uv run --locked python scripts/make_phase1_notebook.py --commit HEAD`. Its weight-free checks precede real training, and its installer checks that Kaggle's Torch and CUDA packages are preserved.
 

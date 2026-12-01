@@ -46,12 +46,30 @@ All 19 service archive members matched Git commit `5f4603d3101d624bbb77c198b7d9f
 
 Both quality checks and the public API probe passed. Both workers acknowledged Stop and exited with code 0. There were zero reported OOM or overflow retries. Maximum allocated and reserved memory were 9.38 and 13.85 GiB. The latter leaves about 1.15 GiB of a T4's 15 GiB above the measured reserved peak. Burst adapter participations in physical batches fell from 5,560 to 3,656. Median time spent outside training for Burst batch jobs fell from 471.9 to 318.6 s, still much larger than the 63.5 s training window. Tiny's one missed fast deadline disqualifies a universal deadline benefit claim. This combined experiment cannot attribute the deadline changes to individual flags. Isolation and the aggregate score require the full official run.
 
+## Paired causal attention and length tuning
+
+Both T4s ran two timed repetitions per variant with the same synthetic jobs, the pinned Qwen3 revision and Torch 2.11.0+cu130. The order of variants was reversed on the second GPU. The mixed-length fixture used three jobs, including rank 64 with all projections and long prompts. The short fixture used three jobs with batches of two to four rows. The timed scope was training and export after admission. The completed notebook took 354.71 s from source extraction to final ZIP. The draft was stopped at approximately eight minutes. [Private experiment notebook](https://www.kaggle.com/code/dnaiyarbbb/notebook9a8cad17ed/edit) · [Measurement and ZIP checksum](../benchmarks/phase4-experiments.json)
+
+| Variant | Mixed-length useful tokens/s, device range | Short useful tokens/s, device range | Mixed-length reserved peak |
+|---|---:|---:|---:|
+| Burst/Tiny control | 1,101–1,213 | 894–895 | 11.16 GiB |
+| Causal SDPA | 1,545–1,592 | 899–912 | 7.16 GiB |
+| Length sort and padding bound | 1,087–1,205 | 898–914 | 13.71 GiB |
+| Causal SDPA and padding bound | 1,643–1,647 | 916–934 | 7.26 GiB |
+
+With right padding, every real query precedes all pad tokens. Causal attention therefore already blocks pads from every real query, and pad predictions have zero objective weight. Explicitly repeating Qwen3 key/value heads lets PyTorch choose equal-head efficient attention with the causal flag. The forward profile observed the efficient backend in all 28 layers for both masked and unmasked mixed inputs. The measured speedup therefore reflects changing the mask and SDPA execution path within that backend. Useful throughput increased 31.26–40.25% on mixed lengths and 0.56–1.90% on short rows. The physical batch layout stayed identical.
+
+Maximum matched-layout raw/clipped gradient relative L2 was 0.7578%/0.7524%. Maximum absolute post-update weight difference was 0.000255. Maximum relative moment difference was 0.290%. The maximum held-out loss difference was 0.002149. Same-layout neighbor intervention produced exactly zero effect for the fixed adapter on both devices. All 12 archives reloaded through standard PEFT, with zero OOM or overflow retries across the timing cases. The separate Phase 3 cross-layout 5% failure remains recorded.
+
+The 2/3 padding bound and sort together reduced mixed-fixture padding from 4,437 to 1,570 tokens but increased the number of forward/backward pairs from 19 to 21. On their own these options reduced useful throughput by 0.65–1.34%. Combined with causal SDPA they added approximately 3.5–6.3% over causal SDPA alone. That variant changes physical layouts and has no corresponding PEFT held-out parity result. The candidate for the full stand keeps the measured causal SDPA change and the Burst/Tiny rollout's physical planner and scheduler. Its exact source is `aff68d6d1f08ce7c794fda2df2ca9b6800329d04`. [Full private version](https://www.kaggle.com/code/dnaiyarbbb/notebook7d4a22a6d3?scriptVersionId=376780212)
+
 ## Reproduce and verify
 
-- `uv run --locked pytest -q` ran **45 passed, 2 optional CUDA tests skipped**, one Starlette deprecation warning.
+- `uv run --locked pytest -q` ran **47 passed, 2 optional CUDA tests skipped**, one Starlette deprecation warning.
 - `uv run --locked python -m scripts.phase4_baseline .local/phase31/official-v1/raw/stand-output` reconstructs the baseline profile from its preserved output.
 - `uv run --locked python -m scripts.make_phase4_notebook --commit c2bc98f78f1d69736b48baeaab472eb7afd765e6` generates the paired synthetic notebook. Its two ZIPs are under `.local/phase4/t4-paired/`. The first Run All-to-Stop interval was 5 min 31 s. The draft later appeared active and was canceled through Active Events. Exact billing is unavailable. Kaggle displayed 26 hours remaining before the run.
 - `uv run --locked python -m scripts.make_phase4_targeted --candidate 5f4603d3101d624bbb77c198b7d9f184135aa4d2 --commit 5f4603d3101d624bbb77c198b7d9f184135aa4d2 -- --supervised-head --actual-lengths --shared-token-budget 2048 --shared-capacity 3 --fused-adamw --schedule-by-work --reserve-fast` creates the targeted private notebook. Attach the official kit, use T4 ×2 and Internet, and choose Save & Run All once. The notebook verifies all kit files and uses the unmodified `stand_drive.py --scenarios burst,tiny`. Official quality output includes missing paths for scenarios outside this diagnostic. Its targeted summary reads the two selected quality results. Aggregate official score requires the full wrapper.
-- For the full official evaluation, run `uv run --locked python -m scripts.make_phase31_notebook official --candidate <selected-commit> --commit <tooling-commit>` with the selected service flags at its normal entry point. This invokes the unmodified `run_stand.sh`.
+- `uv run --locked python -m scripts.make_phase4_notebook --tuning --commit b9a4a5106dbcbeccb3c00be7c19df7d71d33cea3 --output .local/phase4/soup-phase4-tuning.ipynb` creates the attention and padding A/B notebook.
+- For the full official evaluation, run `uv run --locked python -m scripts.make_phase31_notebook official --phase4 --candidate aff68d6 --commit aff68d6 --output .local/phase4/soup-phase4-official.ipynb`. Import it in a private notebook, attach the official kit, enable T4 ×2 and Internet, and use Save & Run All once. The service uses the selected options through its normal `bash run.sh` entry point. The notebook invokes the unmodified `run_stand.sh`.
 
-The highest verified full official result is 0.5331. [T4 experiment data](../benchmarks/phase4-experiments.json) · [Official score status](../benchmarks/phase4-official.json)
+The new full version is running. The highest verified full official result is 0.5331. [Official score status](../benchmarks/phase4-official.json)

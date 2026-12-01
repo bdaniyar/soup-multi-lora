@@ -1,5 +1,5 @@
 {
-  "status": "optimized full run pending; Phase 3.1 remains the highest fully evaluated candidate",
+  "status": "Phase 4 saved full run in progress; Phase 3.1 remains the highest fully evaluated candidate",
   "best_fully_evaluated_commit": "0227f0249698cdef5a9ca425fffa6a26ebd707a9",
   "best_fully_evaluated_score": 0.5331,
   "baseline_evidence": "benchmarks/official-open-baseline.json",
@@ -173,5 +173,17 @@
       }
     ],
     "wall_seconds": 1495.043226714
+  },
+  "official_run": {
+    "candidate_commit": "aff68d6d1f08ce7c794fda2df2ca9b6800329d04",
+    "source_zip_sha256": "abb91c1c2c30067114942567261ce591ece91cbbe8344357bfa1e07c34f08cdd",
+    "notebook_editor": "https://www.kaggle.com/code/dnaiyarbbb/notebook7d4a22a6d3/edit",
+    "viewer_url": "https://www.kaggle.com/code/dnaiyarbbb/notebook7d4a22a6d3?scriptVersionId=376780212",
+    "saved_version_id": 376780212,
+    "saved_version": 1,
+    "execution": "Save & Run All",
+    "accelerator": "2 × Tesla T4",
+    "status": "running",
+    "quota_hours_before_paired_run": 24
   }
 }
