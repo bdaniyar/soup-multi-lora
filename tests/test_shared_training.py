@@ -356,3 +356,25 @@ def test_fast_step_priority_commits_complete_steps_and_rotates_batch_owners(tmp_
             assert trace[3:5] == ["fast", "fast"]
     for name, expected in outcomes[0].items():
         close(outcomes[1][name], expected, atol=0, rtol=0)
+
+
+def test_split_and_grouped_routing_keep_independent_gradients_and_updates(tmp_path):
+    base = tiny_base()
+    runs = []
+    for mode in ({}, {"split_routing": True}, {"split_routing": True, "grouped_lora": True, "foreach_unscale": True}):
+        trainer = SharedTrainer(tmp_path, CPU, 0, base=copy.deepcopy(base), supervised_head=True, **mode)
+        contexts = {}
+        for name, rank, targets in (("a", 4, ALL_TARGETS), ("b", 4, ALL_TARGETS), ("c", 8, ATTENTION_TARGETS)):
+            contexts[name] = trainer.admit(name, job(rank, targets, epochs=2), ROWS, tmp_path / f"{name}.tar",
+                                           lambda _loss: None)
+            contexts[name].scale = 128.0
+        results = finish(trainer)
+        assert len(results) == 3 and all(x.steps == 4 for x in results)
+        runs.append({name: (params(c.adapter), dict(c.adapter.named_parameters()), c.optimizer)
+                     for name, c in contexts.items()})
+    for trial in runs[1:]:
+        for name, (outputs, weights, optimizer) in trial.items():
+            expected, baseline_weights, baseline_optimizer = runs[0][name]
+            close(outputs, expected)
+            for key, p in weights.items():
+                close(optimizer.state[p], baseline_optimizer.state[baseline_weights[key]], atol=1e-7)

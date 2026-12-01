@@ -1,6 +1,7 @@
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from itertools import groupby
+from math import isfinite
 from pathlib import Path
 from time import perf_counter
 
@@ -88,6 +89,7 @@ class SharedTrainer:
         profile: bool = False, base=None, token_budget: int = 1024, supervised_head: bool = False,
         actual_lengths: bool = False, length_aware: bool = False, fused_adamw: bool = False,
         causal_sdpa: bool = False, limit_padding: bool = False, prioritize_steps: bool = False,
+        grouped_lora: bool = False, split_routing: bool = False, foreach_unscale: bool = False,
         record_batch: Callable[[dict], None] | None = None,
         observe_step: Callable[[Context, str], None] | None = None,
     ):
@@ -102,6 +104,7 @@ class SharedTrainer:
         self.causal_sdpa = causal_sdpa
         self.limit_padding = limit_padding
         self.prioritize_steps = prioritize_steps
+        self.foreach_unscale = foreach_unscale
         self.preferred_step = None
         self.preferred_fast_commits = 0
         self.record_batch = record_batch
@@ -109,7 +112,8 @@ class SharedTrainer:
         self.model_load_count = 1 if base is None else 0
         self.base = SingleAdapterTrainer(model_path, device, pad_id, profile=profile).base if base is None else base
         self.base.train()
-        self.model = SharedModel(self.base, causal_sdpa=causal_sdpa)
+        self.model = SharedModel(self.base, causal_sdpa=causal_sdpa, grouped_lora=grouped_lora,
+                                 split_routing=split_routing)
         self.active: dict[str, Context] = {}
         self.turn = 0
 
@@ -253,10 +257,19 @@ class SharedTrainer:
         if any(grad is None for grad in grads):
             return self._failed(context, "MissingAdapterGradient")
         if context.scale != 1.0:
-            for grad in grads:
-                grad.div_(context.scale)
+            if self.foreach_unscale:
+                torch._foreach_div_(grads, context.scale)
+            else:
+                for grad in grads:
+                    grad.div_(context.scale)
         norm = torch.nn.utils.get_total_norm(grads, norm_type=2.0)
-        if not bool(torch.isfinite(norm) & torch.isfinite(step.loss)):
+        loss = None
+        if self.foreach_unscale:
+            norm_value, loss = torch.stack((norm, step.loss)).tolist()
+            finite = isfinite(norm_value) and isfinite(loss)
+        else:
+            finite = bool(torch.isfinite(norm) & torch.isfinite(step.loss))
+        if not finite:
             if context.scale < 2**-7 or step.overflows >= 10:
                 return self._failed(context, "NonfiniteAdapterGradient")
             context.scale /= 4
@@ -281,7 +294,7 @@ class SharedTrainer:
         if context.assignment == self.preferred_step:
             self.preferred_step = None
             self.preferred_fast_commits = min(self.preferred_fast_commits + 1, 2) if context.tier == "fast" else 0
-        context.progress(float(step.loss))
+        context.progress(float(step.loss) if loss is None else loss)
         context.advance()
         if context.step is not None:
             return None
