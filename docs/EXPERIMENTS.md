@@ -1,10 +1,10 @@
 # Experiment plan
 
-All outcomes are pending. Public reference values are supplied benchmarks, and neither the score estimates nor the budgets below are measurements. The pass objective is ≥1.20, and 1.30–1.50 is an engineering target conditional on correct full runs.
+The table records measured outcomes as they become available. Public reference values are supplied benchmarks, and neither the score estimates nor the budgets below are measurements. The pass objective is ≥1.20, and 1.30–1.50 is an engineering target conditional on correct full runs.
 
 | # | Hypothesis | How it will be tested | Result (number) | Conclusion |
 |---|---|---|---|---|
-| 1 | Shared adapter batches improve throughput. | Mixed vs sequential adapter execution with a resident base on both GPUs. | Pending | Pending |
+| 1 | Shared adapter batches improve throughput. | Mixed vs sequential adapter execution with a resident base on both GPUs. | Phase 3 synthetic trials: +18.1% and +18.7% useful tokens/s, 36 vs 59 physical forward/backward pairs per trial. | Preliminary throughput gain on a six-job synthetic workload. The registered cross-layout gradient check failed, and the steady-style confirmation remains pending. [Phase 3 verification](PHASE3_VERIFICATION.md) |
 | 2 | Length buckets reduce padding and Mixed time. | Compare scheduler with and without length buckets. | Pending | Pending |
 | 3 | Tiny jobs benefit from mixed-adapter batching. | Increase active distinct adapters at fixed step semantics and measure jobs/GPU-h. | Pending | Pending |
 | 4 | Safe boundary preemption lowers fast p95. | Non-preemptive fast-first vs reselecting after committed optimizer steps. | Pending | Pending |

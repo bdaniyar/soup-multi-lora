@@ -1,7 +1,7 @@
 # soup-multi-lora
 High-throughput multi-tenant LoRA fine-tuning service on dual NVIDIA T4 GPUs — Soup Backend Challenge.
 
-Phase 0 documents the competition contract, technical design and validation plan. The passing threshold is 1.20. Scores and runtime measurements will come from actual Kaggle T4 runs.
+Phase 3 implements shared LoRA training on both T4s. The [verification report](docs/PHASE3_VERIFICATION.md) records the synthetic throughput gains and the outstanding FP16 gradient check. The official competition score is unverified.
 
 ## Local setup
 
@@ -17,17 +17,19 @@ uv run --locked python -m soup_lora.assets tokenizer
 uv run --locked pytest -q
 ```
 
-On Kaggle, start the two-worker backend with `bash run.sh`. It downloads the pinned base once and serves on `127.0.0.1:8000`. Readiness requires both GPU workers. Run `bash run.sh --device cuda:0` for the single-device reference. For an offline CPU fixture or existing snapshot, set `SOUP_MODEL_PATH` and run `uv run --locked python -m soup_lora --device cpu`.
+On Kaggle, start the shared-training backend with `bash run.sh`. It downloads the pinned base once and serves on `127.0.0.1:8000`. Readiness requires both GPU workers. Use `bash run.sh --sequential-workers` for the dual-GPU sequential control or `bash run.sh --device cuda:0` for the single-device PEFT reference.
 
 ## Kaggle development experiments
 
-1. Run `uv run --locked python -m scripts.make_phase2_notebook --commit HEAD` from the repo root. The notebook embeds a committed snapshot and verifies the ZIP and individual file SHA-256 checksums.
-2. Import `.local/phase2/soup-phase2.ipynb` into a new private Kaggle notebook with GPU T4 ×2 and Internet enabled. The official kit can be attached separately using **Add Input**. The experiment runs against the HTTP API with synthetic fixtures and leaves `/kaggle/working/stand-out` available for the official stand.
-3. Run all cells. Download `soup-phase2-*.zip` from **Output**, save a private quick version of the notebook and stop the draft session.
+1. Run `uv run --locked python -m scripts.make_phase3_notebook --commit HEAD` from the repo root. The notebook verifies the source ZIP and each individual file SHA-256.
+2. Import `.local/phase3/soup-phase3.ipynb` into a new private Kaggle notebook with GPU T4 ×2 and Internet enabled. The staged tests cover matched PEFT parity, mixed-adapter isolation, and the two-worker HTTP comparison with independent synthetic inputs.
+3. Run all cells. Download the latest `soup-phase3-*.zip` from **Output**, save a private quick version and stop the draft session.
+
+Use `--followup` for fixed-layout isolation and dual-T4 HTTP after the mixed-layout probe, and `--math-control` to rerun the targeted SDPA check with its original bounds.
 
 The Phase 1 generator is still available as `uv run --locked python scripts/make_phase1_notebook.py --commit HEAD`. Its weight-free checks precede real training, and its installer checks that Kaggle's Torch and CUDA packages are preserved.
 
-See [Phase 1 verification](docs/PHASE1_VERIFICATION.md) and [Phase 2 verification](docs/PHASE2_VERIFICATION.md) for evidence.
+For prior experiments, use the source pins in the respective reports. [Phase 1 verification](docs/PHASE1_VERIFICATION.md) · [Phase 2 verification](docs/PHASE2_VERIFICATION.md) · [Phase 3 verification](docs/PHASE3_VERIFICATION.md)
 
 ## Planning documents
 

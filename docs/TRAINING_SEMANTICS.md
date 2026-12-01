@@ -1,5 +1,11 @@
 # Training semantics
 
+## Phase 3 implementation
+
+A worker holds one frozen base and an independent adapter, AdamW instance, seeded epoch permutation, logical-step cursor and scale for each accepted job. One physical batch passes through the entire base. Its FP16 logits are split into row groups for FP32 cross-entropy. If the physical batch contains part of the current step for A and B, the backward scalar adds `CE_sum_A × scale_A / N_A` and `CE_sum_B × scale_B / N_B`. Each denominator is counted over that job's complete logical step, including answer tokens that arrive in later micro-batches.
+
+Each adapter receives gradients only from its own row group. At its step boundary, unscale its gradients once, check finite values, clip at norm 1, update that AdamW, clear its gradients and advance its cursor. When a forward or backward raises OOM, clear every participant's partial gradients and resume each affected step from its first row with the smaller batch limit. An overflow clears and replays only the affected adapter's current step with a lower scale. An optimizer exception ends that attempt because its moments may have been mutated. A fresh retry receives independent parameters and moments. [Numerical criteria and observations](PHASE3_VERIFICATION.md)
+
 The correctness oracle is an independent single-adapter PyTorch step running the same model, labels, examples, parameter initialization and AdamW settings. Compare shared execution to that oracle before comparing official quality against the reference. See [Requirements](REQUIREMENTS.md) for the contract.
 
 ## Job lifecycle

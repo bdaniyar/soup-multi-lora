@@ -1,0 +1,168 @@
+{
+  "test_source_commit": "910d0e2c5c4bda6bc0001b0f6856c2ed2a2e2819",
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.14",
+  "packages": {
+    "torch": "2.11.0",
+    "peft": "0.22.0",
+    "transformers": "5.16.1",
+    "soup-cli": "0.78.0",
+    "fastapi": "0.165.0"
+  },
+  "local_tests": {
+    "passed": 40,
+    "opt_in_cuda_skipped": 2,
+    "warnings": 1,
+    "seconds": 7.51
+  },
+  "checks": [
+    "uv lock --check",
+    "uv pip check",
+    "bash -n run.sh"
+  ],
+  "tiny_float32_qwen": {
+    "matched": {
+      "status": "passed",
+      "seconds": 3.058736332999615,
+      "parity": {
+        "A": {
+          "loss": 0.0,
+          "raw_gradient": 0.0,
+          "clipped_gradient": 0.0,
+          "weight": 0.0,
+          "moment": 0.0,
+          "heldout": 0.0
+        }
+      },
+      "initialization": {
+        "A": {
+          "maximum_absolute": 0.0,
+          "relative_l2": 0.0
+        }
+      },
+      "isolation": null,
+      "checkpoint_diagnosis": null
+    },
+    "mixed": {
+      "status": "passed",
+      "seconds": 8.342083458999696,
+      "parity": {
+        "A": {
+          "loss": 9.5367431640625e-07,
+          "raw_gradient": 2.3616081903135753e-07,
+          "clipped_gradient": 2.3616081903135753e-07,
+          "weight": 7.450580596923828e-09,
+          "moment": 3.389814661943217e-07,
+          "heldout": 0.0
+        },
+        "B": {
+          "loss": 9.5367431640625e-07,
+          "raw_gradient": 9.6773741605088e-08,
+          "clipped_gradient": 9.6773741605088e-08,
+          "weight": 3.725290298461914e-09,
+          "moment": 6.06496764159088e-08,
+          "heldout": 0.0
+        }
+      },
+      "initialization": {
+        "A": {
+          "maximum_absolute": 0.0,
+          "relative_l2": 0.0
+        },
+        "B": {
+          "maximum_absolute": 0.0,
+          "relative_l2": 0.0
+        }
+      },
+      "isolation": {
+        "matched_garbage_a_bitwise_equal": true,
+        "matched_garbage_a_loss_delta": 0.0,
+        "three_adapter_shared_batches": 3,
+        "changed_shape_canary_heldout_delta": 0.0,
+        "peak_allocated_bytes": 0,
+        "peak_reserved_bytes": 0
+      },
+      "checkpoint_diagnosis": null
+    },
+    "diagnose": {
+      "status": "passed",
+      "seconds": 6.780713292000655,
+      "parity": {
+        "A": {
+          "loss": 9.5367431640625e-07,
+          "raw_gradient": 2.3616081903135753e-07,
+          "clipped_gradient": 2.3616081903135753e-07,
+          "weight": 7.450580596923828e-09,
+          "moment": 3.389814661943217e-07,
+          "heldout": 0.0
+        },
+        "B": {
+          "loss": 9.5367431640625e-07,
+          "raw_gradient": 9.6773741605088e-08,
+          "clipped_gradient": 9.6773741605088e-08,
+          "weight": 3.725290298461914e-09,
+          "moment": 6.06496764159088e-08,
+          "heldout": 0.0
+        }
+      },
+      "initialization": {
+        "A": {
+          "maximum_absolute": 0.0,
+          "relative_l2": 0.0
+        },
+        "B": {
+          "maximum_absolute": 0.0,
+          "relative_l2": 0.0
+        }
+      },
+      "isolation": {
+        "matched_garbage_a_bitwise_equal": true,
+        "matched_garbage_a_loss_delta": 0.0,
+        "three_adapter_shared_batches": 3,
+        "changed_shape_canary_heldout_delta": 0.0,
+        "peak_allocated_bytes": 0,
+        "peak_reserved_bytes": 0
+      },
+      "checkpoint_diagnosis": {
+        "same_weights_solo_vs_padded": {
+          "maximum_absolute": 0.0,
+          "relative_l2": 0.0
+        },
+        "same_weights_and_layout_neighbor_effect": {
+          "maximum_absolute": 0.0,
+          "relative_l2": 0.0
+        },
+        "previous_update_effect_at_solo_layout": {
+          "maximum_absolute": 1.862645149230957e-09,
+          "relative_l2": 9.6773741605088e-08
+        },
+        "previous_update_effect_at_shared_layout": {
+          "maximum_absolute": 1.862645149230957e-09,
+          "relative_l2": 9.6773741605088e-08
+        },
+        "solo_trace_vs_peft": {
+          "maximum_absolute": 0.0,
+          "relative_l2": 0.0
+        },
+        "cross_adapter_nonzero_coordinates": 0,
+        "solo_shape": [
+          1,
+          84
+        ],
+        "shared_shape": [
+          2,
+          84
+        ],
+        "losses": {
+          "solo": 11.928016662597656,
+          "padding_control": 11.928016662597656,
+          "with_neighbor": 11.928016662597656,
+          "different_weights_solo": 11.928016662597656,
+          "different_weights_shared": 11.928016662597656
+        }
+      }
+    }
+  },
+  "float64_projection_analytic_gradient": "passed",
+  "official_stand": "outside this phase"
+}
