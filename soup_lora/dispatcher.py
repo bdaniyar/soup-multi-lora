@@ -34,12 +34,13 @@ class Task:
 
 
 class WaitingJobs:
-    def __init__(self, fast_burst: int = 3, *, schedule_by_work: bool = False):
+    def __init__(self, fast_burst: int = 3, *, schedule_by_work: bool = False, bounded_lookahead: bool = False):
         self.fast: deque[Task] = deque()
         self.batch: deque[Task] = deque()
         self.fast_burst = fast_burst
         self.fast_streak = 0
         self.schedule_by_work = schedule_by_work
+        self.bounded_lookahead = bounded_lookahead
 
     def put(self, task: Task) -> None:
         lane = self.fast if task.work.request.tier == "fast" else self.batch
@@ -54,16 +55,21 @@ class WaitingJobs:
         if not lane:
             return None
         first = lane[0]
-        if first.exclusive and not idle:
+        age = perf_counter() - first.enqueued
+        can_pass_head = self.bounded_lookahead and not first.exclusive and age < (20 if use_fast else 120)
+        sort_by_work = self.schedule_by_work and not use_fast and age < 120
+        if self.bounded_lookahead and first.exclusive:
+            sort_by_work = False
+
+        def available(task):
+            return (idle or not task.exclusive) and (fits is None or fits(task))
+
+        if not can_pass_head and not available(first):
             return None
-        if fits is not None and not fits(first):
+        eligible = [task for task in islice(lane, 12 if can_pass_head or sort_by_work else 1) if available(task)]
+        if not eligible:
             return None
-        chosen = first
-        if self.schedule_by_work and not use_fast and perf_counter() - first.enqueued < 120:
-            # Limit both the look-ahead and how long an older job can be overtaken.
-            chosen = min((task for task in islice(lane, 12) if
-                          (idle or not task.exclusive) and (fits is None or fits(task))),
-                         key=lambda task: task.tokens)
+        chosen = min(eligible, key=lambda task: task.tokens) if sort_by_work else eligible[0]
         if use_fast:
             self.fast_streak = min(self.fast_streak + 1, self.fast_burst)
         else:
@@ -130,7 +136,8 @@ class DualService(RegistryService):
         self.worker_target = worker_target
         self.context = mp.get_context("spawn")
         self.slots = [Slot(index, device) for index, device in enumerate(visible)]
-        self.waiting = WaitingJobs(schedule_by_work=shared_options.schedule_by_work)
+        self.waiting = WaitingJobs(schedule_by_work=shared_options.schedule_by_work,
+                                   bounded_lookahead=shared_options.balanced_admission)
         self.enabled = Event()
         self.closing = Event()
         self.wake = Event()
@@ -282,31 +289,63 @@ class DualService(RegistryService):
     def _dispatch(self) -> None:
         if all(slot.process is None and slot.generation >= self.max_generations for slot in self.slots):
             self._fail_waiting("no GPU worker available")
+        if self.shared_options.balanced_admission and self.capacity > 1:
+            self._dispatch_balanced()
+            return
         for slot in self.slots:
             if not slot.is_ready or any(active.task.exclusive for active in slot.active.values()):
                 continue
             while len(slot.active) < self.capacity:
-                with self.lock:
-                    reserve = (self.shared_options.reserve_fast and self.capacity > 1 and slot.index == 0
-                               and len(slot.active) == self.capacity - 1
-                               and all(active.task.work.request.tier == "batch" for active in slot.active.values()))
-                    bytes_in_use = sum(active.task.adapter_bytes for active in slot.active.values())
-                    def fits(task):
-                        # FP32 weights, gradients and two moments. Keep activation headroom.
-                        return not slot.active or bytes_in_use + task.adapter_bytes <= 1536 * 2**20
-                    task = self.waiting.take(idle=not slot.active, reserve_fast=reserve, fits=fits)
+                reserve = (self.shared_options.reserve_fast and self.capacity > 1 and slot.index == 0
+                           and all(active.task.work.request.tier == "batch" for active in slot.active.values()))
+                task = self._take_for_slot(slot, reserve=reserve)
                 if task is None:
                     break
                 self._assign(slot, task)
                 if task.exclusive:
                     break
 
+    def _take_for_slot(self, slot: Slot, *, reserve: bool) -> Task | None:
+        bytes_in_use = sum(active.task.adapter_bytes for active in slot.active.values())
+
+        def fits(task):
+            # FP32 weights, gradients and both AdamW moments.
+            return not slot.active or bytes_in_use + task.adapter_bytes <= 1536 * 2**20
+
+        with self.lock:
+            return self.waiting.take(idle=not slot.active, fits=fits,
+                                     reserve_fast=reserve and len(slot.active) == self.capacity - 1)
+
+    @staticmethod
+    def _remaining_work(slot: Slot) -> float:
+        units = 0.0
+        for active in slot.active.values():
+            state = active.task.work.job.status
+            units += active.task.tokens * (state.total_steps - state.done_steps) / state.total_steps
+        return units
+
+    def _dispatch_balanced(self) -> None:
+        while True:
+            slots = sorted((slot for slot in self.slots if slot.is_ready and len(slot.active) < self.capacity
+                            and all(not active.task.exclusive for active in slot.active.values())),
+                           key=lambda slot: (self._remaining_work(slot), len(slot.active), slot.index))
+            fast_active = any(active.task.work.request.tier == "fast"
+                              for slot in self.slots for active in slot.active.values())
+            for slot in slots:
+                reserve = self.shared_options.reserve_fast and not fast_active and bool(self.waiting.fast)
+                task = self._take_for_slot(slot, reserve=reserve)
+                if task is not None:
+                    self._assign(slot, task)
+                    break
+            else:
+                return
+
     def _assign(self, slot: Slot, task: Task) -> None:
         work = task.work
         task.attempts += 1
         assignment = secrets.token_hex(8)
         directory = work.job.archive.parent
-        command = Assign(assignment, directory / ".inputs.json", directory / f".{assignment}.tar")
+        command = Assign(assignment, directory / ".inputs.json", directory / f".{assignment}.tar", work.request.tier)
         active = Active(task, command)
         try:
             directory.mkdir(parents=True, exist_ok=True, mode=0o700)

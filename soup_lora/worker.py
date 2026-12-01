@@ -21,6 +21,8 @@ class SharedOptions:
     schedule_by_work: bool = False
     causal_sdpa: bool = False
     limit_padding: bool = False
+    balanced_admission: bool = False
+    prioritize_steps: bool = False
 
 
 @dataclass(frozen=True)
@@ -40,6 +42,7 @@ class Assign:
     assignment: str
     payload: Path
     candidate: Path
+    tier: str = "batch"
 
 
 @dataclass(frozen=True)
@@ -148,7 +151,7 @@ def shared_loop(trainer, pipe, send, digest, capacity):
         send(Started(command.assignment))
         try:
             job, rows = read_assignment(command)
-            trainer.admit(command.assignment, job, rows, command.candidate, progress)
+            trainer.admit(command.assignment, job, rows, command.candidate, progress, tier=command.tier)
         except (OSError, RuntimeError, ValueError) as exc:
             send(Failed(command.assignment, type(exc).__name__))
 
@@ -222,6 +225,7 @@ def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
                     limit_padding=config.shared_options.limit_padding,
                     length_aware=config.shared_options.length_aware,
                     fused_adamw=config.shared_options.fused_adamw,
+                    prioritize_steps=config.shared_options.prioritize_steps,
                     record_batch=(lambda metrics: send(SharedBatch(metrics)))
                     if config.audit or config.shared_options.profile_batches else None,
                 )

@@ -30,6 +30,8 @@ def main() -> None:
     parser.add_argument("--causal-sdpa", action=argparse.BooleanOptionalAction, default=True,
                         help="use repeated KV heads and causal right-padded SDPA")
     parser.add_argument("--limit-padding", action="store_true", help="keep at least two thirds of each batch useful")
+    parser.add_argument("--balanced-admission", action="store_true", help="match queued work to available GPU slots")
+    parser.add_argument("--prioritize-steps", action="store_true", help="favor fast logical steps with bounded batch aging")
     parser.add_argument("--fused-adamw", action=argparse.BooleanOptionalAction, default=True,
                         help="use fused AdamW for shared adapter updates")
     parser.add_argument("--reserve-fast", action=argparse.BooleanOptionalAction, default=True,
@@ -67,6 +69,7 @@ def main() -> None:
             reserve_fast=args.reserve_fast, profile_batches=args.profile_batches,
             schedule_by_work=args.schedule_by_work,
             causal_sdpa=args.causal_sdpa, limit_padding=args.limit_padding,
+            balanced_admission=args.balanced_admission, prioritize_steps=args.prioritize_steps,
         )
         if not args.sequential_workers:
             event("shared_options", **asdict(options))
