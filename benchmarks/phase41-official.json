@@ -1,0 +1,9 @@
+{
+  "pass_threshold": 1.2,
+  "best_fully_evaluated_score": 0.7433,
+  "best_fully_evaluated_commit": "aff68d6d1f08ce7c794fda2df2ca9b6800329d04",
+  "baseline_benchmark": "benchmarks/phase4-official.json",
+  "official_score": null,
+  "scenarios": null,
+  "gates": null
+}

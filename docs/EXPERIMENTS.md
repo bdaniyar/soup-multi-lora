@@ -50,6 +50,14 @@ Phase 3.1 verified three and four active contexts on one T4 with synthetic input
 
 [Phase 4 report](PHASE4_OPTIMIZATION.md) · [Machine-readable results](../benchmarks/phase4-experiments.json)
 
+## Phase 4.1 measurements
+
+| # | Hypothesis | Test | Numeric result | Confirmed/rejected |
+|---|---|---|---|---|
+| 4.1-A | Better scheduling alone closes the passing-score gap. | Recalculate the maximum score with Phase 4 makespans and all jobs in SLA. | Estimated upper bound 1.0233 against 1.20. | Rejected at the observed makespans. |
+| 4.1-B | Routing and LoRA operations are material GPU costs. | Two-device CUPTI profile on short, homogeneous r16 and mixed real-Qwen3 fixtures. | Routing and LoRA about 31–49% of linked accelerator time. Mixed 65,621 kernels in four profiled ticks. | Confirmed in profiled fixtures. The share of production makespan remains unmeasured. |
+| 4.1-C | Compatible queue look-ahead and committed-step priority can improve fast deadlines without starving batch jobs. | Local capacity, aging, step-order and numerical regressions. | 50 local tests passed across the suite. Same-layout step-order control gave identical final adapter parameters. | Local semantics verified. Deadline effect awaits T4 and official diagnostics. |
+
 ## Sequence and evidence
 
 1. Local validation of formatting and synthetic HTTP/gradient/archive checks, then the small T4 import/injection/SDPA probe and a fresh real-model step with export on each GPU. Allow ~20–30 min.
