@@ -1,10 +1,10 @@
 # Experiment plan
 
-All outcomes are pending. Public reference values are supplied benchmarks, and neither the score estimates nor the budgets below are measurements. The pass objective is ≥1.20, and 1.30–1.50 is an engineering target conditional on correct full runs.
+The table records measured outcomes as they become available. Public reference values are supplied benchmarks, and neither the score estimates nor the budgets below are measurements. The pass objective is ≥1.20, and 1.30–1.50 is an engineering target conditional on correct full runs.
 
 | # | Hypothesis | How it will be tested | Result (number) | Conclusion |
 |---|---|---|---|---|
-| 1 | Shared adapter batches improve throughput. | Mixed vs sequential adapter execution with a resident base on both GPUs. | Pending | Pending |
+| 1 | Shared adapter batches improve throughput. | Mixed vs sequential adapter execution with a resident base on both GPUs. | Phase 3 synthetic trials: +18.1% and +18.7% useful tokens/s, 36 vs 59 physical forward/backward pairs per trial. | Preliminary throughput gain on a six-job synthetic workload. The registered cross-layout gradient check failed, and the steady-style confirmation remains pending. [Phase 3 verification](PHASE3_VERIFICATION.md) |
 | 2 | Length buckets reduce padding and Mixed time. | Compare scheduler with and without length buckets. | Pending | Pending |
 | 3 | Tiny jobs benefit from mixed-adapter batching. | Increase active distinct adapters at fixed step semantics and measure jobs/GPU-h. | Pending | Pending |
 | 4 | Safe boundary preemption lowers fast p95. | Non-preemptive fast-first vs reselecting after committed optimizer steps. | Pending | Pending |
@@ -31,6 +31,8 @@ Common controls are source revision, exact image and package manifest, same two 
 | 9 | Math/eager → forced eligible SDPA backend; test compilation separately after smoke. | Paired step latency, p95, cold time, exception count, memory, numerical parity. | ≥10% end-to-end step improvement, cold start ≤300 s and all gates retained. | 10–20 min |
 
 The budgets are wall minutes in notebook sessions, often on T4 ×2. For two active devices the corresponding allocated device-hours are twice the session hours. Account quota charging can differ. Prioritize 1, 3, 7 and 5; other experiments need evidence that their bottleneck dominates. Track skipped/failed/rejected configurations with method and reason. Keep rejected hypotheses in the final Writeup.
+
+Phase 3.1 verified three and four active contexts on one T4 with synthetic inputs. The production two-context candidate scored 0.5331 on the unchanged official open-seed stand and passed API, quality, isolation and delivery. Burst was the lowest ratio at 0.2907, with 17 of 56 on-time jobs. The earlier +18.1–18.7% throughput result remains scoped to the paired synthetic comparison. The official comparison uses the published reference. The first optimization experiments target Burst capacity and admission, with the numerical and official quality gates tracked separately. [Numerical diagnosis and priorities](PHASE3_NUMERICAL_DIAGNOSIS.md) · [Official baseline evidence](../benchmarks/official-open-baseline.json)
 
 ## Sequence and evidence
 

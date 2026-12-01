@@ -4,7 +4,7 @@ import os
 import secrets
 import tarfile
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 from multiprocessing.connection import Connection
 from multiprocessing.process import BaseProcess
@@ -16,7 +16,7 @@ from .archive import validate_archive
 from .service import RegistryService, Work
 from .telemetry import event
 from .worker import (
-    Assign, BootFailed, Completed, Failed, Heartbeat, Ready, Started, Step, Stop, Stopping,
+    Assign, BootFailed, Completed, Failed, Heartbeat, Ready, SharedBatch, Started, Step, Stop, Stopping,
     WorkerConfig, WorkerEvent, cuda_worker,
 )
 
@@ -25,6 +25,7 @@ from .worker import (
 class Task:
     work: Work
     attempts: int = 0
+    exclusive: bool = False
 
 
 class WaitingJobs:
@@ -38,11 +39,15 @@ class WaitingJobs:
         lane = self.fast if task.work.request.tier == "fast" else self.batch
         lane.append(task)
 
-    def take(self) -> Task | None:
+    def take(self, *, idle: bool = True) -> Task | None:
         if self.fast and (not self.batch or self.fast_streak < self.fast_burst):
+            if self.fast[0].exclusive and not idle:
+                return None
             self.fast_streak = min(self.fast_streak + 1, self.fast_burst)
             return self.fast.popleft()
         if self.batch:
+            if self.batch[0].exclusive and not idle:
+                return None
             self.fast_streak = 0
             return self.batch.popleft()
         return None
@@ -64,7 +69,7 @@ class Slot:
     spawned_at: float = 0
     last_seen: float = 0
     is_ready: bool = False
-    active: Active | None = None
+    active: dict[str, Active] = field(default_factory=dict)
     stop_acknowledged: bool = False
 
 
@@ -78,12 +83,13 @@ class DualService(RegistryService):
 
     def __init__(
         self, prepare, artifacts: Path, model_path: Path, pad_id: int,
-        visible: tuple[str, str], *, audit: bool = False, worker_target=cuda_worker,
+        visible: tuple[str, str], *, audit: bool = False, shared: bool = False, worker_target=cuda_worker,
     ):
         super().__init__(prepare, artifacts)
         self.model_path = model_path
         self.pad_id = pad_id
         self.audit = audit
+        self.capacity = 2 if shared else 1
         self.worker_target = worker_target
         self.context = mp.get_context("spawn")
         self.slots = [Slot(index, device) for index, device in enumerate(visible)]
@@ -118,7 +124,7 @@ class DualService(RegistryService):
         slot.generation += 1
         slot.stop_acknowledged = False
         config = WorkerConfig(
-            slot.index, slot.generation, slot.visible, self.model_path, self.pad_id, self.audit,
+            slot.index, slot.generation, slot.visible, self.model_path, self.pad_id, self.audit, self.capacity,
         )
         parent, child = self.context.Pipe()
         process = self.context.Process(
@@ -201,23 +207,28 @@ class DualService(RegistryService):
             return f"initialization:{payload.error}"
         if isinstance(payload, Heartbeat):
             return None
+        if isinstance(payload, SharedBatch):
+            event("shared_batch", worker=slot.index, generation=slot.generation,
+                  pid=slot.process.pid, **payload.metrics)
+            return None
         if isinstance(payload, Stopping) and self.closing.is_set():
             slot.stop_acknowledged = True
             return None
-        active = slot.active
-        if active is None or getattr(payload, "assignment", None) != active.command.assignment:
+        active = slot.active.get(getattr(payload, "assignment", None))
+        if active is None:
             return None
         job = active.task.work.job
         if isinstance(payload, Started) and job.status.status == "queued":
             self._status(active.task, status="running")
-            event("job_started", job_id=job.job_id, worker=slot.index, generation=slot.generation)
+            event("job_started", job_id=job.job_id, worker=slot.index, generation=slot.generation,
+                  assignment=active.command.assignment)
         if isinstance(payload, Step) and job.status.status == "running":
             if payload.number == job.status.done_steps + 1 <= job.status.total_steps and isfinite(payload.loss):
                 self._status(active.task, done_steps=payload.number, loss=payload.loss)
         if isinstance(payload, Completed):
             self._complete(slot, active, payload)
         if isinstance(payload, Failed):
-            slot.active = None
+            slot.active.pop(active.command.assignment)
             self._recover(active, payload.error)
         return None
 
@@ -230,12 +241,16 @@ class DualService(RegistryService):
         if all(slot.process is None and slot.generation >= self.max_generations for slot in self.slots):
             self._fail_waiting("no GPU worker available")
         for slot in self.slots:
-            if not slot.is_ready or slot.active is not None:
+            if not slot.is_ready or any(active.task.exclusive for active in slot.active.values()):
                 continue
-            with self.lock:
-                task = self.waiting.take()
-            if task is not None:
+            while len(slot.active) < self.capacity:
+                with self.lock:
+                    task = self.waiting.take(idle=not slot.active)
+                if task is None:
+                    break
                 self._assign(slot, task)
+                if task.exclusive:
+                    break
 
     def _assign(self, slot: Slot, task: Task) -> None:
         work = task.work
@@ -254,16 +269,16 @@ class DualService(RegistryService):
         except OSError as exc:
             self._recover(active, type(exc).__name__)
             return
-        slot.active = active
+        slot.active[assignment] = active
         event(
             "job_assigned", job_id=work.job.job_id, worker=slot.index, generation=slot.generation,
-            pid=slot.process.pid, attempt=task.attempts, tier=work.request.tier,
+            pid=slot.process.pid, attempt=task.attempts, tier=work.request.tier, assignment=assignment,
         )
 
     def _complete(self, slot: Slot, active: Active, completed: Completed) -> None:
         task = active.task
         job = task.work.job
-        slot.active = None
+        slot.active.pop(active.command.assignment)
         try:
             if job.status.status != "running" or completed.steps != job.status.done_steps or completed.steps != job.status.total_steps:
                 raise ValueError("missing committed steps")
@@ -283,7 +298,7 @@ class DualService(RegistryService):
         event(
             "job_completed", job_id=job.job_id, worker=slot.index, generation=slot.generation,
             pid=slot.process.pid, steps=completed.steps, model_load_count=completed.model_load_count,
-            base_sha256=completed.base_sha256, training=completed.training,
+            base_sha256=completed.base_sha256, training=completed.training, assignment=active.command.assignment,
         )
 
     @staticmethod
@@ -299,6 +314,8 @@ class DualService(RegistryService):
         self._unlink(active.command.payload)
         if task.attempts < self.max_attempts and not self.closing.is_set():
             # All state from the failed attempt is discarded before replay.
+            if "OOM" in reason or "OutOfMemory" in reason:
+                task.exclusive = True
             self._status(task, status="queued", done_steps=0, loss=None)
             with self.lock:
                 self.waiting.put(task)
@@ -334,9 +351,9 @@ class DualService(RegistryService):
         process.close()
         slot.pipe.close()
         slot.process = slot.pipe = None
-        if slot.active is not None:
-            self._recover(slot.active, reason)
-            slot.active = None
+        for active in slot.active.values():
+            self._recover(active, reason)
+        slot.active.clear()
 
     def _shutdown(self) -> None:
         live = [slot for slot in self.slots if slot.process is not None]

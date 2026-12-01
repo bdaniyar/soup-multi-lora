@@ -76,6 +76,21 @@ def fake_worker(config, pipe):
             sleep(3.1)
 
 
+def crash_group_worker(config, pipe):
+    if config.index != 0 or config.generation != 1:
+        fake_worker(config, pipe)
+        return
+    now = perf_counter()
+    pipe.send(WorkerEvent(config.generation, Ready(os.getpid(), now, now, 0, "CPU fixture", config.visible, "frozen")))
+    commands = [pipe.recv() for _ in range(config.capacity)]
+    for command in commands:
+        pipe.send(WorkerEvent(config.generation, Started(command.assignment)))
+        pipe.send(WorkerEvent(config.generation, Step(command.assignment, 1, 0.5)))
+    while not (config.model_path / "release_group").exists():
+        sleep(0.01)
+    os._exit(47)
+
+
 def prepare(job):
     return tuple(
         EncodedExample((1, 2), (-100, 2 + sum(ord(c) for c in row.output) % 100)) for row in job.examples
@@ -204,6 +219,32 @@ def test_initialization_failure_gets_one_replacement(tmp_path, caplog):
         until(lambda: client.get("/v1/stats").status_code == 200)
         assert any(e["reason"] == "initialization:InjectedInitializationFailure" for e in events(caplog, "worker_stopped"))
         assert any(e["index"] == 0 and e["generation"] == 2 for e in events(caplog, "worker_ready"))
+
+
+def test_worker_death_recovers_both_active_assignments(tmp_path, payload, caplog):
+    caplog.set_level(logging.INFO, logger="soup_lora.events")
+    service = DualService(
+        prepare, tmp_path / "artifacts", tmp_path, 0, ("0", "1"),
+        shared=True, worker_target=crash_group_worker,
+    )
+    with TestClient(create_service_app(service)) as client:
+        until(lambda: client.get("/v1/stats").status_code == 200)
+        first, second = post(client, payload), post(client, payload, seed=8)
+        try:
+            until(lambda: all(status(client, job)["done_steps"] == 1 for job in (first, second)))
+            assert adapter(client, first, second).status_code == 404
+            assert adapter(client, first).status_code == 409
+        finally:
+            (tmp_path / "release_group").touch()
+        until(lambda: all(status(client, job)["status"] == "done" for job in (first, second)))
+        assert all(status(client, job)["done_steps"] == 4 for job in (first, second))
+        assert adapter_contents(adapter(client, first)) != adapter_contents(adapter(client, second))
+    ids = {first["job_id"], second["job_id"]}
+    assert {record["job_id"] for record in events(caplog, "job_requeued")} == ids
+    initial = [record for record in events(caplog, "job_assigned") if record["attempt"] == 1]
+    assert {record["worker"] for record in initial} == {0}
+    assert len({record["assignment"] for record in initial}) == 2
+    assert all(slot.process is None for slot in service.slots)
 
 
 def test_slow_acknowledged_shutdown_exits_without_signals(tmp_path, caplog):

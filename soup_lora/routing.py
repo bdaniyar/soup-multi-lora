@@ -1,0 +1,125 @@
+import math
+from contextvars import ContextVar
+from itertools import groupby
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import torch
+from peft import LoraConfig
+from safetensors.torch import save_file
+from torch import nn
+from torch.nn import functional as F
+
+from .archive import publish_archive
+from .assets import MODEL_ID, MODEL_REVISION
+from .schema import ALL_TARGETS, LoraSpec
+
+
+class SharedAdapter:
+    def __init__(self, projections: dict[str, nn.Linear], spec: LoraSpec, seed: int):
+        self.spec = spec
+        self.scale = spec.alpha / spec.r
+        self.weights: dict[str, tuple[nn.Parameter, nn.Parameter]] = {}
+        generator = torch.Generator(device="cpu").manual_seed(seed % (2**64))
+        for name, layer in projections.items():
+            if name.rsplit(".", 1)[-1] not in spec.targets:
+                continue
+            a = torch.empty((spec.r, layer.in_features), dtype=torch.float32, device="cpu")
+            b = torch.empty((layer.out_features, spec.r), dtype=torch.float32, device="cpu")
+            # Match PEFT's two Linear initializers followed by its explicit reset.
+            for parameter in (a, b, a):
+                nn.init.kaiming_uniform_(parameter, a=math.sqrt(5), generator=generator)
+            b.zero_()
+            self.weights[name] = tuple(
+                nn.Parameter(tensor.to(layer.weight).float()) for tensor in (a, b)
+            )
+        if not self.weights:
+            raise ValueError("adapter has no matching linear projections")
+
+    def named_parameters(self):
+        for name, (a, b) in self.weights.items():
+            yield f"base_model.model.{name}.lora_A.weight", a
+            yield f"base_model.model.{name}.lora_B.weight", b
+
+    def parameters(self):
+        return (parameter for _, parameter in self.named_parameters())
+
+    def load_weights(self, weights):
+        current = dict(self.named_parameters())
+        if current.keys() != weights.keys():
+            raise ValueError("adapter parameter names do not match")
+        with torch.no_grad():
+            for name, parameter in current.items():
+                if parameter.shape != weights[name].shape:
+                    raise ValueError(f"wrong adapter shape for {name}")
+                parameter.copy_(weights[name])
+
+    def export(self, destination: Path) -> None:
+        config = LoraConfig(
+            r=self.spec.r, lora_alpha=self.spec.alpha, target_modules=self.spec.targets,
+            lora_dropout=0, bias="none", task_type="CAUSAL_LM", inference_mode=True,
+            base_model_name_or_path=MODEL_ID, revision=MODEL_REVISION,
+        )
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=destination.parent) as staging:
+            files = Path(staging)
+            config.save_pretrained(files)
+            save_file(
+                {name: value.detach().cpu().contiguous() for name, value in self.named_parameters()},
+                files / "adapter_model.safetensors", metadata={"format": "pt"},
+            )
+            publish_archive(files, destination)
+
+
+class SharedModel:
+    """Route LoRA residuals after each common, frozen Qwen projection."""
+
+    def __init__(self, base: nn.Module):
+        self.base = base.requires_grad_(False)
+        self.projections = {
+            name: module for name, module in base.named_modules()
+            if isinstance(module, nn.Linear) and name.rsplit(".", 1)[-1] in ALL_TARGETS
+        }
+        self.routes: ContextVar[tuple] = ContextVar("lora_row_routes", default=())
+        self.hooks = [module.register_forward_hook(self._hook(name))
+                      for name, module in self.projections.items()]
+
+    def close(self) -> None:
+        for hook in self.hooks:
+            hook.remove()
+        self.hooks.clear()
+
+    def new_adapter(self, spec: LoraSpec, seed: int) -> SharedAdapter:
+        return SharedAdapter(self.projections, spec, seed)
+
+    def forward(self, owners: tuple[SharedAdapter | None, ...], **inputs):
+        if len(owners) != inputs["input_ids"].shape[0]:
+            raise ValueError("one adapter owner is required for every physical row")
+        offset = 0
+        groups = []
+        for owner, group in groupby(owners):
+            end = offset + sum(1 for _ in group)
+            groups.append((owner, slice(offset, end)))
+            offset = end
+        token = self.routes.set(tuple(groups))
+        try:
+            return self.base(**inputs)
+        finally:
+            self.routes.reset(token)
+
+    def _hook(self, name: str):
+        def route(_module, inputs, output):
+            groups = self.routes.get()
+            if not any(adapter is not None and name in adapter.weights for adapter, _ in groups):
+                return output
+            pieces = []
+            source = inputs[0]
+            for adapter, rows in groups:
+                part = output[rows]
+                if adapter is not None and (pair := adapter.weights.get(name)) is not None:
+                    a, b = pair
+                    residual = F.linear(F.linear(source[rows].to(a.dtype), a), b) * adapter.scale
+                    part = (part + residual).to(output.dtype)
+                pieces.append(part)
+            return torch.cat(pieces, dim=0) if len(pieces) > 1 else pieces[0]
+        return route

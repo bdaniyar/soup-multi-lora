@@ -26,6 +26,12 @@ flowchart LR
 
 **Recovery and publication.** The coordinator detects failed starts, worker exits and missed heartbeats. Each worker slot has a bounded replacement budget. A lost job can restart once from its original inputs and seed, with visible progress reset for the new attempt. The coordinator checks the candidate tar before publishing it atomically under the immutable job path. It exposes `done` only after publication. Completion messages from superseded generations and attempts cannot publish an archive. See [Phase 2 verification](PHASE2_VERIFICATION.md).
 
+## Phase 3 worker execution
+
+Each GPU worker admits up to two independent adapter contexts. An idle worker can coalesce its first group for up to 80 ms. The dispatcher refills open worker slots from the same tier queues. The worker rotates which active adapter is considered first when assembling padded examples. It stops filling at 1,024 padded tokens, and each job also retains its Phase 2 micro-batch-size ceiling. A long row may train alone. Every selected row has an assignment, logical step, original example index and supervised-token count. These identify how its backward contribution and progress are owned. [Phase 3 verification](PHASE3_VERIFICATION.md)
+
+The model runs each frozen projection once over the physical batch. A hook applies each owner's FP32 LoRA residual only to that owner's contiguous row slices and concatenates the slices in original order. A worker computes all participating normalized token sums, adds them and calls backward once. Each job independently commits its update when its logical step's rows have passed through backward. A worker exit requeues all its uncommitted assignments under fresh attempt IDs. A one-row OOM can requeue an assignment for exclusive execution. The Phase 2 control is available through `--sequential-workers`.
+
 ## Scheduling policies
 
 | Policy | Value | Failure mode in this contract |

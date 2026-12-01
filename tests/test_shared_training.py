@@ -1,0 +1,230 @@
+import copy
+import math
+import tarfile
+from pathlib import Path
+
+import pytest
+import torch
+from peft import PeftModel, get_peft_model_state_dict
+from torch.nn import functional as F
+
+from soup_lora.archive import ADAPTER_FILES, validate_archive
+from soup_lora.data import EncodedExample, collate
+from soup_lora.routing import SharedModel
+from soup_lora.schema import ALL_TARGETS, ATTENTION_TARGETS, LoraSpec, TrainingRequest
+from soup_lora.shared_training import SharedCompletion, SharedTrainer
+from soup_lora.training import attach_adapter
+from test_training import CPU, ROWS, tiny_base
+
+
+def spec(rank, targets):
+    return LoraSpec(r=rank, alpha=2 * rank, targets=sorted(targets))
+
+
+def job(rank, targets, *, seed=13, batch=2, epochs=1, lr=1e-4):
+    return TrainingRequest.model_validate({
+        "lora": spec(rank, targets).model_dump(),
+        "train": {"seed": seed, "max_len": 128, "epochs": epochs, "batch_size": batch, "lr": lr},
+    })
+
+
+def params(adapter):
+    return {name: p.detach().clone() for name, p in adapter.named_parameters()}
+
+
+def close(a, b, *, atol=1e-6, rtol=1e-4):
+    assert a.keys() == b.keys()
+    for name in a:
+        torch.testing.assert_close(a[name], b[name], atol=atol, rtol=rtol, msg=name)
+
+
+def logits(model, owners, rows):
+    ids, mask, _ = collate(rows, 0, CPU)
+    return model.forward(owners, input_ids=ids, attention_mask=mask, use_cache=False).logits
+
+
+def finish(trainer):
+    events = []
+    for _ in range(60):
+        if not trainer.active:
+            return events
+        events.extend(trainer.tick())
+    raise AssertionError("test training did not terminate")
+
+
+def test_interleaved_routing_matches_peft_and_has_no_cross_gradient(tmp_path):
+    base = tiny_base()
+    oracle_base = copy.deepcopy(base)
+    shared = SharedModel(base)
+    a = shared.new_adapter(spec(4, {"q_proj", "v_proj"}), 13)
+    b = shared.new_adapter(spec(16, ALL_TARGETS), 31)
+    inactive = shared.new_adapter(spec(8, ATTENTION_TARGETS), 28)
+    peft = attach_adapter(oracle_base, a.spec, 13)
+    close(params(a), get_peft_model_state_dict(peft, save_embedding_layers=False), atol=0, rtol=0)
+    with torch.no_grad():
+        for _, tail in (*a.weights.values(), *b.weights.values()):
+            tail.fill_(0.05)
+    peft_weights = {name.replace(".default", ""): p for name, p in peft.named_parameters() if p.requires_grad}
+    with torch.no_grad():
+        for name, value in a.named_parameters():
+            peft_weights[name].copy_(value)
+    physical = (*ROWS, ROWS[0])
+    ids, mask, labels = collate(physical, 0, CPU)
+    mixed = logits(shared, (a, b, a, None), physical)
+    reference = peft(input_ids=ids, attention_mask=mask, use_cache=False).logits
+    torch.testing.assert_close(mixed[::2], reference[::2], atol=1e-6, rtol=1e-5)
+    base_only = base(input_ids=ids, attention_mask=mask, use_cache=False).logits
+    torch.testing.assert_close(mixed[3], base_only[3], atol=1e-6, rtol=1e-5)
+    loss_b = F.cross_entropy(mixed[1, :-1], labels[1, 1:], ignore_index=-100)
+    cross = torch.autograd.grad(loss_b, (*a.parameters(), *inactive.parameters()), allow_unused=True, retain_graph=True)
+    assert all(grad is None or not torch.count_nonzero(grad) for grad in cross)
+    loss_b.backward()
+    assert any(p.grad is not None and torch.count_nonzero(p.grad) for p in b.parameters())
+    assert all(p.grad is None for p in inactive.parameters())
+    assert all(p.grad is None and not p.requires_grad for p in base.parameters())
+
+    archive = tmp_path / "b.tar"
+    b.export(archive)
+    with tarfile.open(archive) as tar:
+        assert [member.name for member in tar.getmembers()] == list(ADAPTER_FILES)
+        assert all(member.isfile() for member in tar.getmembers())
+        tar.extractall(tmp_path / "extracted", filter="data")
+    loaded = PeftModel.from_pretrained(tiny_base(), tmp_path / "extracted")
+    close(params(b), get_peft_model_state_dict(loaded, save_embedding_layers=False), atol=0, rtol=0)
+    out = loaded(input_ids=ids, attention_mask=mask, use_cache=False).logits
+    torch.testing.assert_close(mixed[1], out[1], atol=1e-6, rtol=1e-5)
+    assert loaded.peft_config["default"].base_model_name_or_path == "Qwen/Qwen3-0.6B"
+
+
+def test_routing_preserves_fp64_base_and_analytical_adapter_derivative():
+    class Projection(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.q_proj = torch.nn.Linear(2, 1, bias=False, dtype=torch.float64)
+
+        def forward(self, input_ids):
+            return self.q_proj(input_ids)
+
+    model = SharedModel(Projection())
+    adapter = model.new_adapter(spec(4, {"q_proj", "v_proj"}), 38)
+    x = torch.tensor([[0.5, 0.25], [2.0, -1.0]], dtype=torch.float64)
+    result = model.forward((adapter, None), input_ids=x)
+    assert result.dtype == torch.float64
+    torch.testing.assert_close(result, model.base(input_ids=x), rtol=1e-12, atol=1e-12)
+    a, b = adapter.weights["q_proj"]
+    result.sum().backward()
+    assert torch.count_nonzero(a.grad) == 0
+    torch.testing.assert_close(b.grad, (x[:1].float() @ a.detach().T) * adapter.scale, rtol=0, atol=0)
+
+
+def test_shared_adamw_logical_steps_isolation_and_refill(tmp_path):
+    metadata = []
+    snapshots = {}
+
+    def observe(context, stage):
+        if stage == "updated":
+            snapshots.setdefault(context.assignment, []).append((
+                params(context.adapter),
+                {name: {k: v.detach().clone() for k, v in context.optimizer.state[p].items()}
+                 for name, p in context.adapter.named_parameters()},
+            ))
+
+    trainer = SharedTrainer(Path("."), CPU, 0, base=tiny_base(), record_batch=metadata.append, observe_step=observe)
+    losses = {name: [] for name in "ABCDE"}
+    a = trainer.admit("A", job(4, {"q_proj", "v_proj"}, epochs=2), ROWS, tmp_path / "a.tar", losses["A"].append)
+    b = trainer.admit("B", job(64, ALL_TARGETS, seed=42, batch=1, lr=2e-4),
+                      ROWS[:1], tmp_path / "b.tar", losses["B"].append)
+    c = trainer.admit("C", job(16, ATTENTION_TARGETS, seed=51, batch=3),
+                      ROWS, tmp_path / "c.tar", losses["C"].append)
+    assert a.step.denominator != c.step.denominator and a.optimizer is not b.optimizer
+    assert not set(a.adapter.parameters()) & set(b.adapter.parameters())
+    results = trainer.tick()
+    assert {event.assignment for event in results} == {"B", "C"}
+    assert "A" in trainer.active and a.committed == 1
+    trainer.admit("D", b.request, ROWS[:1], tmp_path / "d.tar", losses["D"].append)
+    results.extend(finish(trainer))
+    assert len(results) == 4 and all(isinstance(event, SharedCompletion) for event in results)
+    assert [len(losses[name]) for name in "ABCD"] == [4, 1, 1, 1]
+    assert any(len(row["assignments"]) == 3 and row["backward_calls"] == row["forward_calls"] == 1 for row in metadata)
+    assert any(set(row["assignments"]) == {"A", "D"} for row in metadata)
+    assert all(math.isfinite(loss) for steps in losses.values() for loss in steps)
+    for archive in ("a", "b", "c", "d"):
+        validate_archive(tmp_path / (archive + ".tar"))
+
+    trainer.admit("E", a.request, ROWS, tmp_path / "e.tar", losses["E"].append)
+    finish(trainer)
+    for (mixed, mixed_state), (solo, solo_state) in zip(snapshots["A"], snapshots["E"], strict=True):
+        close(mixed, solo)
+        for name in mixed:
+            close(mixed_state[name], solo_state[name])
+            assert mixed_state[name]["exp_avg"].dtype == torch.float32
+    close(snapshots["B"][0][0], snapshots["D"][0][0])
+    assert snapshots["A"][-1][1][next(iter(snapshots["A"][-1][1]))]["step"].item() == 4
+
+
+@pytest.mark.parametrize("fault", ["overflow", "oom"])
+def test_replays_uncommitted_partial_gradients_without_replaying_updates(tmp_path, fault):
+    trainer = SharedTrainer(Path("."), CPU, 0, base=tiny_base(), token_budget=9)
+    a = job(4, {"q_proj", "v_proj"}, batch=3)
+    other = job(8, ATTENTION_TARGETS, batch=2)
+    progress = {"a": [], "other": []}
+    ctx = trainer.admit("a", a, ROWS, tmp_path / "a.tar", progress["a"].append)
+    neighbor = trainer.admit("other", other, ROWS, tmp_path / "other.tar", progress["other"].append)
+    clean_backward = trainer.backward
+    trainer.tick()
+    assert ctx.step.cursor > 0 and ctx.committed == 0
+    injected = False
+
+    def uncertain(rows):
+        nonlocal injected
+        result = clean_backward(rows)
+        if not injected and any(row.assignment == "a" for row in rows):
+            if fault == "oom":
+                if len(rows) > 1:
+                    injected = True
+                    raise torch.OutOfMemoryError("test after a partial backward")
+            else:
+                next(ctx.adapter.parameters()).grad.fill_(float("inf"))
+                injected = True
+        return result
+
+    trainer.backward = uncertain
+    events = finish(trainer)
+    assert injected and len(progress["a"]) == 1 and len(progress["other"]) == 2
+    assert ctx.committed == 1 and neighbor.committed == 2
+    assert all(isinstance(event, SharedCompletion) for event in events)
+    assert (ctx.oom_retries if fault == "oom" else ctx.overflows) == 1
+    clean = SharedTrainer(Path("."), CPU, 0, base=tiny_base(), token_budget=9)
+    baseline = clean.admit("a", a, ROWS, tmp_path / "clean.tar", lambda _loss: None)
+    finish(clean)
+    close(params(ctx.adapter), params(baseline.adapter))
+
+
+def test_one_adapter_clips_without_rescaling_its_neighbor(tmp_path):
+    norms = {}
+
+    def measure(ctx, stage):
+        if stage in ("unscaled", "clipped"):
+            norms[ctx.assignment, stage] = float(torch.nn.utils.get_total_norm(tuple(
+                param.grad for param in ctx.adapter.parameters()
+            )))
+
+    trainer = SharedTrainer(Path("."), CPU, 0, base=tiny_base(), observe_step=measure)
+    a = trainer.admit("a", job(4, {"q_proj", "v_proj"}), ROWS[:1], tmp_path / "a.tar", lambda _: None)
+    b = trainer.admit("b", job(8, ATTENTION_TARGETS, seed=33), ROWS[:1], tmp_path / "b.tar", lambda _: None)
+    original = trainer.backward
+
+    def large_a(rows):
+        result = original(rows)
+        for param in a.adapter.parameters():
+            param.grad.mul_(1000)
+        return result
+
+    trainer.backward = large_a
+    finish(trainer)
+    assert norms["a", "unscaled"] > 1 and norms["a", "clipped"] == pytest.approx(1)
+    assert norms["b", "clipped"] == pytest.approx(min(1, norms["b", "unscaled"]))
+    reference = SharedTrainer(Path("."), CPU, 0, base=tiny_base())
+    peer = reference.admit("b", b.request, ROWS[:1], tmp_path / "peer.tar", lambda _: None)
+    finish(reference)
+    close(params(b.adapter), params(peer.adapter))
