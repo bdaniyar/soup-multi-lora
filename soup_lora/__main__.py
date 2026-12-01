@@ -27,6 +27,7 @@ def main() -> None:
     parser.add_argument("--length-aware", action="store_true", help="sort rows within each logical step by encoded length")
     parser.add_argument("--fused-adamw", action="store_true", help="use fused AdamW for shared adapter updates")
     parser.add_argument("--reserve-fast", action="store_true", help="reserve one active slot across the two devices")
+    parser.add_argument("--schedule-by-work", action="store_true", help="prefer shorter batch jobs with bounded aging")
     parser.add_argument("--profile-batches", action="store_true", help="emit shared batch telemetry without frozen-weight hashing")
     parser.add_argument("--audit", action="store_true", help="measure timing and frozen weight digests")
     args = parser.parse_args()
@@ -56,6 +57,7 @@ def main() -> None:
             token_budget=args.shared_token_budget, actual_lengths=args.actual_lengths,
             length_aware=args.length_aware, fused_adamw=args.fused_adamw,
             reserve_fast=args.reserve_fast, profile_batches=args.profile_batches,
+            schedule_by_work=args.schedule_by_work,
         )
         app = create_service_app(
             DualService(prepare, args.artifacts, args.model_path, pad_id, visible, audit=args.audit,

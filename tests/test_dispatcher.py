@@ -267,3 +267,22 @@ def test_fast_priority_bounded_with_fifo_per_tier(payload):
         jobs.put(Task(Work(job, request, ())))
     assert [jobs.take().work.job.job_id for _ in range(6)] == ["1", "2", "3", "0", "4", "5"]
     assert jobs.take() is None
+
+
+def test_short_work_preference_ages_and_reserves_a_fast_slot(payload):
+    from time import perf_counter
+
+    jobs = WaitingJobs(schedule_by_work=True)
+    now = perf_counter()
+    for name, tier, work, age in (("old", "batch", 500, 130), ("long", "batch", 300, 0),
+                                   ("short", "batch", 80, 0), ("fast", "fast", 450, 0)):
+        request = JobRequest.model_validate({**payload, "tier": tier})
+        state = JobStatus(status="queued", done_steps=0, total_steps=4, loss=None, done_at=None)
+        jobs.put(Task(Work(Job(name, b"token", Path("staged"), state), request, ()),
+                      enqueued=now - age, tokens=work))
+    assert jobs.take(reserve_fast=True).work.job.job_id == "fast"
+    assert jobs.take(reserve_fast=True) is None
+    assert jobs.take().work.job.job_id == "old"
+    assert jobs.take().work.job.job_id == "short"
+    assert jobs.take(fits=lambda task: task.tokens < 300) is None
+    assert jobs.take().work.job.job_id == "long"

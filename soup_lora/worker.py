@@ -18,6 +18,7 @@ class SharedOptions:
     fused_adamw: bool = False
     reserve_fast: bool = False
     profile_batches: bool = False
+    schedule_by_work: bool = False
 
 
 @dataclass(frozen=True)
