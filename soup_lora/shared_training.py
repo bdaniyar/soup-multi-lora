@@ -1,5 +1,6 @@
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from itertools import groupby
 from pathlib import Path
 from time import perf_counter
 
@@ -82,7 +83,9 @@ class SharedTrainer:
 
     def __init__(
         self, model_path: Path, device: torch.device, pad_id: int, *,
-        profile: bool = False, base=None, token_budget: int = 1024,
+        profile: bool = False, base=None, token_budget: int = 1024, supervised_head: bool = False,
+        actual_lengths: bool = False, length_aware: bool = False, fused_adamw: bool = False,
+        causal_sdpa: bool = False, limit_padding: bool = False,
         record_batch: Callable[[dict], None] | None = None,
         observe_step: Callable[[Context, str], None] | None = None,
     ):
@@ -90,12 +93,18 @@ class SharedTrainer:
         self.pad_id = pad_id
         self.profile = profile
         self.token_budget = token_budget
+        self.supervised_head = supervised_head
+        self.actual_lengths = actual_lengths
+        self.length_aware = length_aware
+        self.fused_adamw = fused_adamw
+        self.causal_sdpa = causal_sdpa
+        self.limit_padding = limit_padding
         self.record_batch = record_batch
         self.observe_step = observe_step
         self.model_load_count = 1 if base is None else 0
         self.base = SingleAdapterTrainer(model_path, device, pad_id, profile=profile).base if base is None else base
         self.base.train()
-        self.model = SharedModel(self.base)
+        self.model = SharedModel(self.base, causal_sdpa=causal_sdpa)
         self.active: dict[str, Context] = {}
         self.turn = 0
 
@@ -106,9 +115,13 @@ class SharedTrainer:
         if assignment in self.active or not rows or any(not row.supervised_tokens for row in rows):
             raise ValueError("duplicate assignment or unsupervised examples")
         adapter = self.model.new_adapter(job.lora, job.train.seed)
+        steps = logical_batches(tuple(enumerate(rows)), job.train.batch_size, job.train.epochs, job.train.seed)
+        if self.length_aware:
+            # Sort only inside an already constructed logical step.
+            steps = (tuple(sorted(step, key=lambda item: len(item[1].input_ids))) for step in steps)
         context = Context(
-            assignment, job, adapter, make_optimizer(adapter.parameters(), job.train.lr),
-            logical_batches(tuple(enumerate(rows)), job.train.batch_size, job.train.epochs, job.train.seed),
+            assignment, job, adapter, make_optimizer(adapter.parameters(), job.train.lr, fused=self.fused_adamw),
+            steps,
             candidate, progress, 128.0 if self.device.type == "cuda" else 1.0,
             encoded_lengths=tuple(len(row.input_ids) for row in rows),
         )
@@ -122,42 +135,42 @@ class SharedTrainer:
         order = contexts[turn:] + contexts[:turn]
         self.turn += 1
         groups: dict[str, list[PhysicalRow]] = {context.assignment: [] for context in order}
-        count = longest = 0
+        count = longest = useful = 0
         for offset in range(max(context.request.train.batch_size for context in order)):
             for context in order:
                 step = context.step
                 position = step.cursor + offset
-                limit = max(1, 1024 // context.request.train.max_len)
+                limit = context.request.train.batch_size if self.actual_lengths else max(
+                    1, 1024 // context.request.train.max_len
+                )
                 if position >= len(step.rows) or offset >= limit or len(groups[context.assignment]) != offset:
                     continue
                 index, example = step.rows[position]
                 length = len(example.input_ids)
-                if count and (count + 1) * max(longest, length) > self.token_budget:
+                padded = (count + 1) * max(longest, length)
+                if count and padded > self.token_budget:
+                    continue
+                if self.limit_padding and 3 * (useful + length) < 2 * padded:
                     continue
                 groups[context.assignment].append(PhysicalRow(context.assignment, step.number, index, example))
                 count += 1
                 longest = max(longest, length)
+                useful += length
         return tuple(row for group in groups.values() for row in group)
 
     def backward(self, rows: tuple[PhysicalRow, ...]):
         """Build separate losses and differentiate their sum through one model call."""
-        from itertools import groupby
-
         examples = tuple(row.example for row in rows)
         owners = tuple(self.active[row.assignment].adapter for row in rows)
         ids, mask, labels = collate(examples, self.pad_id, self.device)
         start = _clock(self.device, self.profile)
-        logits = self.model.forward(owners, input_ids=ids, attention_mask=mask, use_cache=False).logits
-        sums = {}
-        offset = 0
-        for assignment, group in groupby(rows, key=lambda row: row.assignment):
-            end = offset + sum(1 for _ in group)
-            loss = F.cross_entropy(
-                logits[offset:end, :-1].float().flatten(0, 1),
-                labels[offset:end, 1:].reshape(-1), ignore_index=IGNORE_INDEX, reduction="sum",
-            )
-            sums[assignment] = loss if assignment not in sums else sums[assignment] + loss
-            offset = end
+        # With right padding, no real query can see a pad token through causal
+        # attention. All pad predictions remain excluded from the objective.
+        inputs = dict(input_ids=ids, attention_mask=None if self.causal_sdpa else mask, use_cache=False)
+        if self.supervised_head:
+            sums = self._supervised_losses(rows, owners, inputs)
+        else:
+            sums = self._full_losses(rows, owners, inputs, labels)
         forward_done = _clock(self.device, self.profile)
         objective = sum(
             value * (self.active[name].scale / self.active[name].step.denominator)
@@ -166,6 +179,47 @@ class SharedTrainer:
         objective.backward()
         backward_done = _clock(self.device, self.profile)
         return {name: value.detach() for name, value in sums.items()}, forward_done - start, backward_done - forward_done
+
+    def _full_losses(self, rows, owners, inputs, labels):
+        logits = self.model.forward(owners, **inputs).logits
+        losses = {}
+        offset = 0
+        for assignment, group in groupby(rows, key=lambda row: row.assignment):
+            end = offset + sum(1 for _ in group)
+            loss = F.cross_entropy(
+                logits[offset:end, :-1].float().flatten(0, 1),
+                labels[offset:end, 1:].reshape(-1), ignore_index=IGNORE_INDEX, reduction="sum",
+            )
+            losses[assignment] = loss if assignment not in losses else losses[assignment] + loss
+            offset = end
+        return losses
+
+    def _supervised_losses(self, rows, owners, inputs):
+        hidden = self.model.forward(owners, decoder_only=True, **inputs).last_hidden_state
+        width = hidden.shape[1]
+        indices, targets, sizes = [], [], []
+        for assignment, group in groupby(enumerate(rows), key=lambda item: item[1].assignment):
+            first = len(indices)
+            for index, row in group:
+                for column, label in enumerate(row.example.labels[1:]):
+                    if label != IGNORE_INDEX:
+                        indices.append(index * width + column)
+                        targets.append(label)
+            sizes.append((assignment, len(indices) - first))
+        positions = torch.tensor(indices, dtype=torch.long, device=self.device)
+        labels = torch.tensor(targets, dtype=torch.long, device=self.device)
+        # The indices are unique and in physical row order. Strict CUDA uses the
+        # deterministic index_select backward for gradients to the full decoder.
+        selected = hidden.flatten(0, 1).index_select(0, positions)
+        logits = self.base.lm_head(selected)
+        tokens = F.cross_entropy(logits.float(), labels, reduction="none")
+        losses = {}
+        offset = 0
+        for assignment, size in sizes:
+            loss = tokens[offset:offset + size].sum()
+            losses[assignment] = loss if assignment not in losses else losses[assignment] + loss
+            offset += size
+        return losses
 
     def _failed(self, context: Context, reason: str) -> SharedFailure:
         self.active.pop(context.assignment)

@@ -140,7 +140,7 @@ def eval_loss(model, rows, pad, device):
         return float(model(input_ids=ids, attention_mask=mask, labels=labels, use_cache=False).loss)
 
 
-def train_shared(base, snapshot_path, jobs, initial, scratch, tag, pad, device):
+def train_shared(base, snapshot_path, jobs, initial, scratch, tag, pad, device, **settings):
     from soup_lora.shared_training import SharedCompletion, SharedTrainer
 
     records = {name: [] for name in jobs}
@@ -155,6 +155,7 @@ def train_shared(base, snapshot_path, jobs, initial, scratch, tag, pad, device):
 
     trainer = SharedTrainer(
         snapshot_path, device, pad, base=base, profile=True, record_batch=traces.append, observe_step=observe,
+        **settings,
     )
     paths = {}
     try:

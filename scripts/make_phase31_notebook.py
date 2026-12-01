@@ -24,7 +24,7 @@ SERVICE_PATHS = (
 EVIDENCE = "/kaggle/working/phase31-official-evidence"
 
 
-def official_notebook(candidate, tools_commit, kit):
+def official_notebook(candidate, tools_commit, kit, *, phase4=False):
     root = Path(__file__).resolve().parents[1]
     revision = subprocess.check_output(["git", "rev-parse", tools_commit + "^{commit}"], cwd=root, text=True).strip()
     runner = subprocess.check_output(["git", "show", revision + ":scripts/phase31_official.py"], cwd=root)
@@ -115,6 +115,18 @@ finally:
 if code:
     raise RuntimeError(f'Official wrapper or evidence check exited {code}. Inspect the preserved ZIP.')
 """
+    if phase4:
+        intro = intro.replace("Phase 3.1 official open baseline", "Phase 4 official open-seed evaluation")
+        setup = setup.replace("soup-phase31-official-", "soup-phase4-official-")
+        run = run.replace("    if (RUN / 'wrapper.log').is_file():", """    report = RUN / 'official-open-summary.json'
+    if report.is_file():
+        summary = json.loads(report.read_text())
+        shutdown = summary.pop('shutdown')
+        summary['service_worker_pids_absent'] = shutdown['all_service_worker_pids_absent_after_wrapper']
+        summary['gpu_process_free_before_quality'] = shutdown['first_observed_gpu_process_free_during_shutdown'] is not None
+        summary['worker_stop_events'] = shutdown['stop_events']
+        print(json.dumps(summary, indent=2), flush=True)
+    if (RUN / 'wrapper.log').is_file():""")
     return {
         "nbformat": 4, "nbformat_minor": 2,
         "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}},
@@ -147,10 +159,11 @@ if __name__ == "__main__":
     parser.add_argument("mode", choices=("official", "diagnosis"))
     parser.add_argument("--commit", default="HEAD", help="revision of the experiment tooling")
     parser.add_argument("--candidate", default=REVIEWED, help="official service source revision")
+    parser.add_argument("--phase4", action="store_true", help="include the Phase 4 compact result summary")
     parser.add_argument("--kit", type=Path, default=Path(".local/harness/soup-backend-multi-lora"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    notebook = (official_notebook(args.candidate, args.commit, args.kit)
+    notebook = (official_notebook(args.candidate, args.commit, args.kit, phase4=args.phase4)
                 if args.mode == "official" else diagnosis_notebook(args.commit))
     output = args.output or Path(f".local/phase31/soup-phase31-{args.mode}.ipynb")
     output.parent.mkdir(parents=True, exist_ok=True)

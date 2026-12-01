@@ -34,6 +34,22 @@ The budgets are wall minutes in notebook sessions, often on T4 ×2. For two acti
 
 Phase 3.1 verified three and four active contexts on one T4 with synthetic inputs. The production two-context candidate scored 0.5331 on the unchanged official open-seed stand and passed API, quality, isolation and delivery. Burst was the lowest ratio at 0.2907, with 17 of 56 on-time jobs. The earlier +18.1–18.7% throughput result remains scoped to the paired synthetic comparison. The official comparison uses the published reference. The first optimization experiments target Burst capacity and admission, with the numerical and official quality gates tracked separately. [Numerical diagnosis and priorities](PHASE3_NUMERICAL_DIAGNOSIS.md) · [Official baseline evidence](../benchmarks/official-open-baseline.json)
 
+## Phase 4 measurements
+
+| # | Hypothesis | Test | Numeric result | Confirmed/rejected |
+|---|---|---|---|---|
+| A | Supervised-position projection reduces LM-head and CE overhead. | Paired full and selected paths at 1,024 padded tokens on both T4s. | Medium reserved VRAM 6.389 → 4.131 GiB, useful throughput +4.15–8.87%, maximum matched-layout raw-gradient error 0.1680%. | Confirmed on these fixtures. Official quality pending. |
+| B | Raising the actual padded-token cap reduces fragmentation. | 1,024–4,096 tokens with short, medium and rank-64/short mixtures. | Medium 1,024 → 2,048 reduced 9 passes to 5. At 4,096 heavy peaked at 10.986 GiB reserved and had 17–19% lower useful throughput than the selected-head 1,024 control. | Confirmed for medium inputs. Rejected as a universal increase to 4,096. |
+| C | Three or four available contexts improve batching. | Run two, three and four heterogeneous medium jobs. | Six of seven passes included three owners. Eight of nine passes included four. Reserved peaks were 6.746 and 7.297 GiB. | Confirmed participation. Capacity-to-throughput comparison needs the same complete workload. |
+| D | Sorting by length inside logical steps consistently improves throughput. | Paired length sort at 2,048 with two, three and four contexts. | Four contexts reduced padding 16,664 → 15,204 and improved throughput 6.2–7.7%. Two contexts slowed slightly. | Rejected as a universal speedup. |
+| E | Reserving one fast slot and aged token-work ordering improves deadline compliance. | Local scheduler regression plus combined Phase 4 Burst/Tiny diagnostic. | Burst 17 → 24 on-time and batch-tier time outside training 471.9 → 318.6 s median. Tiny 60 → 59 on-time. | Mixed result for the combined settings. Individual scheduler effect remains unmeasured. |
+| F | Fused AdamW reduces optimizer overhead. | Paired eager and fused updates at 2,048 on T4. | Medium optimizer plus export 0.458–0.513 s → 0.227–0.228 s, useful throughput +3.1–6.9%. | Confirmed on the measured fixtures. |
+| G | Right-padded causal SDPA with repeated KV heads improves throughput on T4. | Paired mixed-length and short jobs on each T4, fixed layout, two repetitions and standard PEFT reloading. Then a full run with the selected Phase 4 settings. | Mixed-length useful throughput +31.26–40.25% and peak reserved 11.16 → 7.16 GiB. Short throughput +0.56–1.90%. Maximum matched-layout raw gradient relative L2 0.7578%. | Confirmed for the measured mixed workload. The full candidate passed all gates. Its Burst ratio was unchanged from the combined targeted result. |
+| H | An explicit padding bound and per-step length order improve the mixed-shape workload. | Same synthetic work with and without the padding bound and sort, separately from causal SDPA. | Padding 4,437 → 1,570 tokens and passes 19 → 21. Throughput −0.65–1.34% by itself and +3.5–6.3% when added to causal SDPA. | Rejected by itself. Combined variant remains experimental. |
+| I | The selected Phase 4 profile reaches the required official open-seed score. | Unchanged full official stand on both T4s in a fresh saved version. | Score 0.5331 → 0.7433. All gates and all 198 deliveries passed. Burst remained the lowest ratio at 0.5292. | Rejected at 1.20. The result is the highest verified official score in the project. |
+
+[Phase 4 report](PHASE4_OPTIMIZATION.md) · [Machine-readable results](../benchmarks/phase4-experiments.json)
+
 ## Sequence and evidence
 
 1. Local validation of formatting and synthetic HTTP/gradient/archive checks, then the small T4 import/injection/SDPA probe and a fresh real-model step with export on each GPU. Allow ~20–30 min.

@@ -1,0 +1,136 @@
+"""Run the official drive's public scenario subset and evaluate the resulting adapters."""
+
+import argparse
+import json
+import os
+import signal
+import subprocess
+import sys
+from pathlib import Path
+from statistics import median
+from tempfile import TemporaryDirectory
+from time import monotonic, sleep
+from urllib.error import URLError
+from urllib.request import urlopen
+
+from runner import events, sample_gpu
+
+
+def wait_ready(proc):
+    end = monotonic() + 300
+    while proc.poll() is None and monotonic() < end:
+        try:
+            with urlopen("http://127.0.0.1:8000/v1/stats", timeout=2) as response:
+                if response.status == 200:
+                    return
+        except (OSError, URLError):
+            sleep(0.3)
+    raise RuntimeError("Service did not become ready within 300 seconds")
+
+
+def run_logged(command, log, env):
+    with log.open("w") as stream:
+        subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, env=env, check=True)
+
+
+def run(kit, solution, out, evidence, flags):
+    reference = kit / "reference.json"
+    paths = out / "drive"
+    paths.mkdir(parents=True, exist_ok=False)
+    with TemporaryDirectory(prefix="soup-targeted-") as name:
+        scratch = Path(name)
+        env = {name: val for name, val in os.environ.items() if not name.startswith("SOUP_")}
+        offline = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
+        for key in offline:
+            env.pop(key, None)
+        env.update(SOUP_KAGGLE_ENV=str(scratch / "venv"), SOUP_HF_CACHE=str(scratch / "service-model"),
+                   HF_HOME=str(scratch / "stand-model"), HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
+        before = sample_gpu()
+        started = monotonic()
+        service_log = out / "solution.log"
+        with service_log.open("w") as stream:
+            task = subprocess.Popen(["bash", "run.sh", "--artifacts", str(scratch / "archives"), *flags],
+                                    cwd=solution, env=env, stdout=stream, stderr=subprocess.STDOUT,
+                                    start_new_session=True)
+            try:
+                wait_ready(task)
+                ready = monotonic() - started
+                (out / "ready.txt").write_text(f"ready after {ready:.3f} s\n")
+                run_logged([sys.executable, kit / "stand_drive.py", "--reference", reference,
+                            "--out", paths, "--scenarios", "burst,tiny"], out / "drive.log", env)
+            finally:
+                task.terminate()
+                try:
+                    task.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    os.killpg(task.pid, signal.SIGKILL)
+                    task.wait()
+        after = sample_gpu()
+        (evidence / "targeted-shutdown.json").write_text(json.dumps({"before": before, "after": after}, indent=2))
+        run_logged([sys.executable, kit / "stand_quality.py", "--drive", paths, "--reference", reference],
+                   out / "quality.log", env)
+
+    drive = json.loads((paths / "drive.json").read_text())
+    quality = json.loads((paths / "quality.json").read_text())
+    record = events(service_log)
+    completion = {event["job_id"]: event["training"] for event in record if event["event"] == "job_completed"}
+    ref = json.loads(reference.read_text())
+    config = json.loads((kit / "contest.json").read_text())
+    data = {}
+    for scenario, selection in drive["scenarios"].items():
+        data[scenario] = {"metrics": selection["metrics"], "quality": quality["by_scenario"][scenario]}
+        timing = data[scenario]["tiers"] = {}
+        for tier in ("fast", "batch"):
+            times, training, delays = [], [], []
+            on_time = 0
+            selected = {key: job for key, job in selection["jobs"].items() if job["tier"] == tier}
+            for key, job in selected.items():
+                if job["finish_s"] is None:
+                    continue
+                latency = job["finish_s"] - job["arrival_s"]
+                times.append(latency)
+                limit = (config["windows"]["batch_window_s"] if tier == "batch" else
+                         max(config["windows"]["fast_deadline_min_s"],
+                             config["windows"]["fast_deadline_x_reference"] * ref["jobs"][key]["t_train_s"]))
+                on_time += latency <= limit
+                tr = completion[job["id"]]
+                training.append(tr["finished"]-tr["started"])
+                delays.append(latency-training[-1])
+            timing[tier] = {
+                "total": len(selected), "delivered": len(times), "on_time": on_time,
+                "median_end_to_end_s": median(times) if times else None,
+                "median_training_window_s": median(training) if training else None,
+                "median_outside_training_s": median(delays) if delays else None,
+            }
+        training = [completion[job["id"]] for job in selection["jobs"].values() if job.get("id") in completion]
+        data[scenario].update(
+            physical_batch_participations=sum(tr["physical_batches"] for tr in training),
+            mixed_batch_participations=sum(tr["shared_batches"] for tr in training),
+            oom_retries=sum(tr["oom_retries"] for tr in training),
+            overflow_retries=sum(tr["retries"]-tr["oom_retries"] for tr in training),
+            peak_allocated_bytes=max((tr["peak_allocated_bytes"] for tr in training), default=None),
+            peak_reserved_bytes=max((tr["peak_reserved_bytes"] for tr in training), default=None),
+        )
+    summary = {
+        "kind": "official scenario subset; no official aggregate score",
+        "options": flags, "ready_seconds": ready, "scenarios": data, "api": drive["api_checks"],
+        "workers_stopped": [event for event in record if event["event"] == "worker_stopped"],
+        "wall_seconds": monotonic()-started,
+    }
+    (evidence / "targeted.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(json.dumps(summary, indent=2), flush=True)
+    if not drive["api_checks"]["pass"] or not all(
+        r["quality"]["pass"] and r["metrics"]["n_done"] == r["metrics"]["n_jobs"] for r in data.values()
+    ):
+        raise RuntimeError("Targeted API, quality or delivery check failed")
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser()
+    cli.add_argument("--kit", type=Path, required=True)
+    cli.add_argument("--solution", type=Path, required=True)
+    cli.add_argument("--out", type=Path, required=True)
+    cli.add_argument("--evidence", type=Path, required=True)
+    cli.add_argument("--flags", required=True)
+    args = cli.parse_args()
+    run(args.kit, args.solution, args.out, args.evidence, json.loads(args.flags))

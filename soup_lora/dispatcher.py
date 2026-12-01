@@ -4,7 +4,9 @@ import os
 import secrets
 import tarfile
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from itertools import islice
 from math import isfinite
 from multiprocessing.connection import Connection
 from multiprocessing.process import BaseProcess
@@ -17,7 +19,7 @@ from .service import RegistryService, Work
 from .telemetry import event
 from .worker import (
     Assign, BootFailed, Completed, Failed, Heartbeat, Ready, SharedBatch, Started, Step, Stop, Stopping,
-    WorkerConfig, WorkerEvent, cuda_worker,
+    SharedOptions, WorkerConfig, WorkerEvent, cuda_worker,
 )
 
 
@@ -26,31 +28,50 @@ class Task:
     work: Work
     attempts: int = 0
     exclusive: bool = False
+    enqueued: float = field(default_factory=perf_counter)
+    tokens: int = 0
+    adapter_bytes: int = 0
 
 
 class WaitingJobs:
-    def __init__(self, fast_burst: int = 3):
+    def __init__(self, fast_burst: int = 3, *, schedule_by_work: bool = False):
         self.fast: deque[Task] = deque()
         self.batch: deque[Task] = deque()
         self.fast_burst = fast_burst
         self.fast_streak = 0
+        self.schedule_by_work = schedule_by_work
 
     def put(self, task: Task) -> None:
         lane = self.fast if task.work.request.tier == "fast" else self.batch
         lane.append(task)
 
-    def take(self, *, idle: bool = True) -> Task | None:
-        if self.fast and (not self.batch or self.fast_streak < self.fast_burst):
-            if self.fast[0].exclusive and not idle:
-                return None
+    def take(
+        self, *, idle: bool = True, reserve_fast: bool = False,
+        fits: Callable[[Task], bool] | None = None,
+    ) -> Task | None:
+        use_fast = self.fast and (reserve_fast or not self.batch or self.fast_streak < self.fast_burst)
+        lane = self.fast if use_fast else self.batch if not reserve_fast else None
+        if not lane:
+            return None
+        first = lane[0]
+        if first.exclusive and not idle:
+            return None
+        if fits is not None and not fits(first):
+            return None
+        chosen = first
+        if self.schedule_by_work and not use_fast and perf_counter() - first.enqueued < 120:
+            # Limit both the look-ahead and how long an older job can be overtaken.
+            chosen = min((task for task in islice(lane, 12) if
+                          (idle or not task.exclusive) and (fits is None or fits(task))),
+                         key=lambda task: task.tokens)
+        if use_fast:
             self.fast_streak = min(self.fast_streak + 1, self.fast_burst)
-            return self.fast.popleft()
-        if self.batch:
-            if self.batch[0].exclusive and not idle:
-                return None
+        else:
             self.fast_streak = 0
-            return self.batch.popleft()
-        return None
+        if chosen is first:
+            return lane.popleft()
+        lane.remove(chosen)
+        return chosen
 
 
 @dataclass(frozen=True)
@@ -83,17 +104,33 @@ class DualService(RegistryService):
 
     def __init__(
         self, prepare, artifacts: Path, model_path: Path, pad_id: int,
-        visible: tuple[str, str], *, audit: bool = False, shared: bool = False, worker_target=cuda_worker,
+        visible: tuple[str, str], *, audit: bool = False, shared: bool = False,
+        shared_options: SharedOptions = SharedOptions(), worker_target=cuda_worker,
     ):
         super().__init__(prepare, artifacts)
         self.model_path = model_path
         self.pad_id = pad_id
         self.audit = audit
-        self.capacity = 2 if shared else 1
+        self.capacity = shared_options.capacity if shared else 1
+        self.shared_options = shared_options
+        self.adapter_bytes_per_rank = {}
+        if self.capacity > 2:
+            config = json.loads((model_path / "config.json").read_text())
+            hidden, intermediate = config["hidden_size"], config["intermediate_size"]
+            q = config["num_attention_heads"] * config["head_dim"]
+            kv = config["num_key_value_heads"] * config["head_dim"]
+            self.adapter_bytes_per_rank = {
+                name: config["num_hidden_layers"] * width * 16
+                for name, width in {
+                    "q_proj": hidden + q, "k_proj": hidden + kv, "v_proj": hidden + kv,
+                    "o_proj": q + hidden, "gate_proj": hidden + intermediate,
+                    "up_proj": hidden + intermediate, "down_proj": hidden + intermediate,
+                }.items()
+            }
         self.worker_target = worker_target
         self.context = mp.get_context("spawn")
         self.slots = [Slot(index, device) for index, device in enumerate(visible)]
-        self.waiting = WaitingJobs()
+        self.waiting = WaitingJobs(schedule_by_work=shared_options.schedule_by_work)
         self.enabled = Event()
         self.closing = Event()
         self.wake = Event()
@@ -101,7 +138,11 @@ class DualService(RegistryService):
         self.supervisor = Thread(target=self._supervise, name="gpu-dispatcher")
 
     def enqueue(self, work: Work) -> None:
-        self.waiting.put(Task(work))
+        adapter_bytes = work.request.lora.r * sum(
+            self.adapter_bytes_per_rank.get(target, 0) for target in work.request.lora.targets
+        )
+        units = sum(len(row.input_ids) for row in work.rows) * work.request.train.epochs
+        self.waiting.put(Task(work, tokens=units, adapter_bytes=adapter_bytes))
         self.wake.set()
 
     def fast_window(self, request, rows) -> float:
@@ -125,6 +166,7 @@ class DualService(RegistryService):
         slot.stop_acknowledged = False
         config = WorkerConfig(
             slot.index, slot.generation, slot.visible, self.model_path, self.pad_id, self.audit, self.capacity,
+            self.shared_options,
         )
         parent, child = self.context.Pipe()
         process = self.context.Process(
@@ -245,7 +287,14 @@ class DualService(RegistryService):
                 continue
             while len(slot.active) < self.capacity:
                 with self.lock:
-                    task = self.waiting.take(idle=not slot.active)
+                    reserve = (self.shared_options.reserve_fast and self.capacity > 1 and slot.index == 0
+                               and len(slot.active) == self.capacity - 1
+                               and all(active.task.work.request.tier == "batch" for active in slot.active.values()))
+                    bytes_in_use = sum(active.task.adapter_bytes for active in slot.active.values())
+                    def fits(task):
+                        # FP32 weights, gradients and two moments. Keep activation headroom.
+                        return not slot.active or bytes_in_use + task.adapter_bytes <= 1536 * 2**20
+                    task = self.waiting.take(idle=not slot.active, reserve_fast=reserve, fits=fits)
                 if task is None:
                     break
                 self._assign(slot, task)

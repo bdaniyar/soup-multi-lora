@@ -188,6 +188,7 @@ def summarize(out, kit, evidence, code, before, elapsed):
         "wrapper_seconds": elapsed,
         "missing_outputs": missing,
         "ready": (out / "ready.txt").read_text().strip() if (out / "ready.txt").is_file() else None,
+        "shared_options": next((row for row in service if row["event"] == "shared_options"), None),
         "scenarios": scenario_results,
         "all_expected_scenarios": set(scenario_results) == set(SCENARIOS),
         "api": drive.get("api_checks"),

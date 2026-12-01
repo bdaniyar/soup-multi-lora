@@ -20,6 +20,23 @@ def main() -> None:
     parser.add_argument("--artifacts", type=Path, default=Path(".local/adapters"))
     parser.add_argument("--device", help="use the Phase 1 single-device reference")
     parser.add_argument("--sequential-workers", action="store_true", help="use the Phase 2 dual-GPU reference")
+    parser.add_argument("--supervised-head", action=argparse.BooleanOptionalAction, default=True,
+                        help="project only shifted supervised positions")
+    parser.add_argument("--shared-token-budget", type=int, choices=(1024, 1536, 2048, 3072, 4096), default=2048)
+    parser.add_argument("--shared-capacity", type=int, choices=(2, 3, 4), default=3)
+    parser.add_argument("--actual-lengths", action=argparse.BooleanOptionalAction, default=True,
+                        help="use actual padded tokens as the only row cap")
+    parser.add_argument("--length-aware", action="store_true", help="sort rows within each logical step by encoded length")
+    parser.add_argument("--causal-sdpa", action=argparse.BooleanOptionalAction, default=True,
+                        help="use repeated KV heads and causal right-padded SDPA")
+    parser.add_argument("--limit-padding", action="store_true", help="keep at least two thirds of each batch useful")
+    parser.add_argument("--fused-adamw", action=argparse.BooleanOptionalAction, default=True,
+                        help="use fused AdamW for shared adapter updates")
+    parser.add_argument("--reserve-fast", action=argparse.BooleanOptionalAction, default=True,
+                        help="reserve one active slot across the two devices")
+    parser.add_argument("--schedule-by-work", action=argparse.BooleanOptionalAction, default=True,
+                        help="prefer shorter batch jobs with bounded aging")
+    parser.add_argument("--profile-batches", action="store_true", help="emit shared batch telemetry without frozen-weight hashing")
     parser.add_argument("--audit", action="store_true", help="measure timing and frozen weight digests")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
@@ -32,6 +49,7 @@ def main() -> None:
 
     if args.device is None:
         from .dispatcher import DualService
+        from .worker import SharedOptions
 
         visible = tuple(os.environ.get("CUDA_VISIBLE_DEVICES", "0,1").split(","))
         visible = tuple(device.strip() for device in visible[:2] if device.strip())
@@ -42,9 +60,19 @@ def main() -> None:
         if initialized:
             raise RuntimeError("the dual coordinator already initialized CUDA")
         event("coordinator_started", pid=os.getpid(), cuda_initialized=initialized)
+        options = SharedOptions(
+            capacity=args.shared_capacity, supervised_head=args.supervised_head,
+            token_budget=args.shared_token_budget, actual_lengths=args.actual_lengths,
+            length_aware=args.length_aware, fused_adamw=args.fused_adamw,
+            reserve_fast=args.reserve_fast, profile_batches=args.profile_batches,
+            schedule_by_work=args.schedule_by_work,
+            causal_sdpa=args.causal_sdpa, limit_padding=args.limit_padding,
+        )
+        if not args.sequential_workers:
+            event("shared_options", **asdict(options))
         app = create_service_app(
             DualService(prepare, args.artifacts, args.model_path, pad_id, visible, audit=args.audit,
-                        shared=not args.sequential_workers)
+                        shared=not args.sequential_workers, shared_options=options)
         )
     else:
         import torch
