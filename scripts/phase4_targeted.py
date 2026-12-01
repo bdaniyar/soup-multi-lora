@@ -33,7 +33,7 @@ def run_logged(command, log, env):
         subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, env=env, check=True)
 
 
-def run(kit, solution, out, evidence, flags):
+def run(kit, solution, out, evidence, flags, scenarios):
     reference = kit / "reference.json"
     paths = out / "drive"
     paths.mkdir(parents=True, exist_ok=False)
@@ -57,7 +57,7 @@ def run(kit, solution, out, evidence, flags):
                 ready = monotonic() - started
                 (out / "ready.txt").write_text(f"ready after {ready:.3f} s\n")
                 run_logged([sys.executable, kit / "stand_drive.py", "--reference", reference,
-                            "--out", paths, "--scenarios", "burst,tiny"], out / "drive.log", env)
+                            "--out", paths, "--scenarios", scenarios], out / "drive.log", env)
             finally:
                 task.terminate()
                 try:
@@ -119,7 +119,7 @@ def run(kit, solution, out, evidence, flags):
     }
     (evidence / "targeted.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2), flush=True)
-    if not drive["api_checks"]["pass"] or not all(
+    if set(data) != set(scenarios.split(",")) or not drive["api_checks"]["pass"] or not all(
         r["quality"]["pass"] and r["metrics"]["n_done"] == r["metrics"]["n_jobs"] for r in data.values()
     ):
         raise RuntimeError("Targeted API, quality or delivery check failed")
@@ -132,5 +132,6 @@ if __name__ == "__main__":
     cli.add_argument("--out", type=Path, required=True)
     cli.add_argument("--evidence", type=Path, required=True)
     cli.add_argument("--flags", required=True)
+    cli.add_argument("--scenarios", default="burst,tiny")
     args = cli.parse_args()
-    run(args.kit, args.solution, args.out, args.evidence, json.loads(args.flags))
+    run(args.kit, args.solution, args.out, args.evidence, json.loads(args.flags), args.scenarios)
