@@ -27,7 +27,8 @@ def main() -> None:
     parser.add_argument("--actual-lengths", action=argparse.BooleanOptionalAction, default=True,
                         help="use actual padded tokens as the only row cap")
     parser.add_argument("--length-aware", action="store_true", help="sort rows within each logical step by encoded length")
-    parser.add_argument("--causal-sdpa", action="store_true", help="use repeated KV heads and causal right-padded SDPA")
+    parser.add_argument("--causal-sdpa", action=argparse.BooleanOptionalAction, default=True,
+                        help="use repeated KV heads and causal right-padded SDPA")
     parser.add_argument("--limit-padding", action="store_true", help="keep at least two thirds of each batch useful")
     parser.add_argument("--fused-adamw", action=argparse.BooleanOptionalAction, default=True,
                         help="use fused AdamW for shared adapter updates")
