@@ -74,4 +74,4 @@ Build an exact committed snapshot with `uv run --locked python -m scripts.make_p
 
 Use `--followup` for the fixed-checkpoint diagnostic and HTTP comparison, or `--math-control` for the separate attention-backend probe.
 
-Phase 3.1 adds a fixed-checkpoint operation trace, higher-concurrency tests and a separate notebook for the unmodified official stand. The measurements above remain tied to the original Phase 3 runs. [Phase 3.1 numerical diagnosis](PHASE3_NUMERICAL_DIAGNOSIS.md) · [Official open baseline](../benchmarks/official-open-baseline.json)
+Phase 3.1 locates the first observed FP16 divergence at a frozen projection, verifies three and four simultaneous adapters on one T4 and obtains an official open-seed score of 0.5331 with all correctness gates passing. The original 5% different-layout failure remains recorded. The measurements above remain tied to the original Phase 3 runs. [Phase 3.1 numerical diagnosis](PHASE3_NUMERICAL_DIAGNOSIS.md) · [Official open baseline](../benchmarks/official-open-baseline.json)
