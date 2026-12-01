@@ -15,7 +15,7 @@ PATHS = (
 )
 
 
-def build(commit, *, followup=False):
+def build(commit, *, followup=False, math_control=False):
     intro = """# Soup Multi-LoRA Phase 3 verification
 
 Use a private Kaggle Python notebook with GPU T4 ×2 and Internet on. Run the cells in order. This notebook installs into a clean overlay, acquires the original checkpoint once, checks solo parity first, verifies mixed backward and isolation, and finally exercises both GPUs through HTTP. All training and held-out examples are synthetic.
@@ -94,6 +94,9 @@ def run(stage, dependency):
     if followup:
         intro += "\nThis follow-up runs the mixed-gradient diagnostic against the same frozen model and then compares both HTTP modes. The failed cross-layout acceptance check remains separately reported.\n"
         stages = ("run('diagnose', 'setup')\n", "run('http', 'diagnose')\n")
+    if math_control:
+        intro += "\nThis control forces PyTorch math SDPA for both training paths and tests the same mixed-layout thresholds. It does not run the HTTP benchmark.\n"
+        stages = ("run('math', 'setup')\n",)
     return {
         "nbformat": 4, "nbformat_minor": 2,
         "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}},
@@ -110,9 +113,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--output", type=Path, default=Path(".local/phase3/soup-phase3.ipynb"))
-    parser.add_argument("--followup", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--followup", action="store_true")
+    mode.add_argument("--math-control", action="store_true")
     args = parser.parse_args()
-    notebook = build(args.commit, followup=args.followup)
+    notebook = build(args.commit, followup=args.followup, math_control=args.math_control)
     args.output.parent.mkdir(exist_ok=True, parents=True)
     args.output.write_text(json.dumps(notebook, indent=1) + "\n")
     print(args.output.resolve())

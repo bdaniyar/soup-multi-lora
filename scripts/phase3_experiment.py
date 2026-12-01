@@ -579,7 +579,7 @@ def http_reload(snapshot_path, scratch, bodies, trials, report, device_name):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=("matched", "mixed", "diagnose", "http"))
+    parser.add_argument("stage", choices=("matched", "mixed", "diagnose", "math", "http"))
     parser.add_argument("--snapshot", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--scratch", type=Path, required=True)
@@ -602,6 +602,12 @@ def main():
             for shared, sequential in zip(report["shared"]["trials"], report["sequential"]["trials"], strict=True):
                 assert shared["useful_tokens"] == sequential["useful_tokens"]
             http_reload(args.snapshot, args.scratch, bodies, args.trials, report, args.device)
+        elif args.stage == "math":
+            from torch.nn.attention import SDPBackend, sdpa_kernel
+
+            report["attention_backend"] = "math for both paths in single-GPU control"
+            with sdpa_kernel(SDPBackend.MATH):
+                long_tail(args.snapshot, args.scratch, report, mode="mixed", device_name=args.device)
         else:
             long_tail(args.snapshot, args.scratch, report, mode=args.stage, device_name=args.device)
         report["status"] = "passed"
