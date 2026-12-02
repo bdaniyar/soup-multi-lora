@@ -70,6 +70,14 @@ Kaggle's saved version 1 remained queued for 34 minutes. It was canceled before 
 
 Reproduce from commit `689e3b9` with `uv run --locked python -m scripts.make_phase4_targeted --candidate 689e3b9 --commit 689e3b9 --scenarios steady,burst -- --split-routing --grouped-lora --limit-padding --length-aware --balanced-admission`.
 
+## Capacity and contiguous routing
+
+At 2,048 padded tokens the short, medium and long fixtures processed 1,555–1,588, 1,643–1,682 and 1,948–2,002 useful tokens/s per T4. The 1,536-token cap required 4/7/9 physical passes respectively, compared with 3/5/7 at 2,048. Both T4s had sufficient measured headroom for a 3,072-token trial on the short and medium fixtures. This cap kept the same physical pass counts while decreasing throughput to 1,335–1,337 and 1,386–1,441 tokens/s. Reserved memory increased from 9.17 to 12.96 GiB on short jobs and from 8.78 to 12.14 GiB on medium jobs. The official candidate keeps 2,048.
+
+Applying a single contiguous add and cast across all compatible LoRA rows reduced device events from 18,955 to 14,383 in a homogeneous tick. Homogeneous throughput increased from 1,181/1,108 to 1,227/1,324 tokens/s. Short throughput changed from 1,059/1,024 to 1,016/1,054, and mixed throughput from 1,532/1,566 to 1,532/1,544. Fixed-layout numerical checks passed on each T4. The full stand uses the grouped implementation already qualified on Steady/Burst. The contiguous variant remains available for experiments.
+
+Kaggle recorded a successful 260.3 s saved execution. The notebook measured 245.05 s through archiving, with setup and capacity exit codes 0. The archive is under `.local/phase41/capacity-v1/` and its SHA-256 is `310050d40e7f6347b18a0c2eb263d5c8a81c662e6bfeea0a8ba8d6b1581641b8`. [Private version 1 and outputs](https://www.kaggle.com/code/dnaiyarbbb/notebook0e306033ff?scriptVersionId=377081621)
+
 ## Reproduce the analysis and profiler
 
 - `uv run --locked python -m scripts.phase41_baseline .local/phase4/official-v1/raw/stand-output` reproduces the baseline table and arithmetic bounds.
