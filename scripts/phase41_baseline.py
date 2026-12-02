@@ -6,7 +6,7 @@ from math import prod
 from pathlib import Path
 from statistics import median
 
-from .phase31_official import events
+from .phase31_official import SCENARIOS, events
 from .phase4_baseline import interval_duration
 
 
@@ -44,7 +44,10 @@ def analyze(root):
             metrics["n_jobs"] * 1800 / metrics["makespan_s"] / scenario["reference_metrics"]["in_sla_per_gpu_hour"]
         )
         scenarios[name] = result
-    ceiling = prod(x["hypothetical_all_on_time_ratio_at_observed_makespan"] for x in scenarios.values()) ** .25
+    ceiling = None
+    if set(scenarios) == set(SCENARIOS):
+        ratios = (row["hypothetical_all_on_time_ratio_at_observed_makespan"] for row in scenarios.values())
+        ceiling = prod(ratios) ** (1 / len(SCENARIOS))
     return {"scenarios": scenarios, "hypothetical_all_on_time_score_at_observed_makespans": ceiling}
 
 
