@@ -55,6 +55,21 @@ Mixed peak allocated/reserved memory fell from 6.71/7.32 GiB to 5.22/6.44 GiB pe
 
 In the combined synthetic queue, the fast job took 3.77/4.12 s with round robin and 4.41/4.27 s with committed-step priority. Total queue time changed from 9.24/10.07 s to 9.41/9.66 s. Step priority is excluded from the official diagnostic. The diagnostic retains balanced admission to measure its joint effect with faster compute against the preserved Phase 4 service.
 
+## Targeted official Steady and Burst
+
+The public API check passed. The service delivered all 96 scenario adapters and the separate API probe. All 96 evaluated adapters passed the official quality thresholds. The table compares the preserved full Phase 4 run with the Phase 4.1 diagnostic for the same scenarios.
+
+| Scenario | Makespan, s | Fast on time | Batch on time | Ratio | Fast p95 slowdown | Mean / worst loss delta |
+|---|---:|---:|---:|---:|---:|---:|
+| Steady | 468.3 → 341.5 | 3 → 12/13 | 27 → 27/27 | 0.6332 → 1.1290 | 9.005 → 5.409 | −0.002166 / +0.014497 |
+| Burst | 710.1 → 540.7 | 2 → 4/6 | 22 → 32/50 | 0.5292 → 1.0426 | 9.790 → 3.851 | +0.000005 / +0.014838 |
+
+The median time a batch job spent outside its training window fell from 148.8 to 19.8 s in Steady and from 331.5 to 243.6 s in Burst. The five changes ran together, so this comparison measures their joint effect. The cold service took 73.483 s to become ready. Peak allocated and reserved memory reached 10.09 and 14.21 GiB respectively. No OOM or overflow retries were recorded. Both workers acknowledged Stop and exited 0. The pre-evaluation sample showed 0 MiB and zero compute processes on both GPUs.
+
+Kaggle's saved version 1 remained queued for 34 minutes. It was canceled before execution. The interactive run produced the final ZIP after 1,317.26 s and was stopped at approximately 26 minutes. Kaggle showed Draft Session off. The archive is under `.local/phase41/targeted-v1/`; its SHA-256 is `130cde8b064c7f527e5ce472acff2a50643ed3c46e6c087bb29a024e25606069`. The local evidence check verified the 19 service files and all 11 kit files. [Private Quick Save version 2](https://www.kaggle.com/code/dnaiyarbbb/notebookce3cc6b186?scriptVersionId=377079982)
+
+Reproduce from commit `689e3b9` with `uv run --locked python -m scripts.make_phase4_targeted --candidate 689e3b9 --commit 689e3b9 --scenarios steady,burst -- --split-routing --grouped-lora --limit-padding --length-aware --balanced-admission`.
+
 ## Reproduce the analysis and profiler
 
 - `uv run --locked python -m scripts.phase41_baseline .local/phase4/official-v1/raw/stand-output` reproduces the baseline table and arithmetic bounds.

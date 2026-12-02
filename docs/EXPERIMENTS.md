@@ -60,6 +60,7 @@ Phase 3.1 verified three and four active contexts on one T4 with synthetic input
 | 4.1-D | Batch same-rank LoRA matrices and reuse row splits. | Same workloads, reverse execution order on the second T4. | Three homogeneous r16 adapters: 850/885 → 1,198/1,188 useful tokens/s; 25,011 → 18,955 device events. | Accepted for the combined trial. |
 | 4.1-E | Limit padding with grouped routing. | Three real-model fixtures and independent matched-layout numerical controls. | Mixed throughput 984/1,026 → 1,548/1,549, peak reserved 7.32 → 6.44 GiB; max raw gradient difference 2.7152%, same-seed and neighbor differences zero. | Accepted for official scenario diagnostics. |
 | 4.1-F | Unscale together or relax deterministic algorithms. | Paired single-factor comparisons on top of split routing. | Strict split 935/946 tok/s on homogeneous r16; foreach 893/929; relaxed CUDA 980/922. | Neither produced a consistent homogeneous gain. Retain strict CUDA and the original unscale path. |
+| 4.1-G | Faster routing, less padding and balanced admission improve both service tiers. | Official Steady/Burst subset on two T4s. | Steady 341.5 s, 39/40 on time. Burst 540.7 s, 36/56 on time. All 96 quality checks passed. | Confirmed jointly for these scenarios. |
 
 ## Sequence and evidence
 

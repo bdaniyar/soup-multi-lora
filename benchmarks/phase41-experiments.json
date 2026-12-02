@@ -6211,5 +6211,202 @@
         "seconds": 185.29857236799998
       }
     ]
+  },
+  "targeted_steady_burst": {
+    "verification": {
+      "file": "soup-phase4-targeted-20261202T082405.855769Z-targeted.zip",
+      "sha256": "130cde8b064c7f527e5ce472acff2a50643ed3c46e6c087bb29a024e25606069",
+      "candidate": "689e3b9906231ed73952d3fd4f4f8fe54546543f",
+      "tooling": "689e3b9906231ed73952d3fd4f4f8fe54546543f",
+      "source_files_verified": 19,
+      "kit_files_verified": 11,
+      "recorded_stage_codes": {
+        "setup": 0,
+        "targeted": 0
+      }
+    },
+    "archive": ".local/phase41/targeted-v1/soup-phase4-targeted-20261202T082405.855769Z-targeted.zip",
+    "saved_version": "https://www.kaggle.com/code/dnaiyarbbb/notebookce3cc6b186?scriptVersionId=377079982",
+    "execution": "interactive, then Quick Save version 2; queued version 1 canceled before execution",
+    "draft_session_after": "off",
+    "quota_hours_before": 22,
+    "draft_duration_minutes_observed": 26,
+    "notebook": {
+      "candidate_commit": "689e3b9906231ed73952d3fd4f4f8fe54546543f",
+      "candidate_zip_sha256": "cb166ce613ce38659e44b475f0ba1e2d94a77fe94fc702c8879a6166173753b2",
+      "runner_commit": "689e3b9906231ed73952d3fd4f4f8fe54546543f",
+      "runner_sha256": "f231d69eab17e8cb7dfffa5708bc97a763c3ca96e0455a51f80867464171f053",
+      "stage_codes": {
+        "setup": 0,
+        "targeted": 0
+      },
+      "started_utc": "2026-12-02T08:24:05.855769+00:00",
+      "updated_utc": "2026-12-02T08:46:03.120112+00:00",
+      "elapsed_seconds": 1317.264343
+    },
+    "shutdown": {
+      "before": {
+        "devices": [
+          "0, GPU-ca9e952c-36fb-8d03-387a-c7529184c8c0, 0",
+          "1, GPU-96a1fb39-a6b0-8e83-2982-bfe256ec42f9, 0"
+        ],
+        "processes": []
+      },
+      "after": {
+        "devices": [
+          "0, GPU-ca9e952c-36fb-8d03-387a-c7529184c8c0, 0",
+          "1, GPU-96a1fb39-a6b0-8e83-2982-bfe256ec42f9, 0"
+        ],
+        "processes": []
+      }
+    },
+    "kind": "official scenario subset; no official aggregate score",
+    "options": [
+      "--split-routing",
+      "--grouped-lora",
+      "--limit-padding",
+      "--length-aware",
+      "--balanced-admission"
+    ],
+    "ready_seconds": 73.48331347499999,
+    "scenarios": {
+      "steady": {
+        "metrics": {
+          "n_jobs": 40,
+          "n_done": 40,
+          "n_fast": 13,
+          "makespan_s": 341.5,
+          "gpu_hours": 0.1897,
+          "in_sla": 39,
+          "in_sla_per_gpu_hour": 205.6,
+          "fast_slowdown_p50": 2.9168650793650794,
+          "fast_slowdown_p95": 5.408903386759858,
+          "batch_max_wait_s": 194.64900000000003,
+          "mean_t_service_s": 18.8,
+          "sum_t_service_s": 752.2,
+          "ratio_vs_reference": 1.129
+        },
+        "quality": {
+          "n": 40,
+          "n_scored": 40,
+          "mean_delta": -0.002165714621307202,
+          "max_delta": 0.01449724760647808,
+          "n_over_max": 0,
+          "pass": true
+        },
+        "tiers": {
+          "fast": {
+            "total": 13,
+            "delivered": 13,
+            "on_time": 12,
+            "median_end_to_end_s": 45.587999999999994,
+            "median_training_window_s": 41.181738258999985,
+            "median_outside_training_s": 9.389116513999994
+          },
+          "batch": {
+            "total": 27,
+            "delivered": 27,
+            "on_time": 27,
+            "median_end_to_end_s": 72.50899999999999,
+            "median_training_window_s": 47.44579426500002,
+            "median_outside_training_s": 19.84473675299995
+          }
+        },
+        "physical_batch_participations": 1941,
+        "mixed_batch_participations": 1710,
+        "oom_retries": 0,
+        "overflow_retries": 0,
+        "peak_allocated_bytes": 10836103680,
+        "peak_reserved_bytes": 15254683648
+      },
+      "burst": {
+        "metrics": {
+          "n_jobs": 56,
+          "n_done": 56,
+          "n_fast": 6,
+          "makespan_s": 540.7,
+          "gpu_hours": 0.3004,
+          "in_sla": 36,
+          "in_sla_per_gpu_hour": 119.8,
+          "fast_slowdown_p50": 3.4736525883124156,
+          "fast_slowdown_p95": 3.8507883843959534,
+          "batch_max_wait_s": 540.748,
+          "mean_t_service_s": 20.1,
+          "sum_t_service_s": 1127.0,
+          "ratio_vs_reference": 1.0426
+        },
+        "quality": {
+          "n": 56,
+          "n_scored": 56,
+          "mean_delta": 5.426152214880424e-06,
+          "max_delta": 0.014837920803866034,
+          "n_over_max": 0,
+          "pass": true
+        },
+        "tiers": {
+          "fast": {
+            "total": 6,
+            "delivered": 6,
+            "on_time": 4,
+            "median_end_to_end_s": 56.01950000000001,
+            "median_training_window_s": 44.34968816099996,
+            "median_outside_training_s": 5.566937124000063
+          },
+          "batch": {
+            "total": 50,
+            "delivered": 50,
+            "on_time": 32,
+            "median_end_to_end_s": 304.644,
+            "median_training_window_s": 53.978768197500074,
+            "median_outside_training_s": 243.59080469549988
+          }
+        },
+        "physical_batch_participations": 3283,
+        "mixed_batch_participations": 3070,
+        "oom_retries": 0,
+        "overflow_retries": 0,
+        "peak_allocated_bytes": 10836103680,
+        "peak_reserved_bytes": 15254683648
+      }
+    },
+    "api": {
+      "post_ok": true,
+      "post_fields": true,
+      "adapter_before_ready": 409,
+      "status_wrong_token": 404,
+      "adapter_wrong_token": 404,
+      "status_no_token": 404,
+      "status_unknown_job": 404,
+      "post_bad_tier": 400,
+      "post_bad_examples": 400,
+      "stats": 200,
+      "status_fields": true,
+      "adapter_after_done": 200,
+      "adapter_files_ok": true,
+      "pass": true
+    },
+    "workers_stopped": [
+      {
+        "event": "worker_stopped",
+        "at": 1283.839950577,
+        "index": 0,
+        "generation": 1,
+        "pid": 267,
+        "reason": "shutdown",
+        "exit_code": 0,
+        "stop_acknowledged": true
+      },
+      {
+        "event": "worker_stopped",
+        "at": 1283.840245089,
+        "index": 1,
+        "generation": 1,
+        "pid": 268,
+        "reason": "shutdown",
+        "exit_code": 0,
+        "stop_acknowledged": true
+      }
+    ],
+    "wall_seconds": 1285.903946743
   }
 }
