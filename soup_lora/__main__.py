@@ -26,15 +26,20 @@ def main() -> None:
     parser.add_argument("--shared-capacity", type=int, choices=(2, 3, 4), default=3)
     parser.add_argument("--actual-lengths", action=argparse.BooleanOptionalAction, default=True,
                         help="use actual padded tokens as the only row cap")
-    parser.add_argument("--length-aware", action="store_true", help="sort rows within each logical step by encoded length")
+    parser.add_argument("--length-aware", action=argparse.BooleanOptionalAction, default=True,
+                        help="sort rows within each logical step by encoded length")
     parser.add_argument("--causal-sdpa", action=argparse.BooleanOptionalAction, default=True,
                         help="use repeated KV heads and causal right-padded SDPA")
-    parser.add_argument("--limit-padding", action="store_true", help="keep at least two thirds of each batch useful")
-    parser.add_argument("--balanced-admission", action="store_true", help="match queued work to available GPU slots")
+    parser.add_argument("--limit-padding", action=argparse.BooleanOptionalAction, default=True,
+                        help="keep at least two thirds of each batch useful")
+    parser.add_argument("--balanced-admission", action=argparse.BooleanOptionalAction, default=True,
+                        help="match queued work to available GPU slots")
     parser.add_argument("--prioritize-steps", action="store_true", help="favor fast logical steps with bounded batch aging")
-    parser.add_argument("--grouped-lora", action="store_true", help="batch equal-rank and equal-row-count adapter projections")
+    parser.add_argument("--grouped-lora", action=argparse.BooleanOptionalAction, default=True,
+                        help="batch equal-rank and equal-row-count adapter projections")
     parser.add_argument("--contiguous-lora", action="store_true", help="apply the grouped residual to all compatible rows at once")
-    parser.add_argument("--split-routing", action="store_true", help="use one differentiable split per projection")
+    parser.add_argument("--split-routing", action=argparse.BooleanOptionalAction, default=True,
+                        help="use one differentiable split per projection")
     parser.add_argument("--foreach-unscale", action="store_true", help="unscale together and read finite scalars once per adapter")
     parser.add_argument("--fused-adamw", action=argparse.BooleanOptionalAction, default=True,
                         help="use fused AdamW for shared adapter updates")
