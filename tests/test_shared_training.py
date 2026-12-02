@@ -358,13 +358,15 @@ def test_fast_step_priority_commits_complete_steps_and_rotates_batch_owners(tmp_
         close(outcomes[1][name], expected, atol=0, rtol=0)
 
 
-def test_split_and_grouped_routing_keep_independent_gradients_and_updates(tmp_path):
+@pytest.mark.parametrize("third_rank", [4, 8])
+def test_split_and_grouped_routing_keep_independent_gradients_and_updates(tmp_path, third_rank):
     base = tiny_base()
     runs = []
-    for mode in ({}, {"split_routing": True}, {"split_routing": True, "grouped_lora": True, "foreach_unscale": True}):
+    for mode in ({}, {"split_routing": True}, {"split_routing": True, "grouped_lora": True, "foreach_unscale": True},
+                 {"split_routing": True, "contiguous_lora": True}):
         trainer = SharedTrainer(tmp_path, CPU, 0, base=copy.deepcopy(base), supervised_head=True, **mode)
         contexts = {}
-        for name, rank, targets in (("a", 4, ALL_TARGETS), ("b", 4, ALL_TARGETS), ("c", 8, ATTENTION_TARGETS)):
+        for name, rank, targets in (("a", 4, ALL_TARGETS), ("b", 4, ALL_TARGETS), ("c", third_rank, ATTENTION_TARGETS)):
             contexts[name] = trainer.admit(name, job(rank, targets, epochs=2), ROWS, tmp_path / f"{name}.tar",
                                            lambda _loss: None)
             contexts[name].scale = 128.0

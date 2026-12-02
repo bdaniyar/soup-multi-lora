@@ -51,12 +51,12 @@ def check_exact_intervention(same_layout, differences):
 
 
 def parities(base, snapshot, prepare, scratch, pad, device, report, *, variants=None,
-             repeat_variant="split", output=None):
+             repeat_variant="split", output=None, third_rank=8):
     variants = VARIANTS if variants is None else variants
     jobs = prepare_jobs(prepare, [
         ("a", 16, ALL_TARGETS, 6, 2, 128, 55),
         ("b", 16, ALL_TARGETS, 6, 2, 128, 63),
-        ("c", 8, ATTENTION_TARGETS, 6, 2, 128, 125),
+        ("c", third_rank, ATTENTION_TARGETS, 6, 2, 128, 125),
     ])
     router = SharedModel(base)
     try:
@@ -110,9 +110,9 @@ def parities(base, snapshot, prepare, scratch, pad, device, report, *, variants=
             check_exact_intervention(same_layout, differences)
 
 
-def kernel_count(base, jobs, scratch, pad, device, variant):
+def kernel_count(base, jobs, scratch, pad, device, settings):
     traces = []
-    trainer = SharedTrainer(scratch, device, pad, base=base, record_batch=traces.append, **VARIANTS[variant])
+    trainer = SharedTrainer(scratch, device, pad, base=base, record_batch=traces.append, **settings)
     try:
         for name, (req, rows) in jobs.items():
             trainer.admit(name, req, rows, scratch / f"profile-{name}.tar", lambda _loss: None)
@@ -196,6 +196,75 @@ def confirm_combination(base, snapshot, prepare, scratch, output, pad, device):
         write(output, report)
 
 
+def capacity_workloads(prepare):
+    fixtures = {}
+    for name, owners, batch, count, limit, repeats in (
+        ("short", 4, 16, 21, 128, 2), ("medium", 3, 8, 17, 256, 13), ("long", 2, 4, 9, 1024, 60),
+    ):
+        jobs = fixtures[name] = {}
+        for owner in range(owners):
+            key = f"{name}-{owner}"
+            body = payload(key, 73 + owner, 16, sorted(ALL_TARGETS), count=count, batch=batch)
+            body["train"]["max_len"] = limit
+            for i, example in enumerate(body["examples"]):
+                example["input"] = "A stone marker stands beside the channel. " * (repeats + i % 2)
+            request = JobRequest.model_validate(body)
+            jobs[key] = (request, prepare(request))
+    return fixtures
+
+
+def capacity_trial(base, snapshot, prepare, scratch, output, pad, device):
+    combined = {**CONTROL, "split_routing": True, "grouped_lora": True,
+                "limit_padding": True, "length_aware": True}
+    contiguous = {**combined, "contiguous_lora": True}
+    report = {"device": str(device), "status": "failed", "options": combined, "routing": {}, "capacity": {}, "parity": {}}
+    started = perf_counter()
+    try:
+        fixtures = workloads(prepare)
+        time_group(base, fixtures["short"], scratch, pad, device, combined)
+        order = ("grouped", "contiguous") if device.index == 0 else ("contiguous", "grouped")
+        for fixture, jobs in fixtures.items():
+            timed = report["routing"][fixture] = {}
+            for name in order:
+                settings = contiguous if name == "contiguous" else combined
+                timed[name] = time_group(base, jobs, scratch, pad, device, settings)
+            write(output, report)
+        report["kernel_profiles"] = {name: kernel_count(base, fixtures["homogeneous"], scratch, pad, device, settings)
+                                     for name, settings in (("grouped", combined), ("contiguous", contiguous))}
+        write(output, report)
+        for name, jobs in capacity_workloads(prepare).items():
+            rows = [row for _, job_rows in jobs.values() for row in job_rows]
+            maximum = max(len(row.input_ids) for row in rows)
+            trial = report["capacity"][name] = {"resident_adapters": len(jobs), "rank": 16, "targets": sorted(ALL_TARGETS),
+                "min_length": min(len(row.input_ids) for row in rows), "max_length": maximum,
+                "supervised_tokens": sum(row.supervised_tokens for row in rows), "runs": {}}
+            for budget in ((1536, 2048) if device.index == 0 else (2048, 1536)):
+                trial["runs"][str(budget)] = time_group(base, jobs, scratch, pad, device, {**combined, "token_budget": budget})
+            standard = trial["runs"]["2048"]
+            # This is a controlled pilot on identical resident adapters and rows.
+            # Scale the entire measured peak, including the base and AdamW, conservatively.
+            free, total = torch.cuda.mem_get_info(device)
+            stats = torch.cuda.memory_stats(device)
+            reserved = stats["reserved_bytes.all.current"]
+            inactive = stats["inactive_split_bytes.all.current"]
+            available = free + max(0, reserved - inactive)
+            projected = (3 * standard["peak_allocated_bytes"] + 1) // 2
+            trial["memory_gate"] = {"total": total, "free": free, "reserved": reserved,
+                "allocated": stats["allocated_bytes.all.current"], "inactive_split": inactive,
+                "projected_peak": projected, "available_less_fragmentation": available, "margin": 2 * 2**30}
+            if maximum <= 256 and projected + 2 * 2**30 <= available:
+                trial["runs"]["3072"] = time_group(base, jobs, scratch, pad, device, {**combined, "token_budget": 3072})
+            write(output, report)
+        parities(base, snapshot, prepare, scratch, pad, device, report,
+                 variants={"control": combined, "contiguous": contiguous},
+                 repeat_variant="contiguous", output=output, third_rank=16)
+        assert all(x["same_layout"] and not x["threshold_failures"] for x in report["parity"].values())
+        report["status"] = "passed"
+    finally:
+        report["seconds"] = perf_counter() - started
+        write(output, report)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--snapshot", type=Path, required=True)
@@ -203,6 +272,7 @@ def main():
     parser.add_argument("--scratch", type=Path, required=True)
     parser.add_argument("--device", required=True)
     parser.add_argument("--confirm-combination", action="store_true")
+    parser.add_argument("--capacity-trial", action="store_true")
     args = parser.parse_args()
     args.scratch.mkdir(parents=True)
     device = torch.device(args.device)
@@ -211,6 +281,9 @@ def main():
     pad = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
     base = SingleAdapterTrainer(args.snapshot, device, pad).base
     prepare = PrepareExamples(tokenizer)
+    if args.capacity_trial:
+        capacity_trial(base, args.snapshot, prepare, args.scratch, args.output / f"capacity-{device.index}.json", pad, device)
+        return
     if args.confirm_combination:
         confirm_combination(base, args.snapshot, prepare, args.scratch,
                             args.output / f"combination-{device.index}.json", pad, device)
@@ -232,7 +305,7 @@ def main():
                     result[variant] = time_group(base, jobs, args.scratch, pad, device, VARIANTS[variant])
                 print(name, variant, result[variant]["useful_tokens_per_second"], flush=True)
                 write(output, report)
-        report["kernel_profiles"] = {name: {variant: kernel_count(base, work[name], args.scratch, pad, device, variant)
+        report["kernel_profiles"] = {name: {variant: kernel_count(base, work[name], args.scratch, pad, device, VARIANTS[variant])
                                              for variant in ("control", "split", "grouped")}
                                      for name in ("homogeneous", "mixed")}
         write(output, report)

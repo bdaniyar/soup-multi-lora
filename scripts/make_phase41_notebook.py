@@ -16,7 +16,8 @@ def notebook(commit, stage="profile"):
     result = phase3_notebook(commit)
     title = {"profile": "# Soup Multi-LoRA Phase 4.1 baseline profiler",
              "ab": "# Soup Multi-LoRA Phase 4.1 paired optimization trials",
-             "combination": "# Soup Multi-LoRA Phase 4.1 combined routing and padding"}[stage]
+             "combination": "# Soup Multi-LoRA Phase 4.1 combined routing and padding",
+             "capacity": "# Soup Multi-LoRA Phase 4.1 contiguous grouped routing and token capacity"}[stage]
     result["cells"][0] = cell(
         title + "\n\n"
         "Use T4 ×2 and Internet in a private notebook. Save & Run All once. "
@@ -28,7 +29,7 @@ def notebook(commit, stage="profile"):
         "scripts/phase31_official.py", "scripts/phase4_baseline.py", "scripts/phase4_experiment.py",
         "scripts/phase41_profile.py",
     )
-    if stage in ("ab", "combination"):
+    if stage != "profile":
         paths += ("scripts/phase41_ab.py",)
     result["cells"][1] = source_cell(commit, paths, f"/kaggle/working/phase41-{stage}-evidence")
     setup = "".join(result["cells"][2]["source"]).split("\ndef run(stage, dependency):", 1)[0]
@@ -65,13 +66,16 @@ for i, code in enumerate(codes):
 if len(codes) != 2 or any(codes):
     raise RuntimeError(f'Profile failed; see saved evidence ({codes})')
 """)]
-    if stage in ("ab", "combination"):
+    if stage != "profile":
         runner = "".join(result["cells"][3]["source"])
         runner = (runner.replace("scripts.phase41_profile", "scripts.phase41_ab").replace("'profile'", "'ab'")
                   .replace("f'profile-", "f'ab-").replace("timeout=360", "timeout=600"))
         if stage == "combination":
             runner = runner.replace("'--snapshot'", "'--confirm-combination', '--snapshot'")
             runner = runner.replace("'ab'", "'combination'").replace("f'ab-", "f'combination-")
+        if stage == "capacity":
+            runner = runner.replace("'--snapshot'", "'--capacity-trial', '--snapshot'")
+            runner = runner.replace("'ab'", "'capacity'").replace("f'ab-", "f'capacity-")
         result["cells"][3] = cell(runner)
     return result
 
@@ -129,7 +133,7 @@ SCRATCH.mkdir()
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--commit", default="HEAD")
-    parser.add_argument("--stage", choices=("profile", "ab", "combination"), default="profile")
+    parser.add_argument("--stage", choices=("profile", "ab", "combination", "capacity"), default="profile")
     parser.add_argument("--continue-from", help="emit a continuation cell for the given running A/B revision")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

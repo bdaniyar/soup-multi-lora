@@ -91,10 +91,11 @@ class SharedModel:
     """Route LoRA residuals after each common, frozen Qwen projection."""
 
     def __init__(self, base: nn.Module, *, causal_sdpa: bool = False, grouped_lora: bool = False,
-                 split_routing: bool = False):
+                 split_routing: bool = False, contiguous_lora: bool = False):
         self.base = base.requires_grad_(False)
         self.causal_sdpa = causal_sdpa
-        self.grouped_lora = grouped_lora
+        self.grouped_lora = grouped_lora or contiguous_lora
+        self.contiguous_lora = contiguous_lora
         self.split_routing = split_routing
         if causal_sdpa:
             from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, sdpa_mask
@@ -107,6 +108,7 @@ class SharedModel:
             if isinstance(module, nn.Linear) and name.rsplit(".", 1)[-1] in ALL_TARGETS
         }
         self.routes: ContextVar[tuple] = ContextVar("lora_row_routes", default=())
+        self.uniform_targets: ContextVar[frozenset] = ContextVar("lora_uniform_targets", default=frozenset())
         self.source_splits: ContextVar[dict | None] = ContextVar("lora_source_splits", default=None)
         self.hooks = [module.register_forward_hook(self._hook(name))
                       for name, module in self.projections.items()]
@@ -129,6 +131,7 @@ class SharedModel:
             groups.append((owner, slice(offset, end)))
             offset = end
         token = self.routes.set(tuple(groups))
+        uniform = self.uniform_targets.set(self._uniform_targets(groups)) if self.contiguous_lora else None
         splits = self.source_splits.set({}) if self.split_routing else None
         attention = self.base.config._attn_implementation if self.causal_sdpa else None
         try:
@@ -141,11 +144,31 @@ class SharedModel:
                 self.base.config._attn_implementation = attention
             if splits is not None:
                 self.source_splits.reset(splits)
+            if uniform is not None:
+                self.uniform_targets.reset(uniform)
             self.routes.reset(token)
 
+    @staticmethod
+    def _uniform_targets(groups):
+        if len(groups) < 2 or any(owner is None for owner, _ in groups):
+            return frozenset()
+        layouts = {(owner.spec.r, owner.scale, rows.stop - rows.start) for owner, rows in groups}
+        if len(layouts) != 1:
+            return frozenset()
+        return frozenset.intersection(*(frozenset(owner.spec.targets) for owner, _ in groups))
+
     def _hook(self, name: str):
+        target = name.rsplit(".", 1)[-1]
         def route(_module, inputs, output):
             groups = self.routes.get()
+            if self.contiguous_lora and target in self.uniform_targets.get():
+                # The group dimension is already present in row order. Keep a
+                # single output add/cast; stacking the parameters preserves ownership.
+                first, second = zip(*(owner.weights[name] for owner, _ in groups), strict=True)
+                source = inputs[0].reshape(len(groups), -1, inputs[0].shape[-1]).to(first[0].dtype)
+                hidden = torch.bmm(source, torch.stack(first).transpose(1, 2))
+                residual = torch.bmm(hidden, torch.stack(second).transpose(1, 2))
+                return (output + residual.reshape_as(output) * groups[0][0].scale).to(output.dtype)
             if not any(adapter is not None and name in adapter.weights for adapter, _ in groups):
                 return output
             source = inputs[0]
