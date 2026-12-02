@@ -3,6 +3,18 @@
   "best_fully_evaluated_score": 0.7433,
   "best_fully_evaluated_commit": "aff68d6d1f08ce7c794fda2df2ca9b6800329d04",
   "baseline_benchmark": "benchmarks/phase4-official.json",
+  "official_run": {
+    "candidate_commit": "88a5c4da79fd244335f6d0f8086e4f5bed40176c",
+    "candidate_source_zip_sha256": "7f93021a590d48f9ed7bc117fe829d836da8fcfa373ab100b6d47b2b65762c27",
+    "execution": "Save & Run All",
+    "notebook": "https://www.kaggle.com/code/dnaiyarbbb/notebookb2e9336ce9?scriptVersionId=377240820",
+    "version": 1,
+    "accelerator": "GPU T4 x2",
+    "started_utc": "2026-12-02T15:41:48.288157+00:00",
+    "status": "running",
+    "quota_hours_before": 22,
+    "draft_session": "off"
+  },
   "official_score": null,
   "scenarios": null,
   "gates": null
