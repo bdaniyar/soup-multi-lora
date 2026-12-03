@@ -38,18 +38,18 @@ def main() -> None:
                         help="match queued work to available GPU slots")
     parser.add_argument("--cost-admission", action="store_true",
                         help="estimate remaining work from submitted shapes and observed worker speed")
-    parser.add_argument("--adaptive-concurrency", action="store_true",
+    parser.add_argument("--adaptive-concurrency", action=argparse.BooleanOptionalAction, default=True,
                         help="permit four short, low-rank batch contexts on a worker within the adapter memory bound")
     parser.add_argument("--prioritize-steps", action="store_true", help="favor fast logical steps with bounded batch aging")
     parser.add_argument("--grouped-lora", action=argparse.BooleanOptionalAction, default=True,
                         help="batch equal-rank and equal-row-count adapter projections")
     parser.add_argument("--contiguous-lora", action="store_true", help="apply the grouped residual to all compatible rows at once")
-    parser.add_argument("--selective-contiguous", action="store_true",
+    parser.add_argument("--selective-contiguous", action=argparse.BooleanOptionalAction, default=True,
                         help="use contiguous residuals for compatible groups with sufficient rows and tokens")
     parser.add_argument("--lora-compute", choices=("fp32", "a-fp16", "ab-fp16"), default="fp32",
                         help="numeric type for LoRA GEMMs; master parameters and AdamW remain FP32")
     parser.add_argument("--fused-residual", action="store_true", help="apply alpha/r during the FP32 LoRA output add")
-    parser.add_argument("--join-residuals", action="store_true",
+    parser.add_argument("--join-residuals", action=argparse.BooleanOptionalAction, default=True,
                         help="combine shared-target residuals before adding them to the frozen projection")
     parser.add_argument("--split-routing", action=argparse.BooleanOptionalAction, default=True,
                         help="use one differentiable split per projection")
