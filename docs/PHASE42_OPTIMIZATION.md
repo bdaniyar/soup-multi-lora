@@ -32,3 +32,19 @@ Selective contiguous routing requires equal ranks, equal per-owner row count and
 Generate the experiment notebook with `uv run --locked python -m scripts.make_phase41_notebook --stage phase42-compute --commit 14a8194 --output .local/phase42/soup-phase42-compute.ipynb`. Import into a private Kaggle notebook with Internet and T4 ×2. The two devices reverse variant order. The notebook preserves an evidence ZIP for setup and another for the compute stage.
 
 Generate the separate scheduling notebook with `uv run --locked python -m scripts.make_phase41_notebook --stage phase42-admission --commit bf9830a --output .local/phase42/soup-phase42-admission.ipynb`. It submits the same staggered synthetic jobs over HTTP to both profiles, reverses policy order in the second pair, and records completed steps, worker shutdown, memory release, API latency and latency by tier. Both profiles use the same tracing and frozen-base checks. No official workload is used in either notebook.
+
+### Saved CUDA trials
+
+Both T4s completed the paired compute study. The 28-file source manifest matched Git at `14a81944c369dcb0f94c85e7f44c728b9e3d1607`. The setup and compute exit codes were 0. Kaggle recorded 407.3 s, with 388.40 s measured from extraction through evidence creation and 34.16 s for assets. The hardware was two 15,360 MiB T4s on driver 580.178.04 with Torch 2.11.0+cu130 and the pinned model revision `c1899de289a04d12100db370d81485cdf75e47ca`. The final ZIP is under `.local/phase42/compute-v1/` with SHA-256 `528dd299d304e020c2bd0212cfd4db3835e5ab2734bea34a932f0221172f942d`. [Private saved version 1](https://www.kaggle.com/code/dnaiyarbbb/notebookbd36bd0e76?scriptVersionId=377501640) · [Machine-readable results](../benchmarks/phase42-experiments.json)
+
+| Change | Short useful tokens/s, relative | Homogeneous | Mixed | CUDA events in one homogeneous tick |
+|---|---:|---:|---:|---:|
+| Selective contiguous | −0.54% to +5.48% | +12.26% to +26.06% | −0.67% to +0.46% | 14,383 |
+| A FP16 | −4.83% to −2.12% | +1.98% to +9.86% | +0.90% to +1.00% | 19,745 |
+| A and B FP16 | −8.61% to −3.35% | −8.85% to +8.10% | +1.22% to +2.66% | 20,529 |
+
+The control had 18,955 CUDA events. The isolated FP16 probes recorded the `turing_fp16_s1688gemm_fp16` Tensor Core family on both T4s. On the mixed fixture, the FP16 paths lowered peak reserved memory from 6.23 to 4.94–4.99 GiB. The short slowdowns and extra events outweigh the modest or inconsistent throughput gains for this candidate. Both FP16 options remain off.
+
+The maximum relative L2 raw-gradient differences were 0.8033%, 0.8617% and 2.2551% for selective, A FP16 and A+B FP16, respectively, against the existing 5% tolerance. The corresponding clipped differences were 0.7936%, 0.8505% and 2.2551%. Maximum held-out absolute loss jumps were 0.001209, 0.003666 and 0.001248. Same-seed repeats and untouched owners in fixed-layout neighbor interventions were exactly equal on both devices. All 72 PEFT reloads completed with finite held-out losses. No overflow occurred in these parity runs. The original Phase 3 cross-layout failure is still recorded. [Phase 3.1 numerical history](PHASE3_NUMERICAL_DIAGNOSIS.md)
+
+For the same six short synthetic jobs, capacity two, three and four needed 20, 12 and 10 physical passes. On the two devices, moving from three to four raised useful throughput by 6.24% and 12.14%, and increased peak allocated memory from 3.28–3.29 to 3.77 GiB. The allocator kept 5.71 and 6.70 GiB reserved through the warm sweep on the two devices. This checks the short case used to justify a guarded fourth context. It does not estimate the effect of four contexts on long jobs or the allocator peak of a cold full stand.

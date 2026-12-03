@@ -64,6 +64,17 @@ Phase 3.1 verified three and four active contexts on one T4 with synthetic input
 | 4.1-H | Contiguous output and a higher safe capacity improve throughput. | Paired T4 routing and allocator-gated 3,072 trials. | Homogeneous 1,181/1,108 → 1,227/1,324 tokens/s. Short and mixed routing gains inconsistent. 3,072 slower than 2,048 on both short and medium. | Retain grouped routing and the 2,048 cap for the full stand. |
 | 4.1-I | The combined candidate retains quality and closes the passing-score gap. | Complete unchanged official open-seed evaluation with T4 ×2. | 0.7433 → 1.0394 against 1.20. All four gates passed and 198/198 adapters were delivered. Steady/Burst improved and Tiny missed two fast deadlines. | Quality confirmed. Passing threshold remains unmet. |
 
+## Phase 4.2 measurements
+
+| # | Hypothesis | Test | Numeric result | Confirmed/rejected |
+|---|---|---|---|---|
+| 4.2-A | Queue delay dominates Burst and compute time also matters for Mixed. | Reconstruct both clocks, join official drive to service telemetry and validate shapes offline. | Burst batch: 12/18 late jobs were unassigned at deadline, 358.25 s median queue. All three late Mixed fast jobs exceeded the deadline in their measured training window alone. | Confirmed for the Phase 4.1 run. |
+| 4.2-B | Use contiguous routing only for compatible, large-enough groups. | Paired real-model fixtures and fixed-layout parity on both T4s. | Homogeneous useful throughput +12.26–26.06%, 18,955 → 14,383 CUDA events, raw gradients ≤0.8033% relative L2 error. Short and mixed effects straddled zero. | Accepted for targeted testing. |
+| 4.2-C | FP16 LoRA GEMMs improve throughput while retaining FP32 master state. | Compare cast only through A and through both matrices, profile isolated GEMMs, and apply registered numerical checks on both T4s. | Tensor Core kernels observed. A and A+B FP16 reduced mixed peak reserved by about 1.24–1.29 GiB. Short throughput fell 2.12–8.61%. Raw gradient differences ≤2.2551%. | Numerical checks passed. Reject as the next throughput candidate. |
+| 4.2-D | Four short, compatible resident adapters process a queue faster than three. | Fixed six-job synthetic queue on both T4s at capacities 2, 3 and 4. | Four versus three: +6.24–12.14% useful throughput, 12 → 10 passes, peak allocated 3.28–3.29 → 3.77 GiB. | Accepted for targeted testing with the short-job guard and existing 2,048 cap. |
+
+[Phase 4.2 results](PHASE42_OPTIMIZATION.md) · [Evidence manifest and data](../benchmarks/phase42-experiments.json)
+
 ## Sequence and evidence
 
 1. Local validation of formatting and synthetic HTTP/gradient/archive checks, then the small T4 import/injection/SDPA probe and a fresh real-model step with export on each GPU. Allow ~20–30 min.
