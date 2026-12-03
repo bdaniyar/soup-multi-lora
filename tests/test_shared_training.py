@@ -363,7 +363,8 @@ def test_split_and_grouped_routing_keep_independent_gradients_and_updates(tmp_pa
     base = tiny_base()
     runs = []
     for mode in ({}, {"split_routing": True}, {"split_routing": True, "grouped_lora": True, "foreach_unscale": True},
-                 {"split_routing": True, "contiguous_lora": True}):
+                 {"split_routing": True, "contiguous_lora": True},
+                 {"split_routing": True, "join_residuals": True}):
         trainer = SharedTrainer(tmp_path, CPU, 0, base=copy.deepcopy(base), supervised_head=True, **mode)
         contexts = {}
         for name, rank, targets in (("a", 4, ALL_TARGETS), ("b", 4, ALL_TARGETS), ("c", third_rank, ATTENTION_TARGETS)):

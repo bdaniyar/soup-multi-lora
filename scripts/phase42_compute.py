@@ -29,6 +29,10 @@ RESIDUAL_OPTIONS = {
     "fused-residual": {**BASELINE, "fused_residual": True},
     "selective-fused": {**OPTIONS["selective"], "fused_residual": True},
 }
+JOINED_OPTIONS = {
+    "control": OPTIONS["selective"],
+    "joined": {**OPTIONS["selective"], "join_residuals": True},
+}
 
 
 def lora_kernel_probe(base, device, mode):
@@ -50,14 +54,14 @@ def lora_kernel_probe(base, device, mode):
         model.close()
 
 
-def run(snapshot, output, scratch, device, *, residual_trial=False):
+def run(snapshot, output, scratch, device, *, residual_trial=False, joined_trial=False):
     torch.cuda.set_device(device)
     tokenizer = AutoTokenizer.from_pretrained(snapshot, local_files_only=True)
     prepare = PrepareExamples(tokenizer)
     pad = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
     base = SingleAdapterTrainer(snapshot, device, pad).base
     fixtures = workloads(prepare)
-    options = RESIDUAL_OPTIONS if residual_trial else OPTIONS
+    options = JOINED_OPTIONS if joined_trial else RESIDUAL_OPTIONS if residual_trial else OPTIONS
     report = {
         "device": str(device), "torch": torch.__version__, "cuda": torch.version.cuda, "settings": options,
         "fp16_reduced_precision_reduction": torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction,
@@ -71,13 +75,14 @@ def run(snapshot, output, scratch, device, *, residual_trial=False):
             report["timing"][fixture][name] = time_group(base, jobs, scratch, pad, device, options[name])
             write(output, report)
     for name in order:
-        report["kernels"][name] = kernel_count(base, fixtures["homogeneous"], scratch, pad, device, options[name])
-        if not residual_trial:
+        fixture = "mixed" if joined_trial else "homogeneous"
+        report["kernels"][name] = kernel_count(base, fixtures[fixture], scratch, pad, device, options[name])
+        if not residual_trial and not joined_trial:
             report["kernels"][name]["isolated_lora"] = lora_kernel_probe(
                 base, device, options[name].get("lora_compute", "fp32")
             )
         write(output, report)
-    if not residual_trial:
+    if not residual_trial and not joined_trial:
         short_jobs = {f"{prefix}-{name}": job for prefix in ("wave-a", "wave-b")
                       for name, job in fixtures["short"].items()}
         for capacity in ((2, 3, 4) if device.index == 0 else (4, 3, 2)):
@@ -92,8 +97,8 @@ def run(snapshot, output, scratch, device, *, residual_trial=False):
         case_output = output.with_name(f"{output.stem}-{name}.json")
         try:
             parities(base, snapshot, prepare, scratch / name, pad, device, details,
-                     variants={"control": BASELINE, name: options[name]}, repeat_variant=name,
-                     output=case_output, third_rank=16 if options[name].get("selective_contiguous") else 8,
+                     variants={"control": options["control"], name: options[name]}, repeat_variant=name,
+                     output=case_output, third_rank=16 if name in ("selective", "selective-fused") else 8,
                      examples_per_adapter=12, batch_size=4)
             details["passed"] = all(row["same_layout"] and not row["threshold_failures"]
                                     for row in details["parity"].values())
@@ -109,8 +114,10 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--scratch", type=Path, required=True)
     parser.add_argument("--device", required=True)
-    parser.add_argument("--residual-trial", action="store_true")
+    trial = parser.add_mutually_exclusive_group()
+    trial.add_argument("--residual-trial", action="store_true")
+    trial.add_argument("--joined-trial", action="store_true")
     args = parser.parse_args()
     args.scratch.mkdir(parents=True)
     run(args.snapshot, args.output / f"compute-{args.device[-1]}.json", args.scratch, torch.device(args.device),
-        residual_trial=args.residual_trial)
+        residual_trial=args.residual_trial, joined_trial=args.joined_trial)

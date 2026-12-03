@@ -30,6 +30,7 @@ class SharedOptions:
     selective_contiguous: bool = False
     lora_compute: str = "fp32"
     fused_residual: bool = False
+    join_residuals: bool = False
     split_routing: bool = False
     foreach_unscale: bool = False
     profile_progress: bool = False
@@ -241,6 +242,7 @@ def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
                     selective_contiguous=config.shared_options.selective_contiguous,
                     lora_compute=config.shared_options.lora_compute,
                     fused_residual=config.shared_options.fused_residual,
+                    join_residuals=config.shared_options.join_residuals,
                     split_routing=config.shared_options.split_routing,
                     foreach_unscale=config.shared_options.foreach_unscale,
                     record_batch=(lambda metrics: send(SharedBatch(metrics)))
