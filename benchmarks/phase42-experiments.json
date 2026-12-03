@@ -3162,5 +3162,184 @@
         }
       }
     }
+  },
+  "admission_ab": {
+    "archive": "soup-phase41-phase42-admission-20261203T064653.803333Z-admission.zip",
+    "archive_sha256": "7d1cfd898059d29e978c2ea264bc2d5f40e15e1608aaf36ec6000146231ddd42",
+    "source_commit": "bf9830af8d77d2fcbb60d40efef660fc20cab86b",
+    "source_zip_sha256": "1b52ad588e89516c02daef150713dc9833b83308652d97a1db5542c56ec710e5",
+    "verified_source_files": 28,
+    "run": {
+      "commit": "bf9830af8d77d2fcbb60d40efef660fc20cab86b",
+      "source_zip_sha256": "1b52ad588e89516c02daef150713dc9833b83308652d97a1db5542c56ec710e5",
+      "stage_codes": {
+        "setup": 0,
+        "admission": 0
+      },
+      "elapsed_seconds": 322.835481,
+      "last_update_utc": "2026-12-03T06:52:16.638814+00:00"
+    },
+    "arrivals_seconds": {
+      "batch-0": 0,
+      "batch-1": 0,
+      "batch-2": 0,
+      "batch-3": 0,
+      "batch-4": 0,
+      "batch-5": 0,
+      "batch-6": 0,
+      "batch-7": 0,
+      "fast-8": 0.5,
+      "fast-9": 1.5,
+      "fast-10": 2,
+      "fast-11": 2.5
+    },
+    "runs": [
+      {
+        "variant": "control",
+        "makespan_seconds": 42.47156356299999,
+        "useful_tokens_per_second": 737.1991368661637,
+        "padded_tokens": 34131,
+        "physical_batches": 48,
+        "shared_batches": 32,
+        "optimizer_steps": 79,
+        "status_seconds": {
+          "count": 2764,
+          "p50": 0.0012417240000104357,
+          "p95": 0.0037305379999565957,
+          "max": 0.008458771000050547
+        },
+        "auth": "passed",
+        "peak_allocated_bytes": 5453733376,
+        "peak_reserved_bytes": 6585057280,
+        "delivered": 12,
+        "worker_exits": [
+          0,
+          0
+        ],
+        "memory_released": true,
+        "fast": {
+          "median_latency_seconds": 32.606214604499996,
+          "max_latency_seconds": 39.97146042700001,
+          "median_queue_seconds": 17.171234029999994,
+          "max_queue_seconds": 17.556555818999982
+        },
+        "batch": {
+          "median_latency_seconds": 17.66693235699998,
+          "max_latency_seconds": 37.80328580599996,
+          "median_queue_seconds": 0.6493563825000024,
+          "max_queue_seconds": 26.444245956999964
+        }
+      },
+      {
+        "variant": "cost",
+        "makespan_seconds": 41.09727623599997,
+        "useful_tokens_per_second": 761.8509757241135,
+        "padded_tokens": 34092,
+        "physical_batches": 52,
+        "shared_batches": 30,
+        "optimizer_steps": 79,
+        "status_seconds": {
+          "count": 2584,
+          "p50": 0.0012364439999998922,
+          "p95": 0.003602456000010079,
+          "max": 0.00900343600000042
+        },
+        "auth": "passed",
+        "peak_allocated_bytes": 5453733376,
+        "peak_reserved_bytes": 6230638592,
+        "delivered": 12,
+        "worker_exits": [
+          0,
+          0
+        ],
+        "memory_released": true,
+        "fast": {
+          "median_latency_seconds": 31.4744866005,
+          "max_latency_seconds": 36.57287623399998,
+          "median_queue_seconds": 16.375216435499993,
+          "max_queue_seconds": 17.277443404999985
+        },
+        "batch": {
+          "median_latency_seconds": 16.508407934500013,
+          "max_latency_seconds": 40.60541902599999,
+          "median_queue_seconds": 0.522350968000012,
+          "max_queue_seconds": 23.285783750999997
+        }
+      },
+      {
+        "variant": "cost",
+        "makespan_seconds": 41.08487316100002,
+        "useful_tokens_per_second": 762.080970222421,
+        "padded_tokens": 34092,
+        "physical_batches": 52,
+        "shared_batches": 30,
+        "optimizer_steps": 79,
+        "status_seconds": {
+          "count": 2615,
+          "p50": 0.0012140209999529361,
+          "p95": 0.003658050000012736,
+          "max": 0.008675374000006286
+        },
+        "auth": "passed",
+        "peak_allocated_bytes": 5453733376,
+        "peak_reserved_bytes": 6230638592,
+        "delivered": 12,
+        "worker_exits": [
+          0,
+          0
+        ],
+        "memory_released": true,
+        "fast": {
+          "median_latency_seconds": 31.934831861499987,
+          "max_latency_seconds": 37.100960654999994,
+          "median_queue_seconds": 16.964746937500024,
+          "max_queue_seconds": 17.96373132599996
+        },
+        "batch": {
+          "median_latency_seconds": 17.09715994199999,
+          "max_latency_seconds": 40.661199592,
+          "median_queue_seconds": 0.5793986435000136,
+          "max_queue_seconds": 24.122821476000013
+        }
+      },
+      {
+        "variant": "control",
+        "makespan_seconds": 40.675907325000026,
+        "useful_tokens_per_second": 769.7431245929799,
+        "padded_tokens": 34131,
+        "physical_batches": 48,
+        "shared_batches": 32,
+        "optimizer_steps": 79,
+        "status_seconds": {
+          "count": 2653,
+          "p50": 0.0012186769999971148,
+          "p95": 0.0036870519999752105,
+          "max": 0.006408039000007193
+        },
+        "auth": "passed",
+        "peak_allocated_bytes": 5453733376,
+        "peak_reserved_bytes": 6585057280,
+        "delivered": 12,
+        "worker_exits": [
+          0,
+          0
+        ],
+        "memory_released": true,
+        "fast": {
+          "median_latency_seconds": 31.19258825450001,
+          "max_latency_seconds": 38.17579455200001,
+          "median_queue_seconds": 15.927380349999993,
+          "max_queue_seconds": 16.312724580999998
+        },
+        "batch": {
+          "median_latency_seconds": 16.4513164105,
+          "max_latency_seconds": 36.19703658000003,
+          "median_queue_seconds": 0.5472004520000269,
+          "max_queue_seconds": 25.20422422300004
+        }
+      }
+    ],
+    "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebook90b6c1eaa9?scriptVersionId=377504865",
+    "decision": "kept off for the next candidate because the end-to-end makespan change was inconsistent and the batch tail took longer in both pairs"
   }
 }
