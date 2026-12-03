@@ -1,0 +1,7 @@
+{
+  "phase42_official_run": null,
+  "pass_threshold": 1.2,
+  "best_fully_evaluated_score": 1.0394,
+  "best_fully_evaluated_commit": "88a5c4da79fd244335f6d0f8086e4f5bed40176c",
+  "best_fully_evaluated_evidence": "benchmarks/phase41-official.json"
+}
