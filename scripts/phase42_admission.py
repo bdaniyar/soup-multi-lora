@@ -1,6 +1,7 @@
 """Compare balanced and cost-based admission on paired synthetic HTTP arrivals."""
 
 import argparse
+from math import ceil
 from pathlib import Path
 from statistics import median
 
@@ -32,6 +33,32 @@ def workload():
     return bodies, arrivals
 
 
+def backlog_workload():
+    profiles = (
+        (32, 4, 3, 8, ATTENTION_TARGETS, 128),
+        (60, 6, 7, 16, ALL_TARGETS, 256),
+        (96, 6, 9, 32, ALL_TARGETS, 256),
+        (68, 4, 4, 16, ALL_TARGETS, 160),
+        (56, 5, 8, 8, ATTENTION_TARGETS, 256),
+        (76, 8, 3, 16, ALL_TARGETS, 128),
+    )
+    arrivals = []
+    for index in range(36):
+        count, batch, repeats, rank, targets, limit = profiles[index % len(profiles)]
+        name = f"backlog-{index}"
+        body = payload(name, 801 + index, rank, sorted(targets), batch=batch, count=count)
+        body["train"]["max_len"] = limit
+        for row, example in enumerate(body["examples"]):
+            example["input"] += " The survey noted a channel and two trees." * (repeats + row % 4)
+        arrivals.append((index // 12 * 0.7, name, body))
+    for index in range(6):
+        name = f"fast-{index}"
+        body = payload(name, 1541 + index, 8, sorted(ATTENTION_TARGETS), batch=2, count=32, tier="fast")
+        arrivals.append((0.4 + index * 0.8, name, body))
+    arrivals.sort(key=lambda item: item[0])
+    return {name: body for _, name, body in arrivals}, {name: start for start, name, _ in arrivals}
+
+
 def summarize(result, bodies):
     trial, = result["trials"]
     jobs = trial["jobs"]
@@ -57,17 +84,30 @@ def summarize(result, bodies):
     return metrics
 
 
-def run(snapshot, output, scratch):
-    bodies, arrivals = workload()
+def run(snapshot, output, scratch, *, backlog=False):
+    bodies, arrivals = backlog_workload() if backlog else workload()
     report = {"arrivals_seconds": arrivals, "runs": []}
-    for index, variant in enumerate(("control", "cost", "cost", "control")):
-        flags = ("--cost-admission",) if variant == "cost" else ()
+    variants = ("control", "backlog") if backlog else ("control", "cost", "cost", "control")
+    for index, variant in enumerate(variants):
+        flags = () if variant == "control" else (f"--{variant}-admission",)
         run_output, run_scratch = output / f"{index}-{variant}", scratch / str(index)
         run_output.mkdir()
         run_scratch.mkdir()
         result = http_mode(snapshot, run_scratch, run_output, "shared", 1, bodies, flags=flags, arrivals=arrivals)
         write(run_output / "result.json", result)
-        report["runs"].append({"variant": variant, **summarize(result, bodies)})
+        metrics = summarize(result, bodies)
+        if backlog:
+            report["synthetic_latency_targets_seconds"] = {"fast": 60, "batch": 360}
+            jobs = result["trials"][0]["jobs"]
+            for tier, limit in report["synthetic_latency_targets_seconds"].items():
+                selected = [job for name, job in jobs.items() if bodies[name]["tier"] == tier]
+                latencies = sorted(job["received_at"] - job["submitted_at"] for job in selected)
+                waits = [job["worker"]["training"]["started"] - job["submitted_at"] for job in selected]
+                metrics[tier].update(p95_latency_seconds=latencies[ceil(0.95 * len(latencies)) - 1],
+                                     on_time=sum(latency <= limit for latency in latencies), count=len(selected),
+                                     admitted_after_120_seconds=sum(wait > 120 for wait in waits),
+                                     admitted_after_240_seconds=sum(wait > 240 for wait in waits))
+        report["runs"].append({"variant": variant, **metrics})
         write(output / "admission.json", report)
 
 
@@ -76,6 +116,7 @@ if __name__ == "__main__":
     parser.add_argument("--snapshot", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--scratch", type=Path, required=True)
+    parser.add_argument("--backlog-trial", action="store_true")
     args = parser.parse_args()
     args.scratch.mkdir(parents=True)
-    run(args.snapshot, args.output, args.scratch)
+    run(args.snapshot, args.output, args.scratch, backlog=args.backlog_trial)

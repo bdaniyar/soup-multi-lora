@@ -65,6 +65,7 @@ class WaitingJobs:
         self, *, idle: bool = True, reserve_fast: bool = False,
         fits: Callable[[Task], bool] | None = None,
         choose: Callable[[Task], tuple] | None = None,
+        choose_batch: Callable[[Task], tuple] | None = None,
     ) -> Task | None:
         use_fast = self.fast and (reserve_fast or not self.batch or self.fast_streak < self.fast_burst)
         lane = self.fast if use_fast else self.batch if not reserve_fast else None
@@ -80,10 +81,13 @@ class WaitingJobs:
         def available(task):
             return (idle or not task.exclusive) and (fits is None or fits(task))
 
+        age_guard = 150
+        if not use_fast and choose_batch is not None:
+            choose, age_guard = choose_batch, 240
         if choose is not None:
             # Aged heads get the next compatible slot after at most two bypasses.
             # A head that cannot fit waits for a slot to drain naturally.
-            aged = age >= (20 if use_fast else 150)
+            aged = age >= (20 if use_fast else age_guard)
             guarded = first.exclusive or (aged and (use_fast or self.aged_bypasses >= 2))
             eligible = [task for task in islice(lane, 1 if guarded else 24) if available(task)]
         else:
@@ -95,7 +99,7 @@ class WaitingJobs:
         if choose is not None:
             chosen = min(eligible, key=choose)
             if not use_fast:
-                self.aged_bypasses = self.aged_bypasses + 1 if chosen is not first and age >= 150 else 0
+                self.aged_bypasses = self.aged_bypasses + 1 if chosen is not first and age >= age_guard else 0
         else:
             chosen = min(eligible, key=lambda task: task.tokens) if sort_by_work else eligible[0]
         if use_fast:
@@ -150,6 +154,7 @@ class DualService(RegistryService):
         if shared and shared_options.adaptive_concurrency:
             self.capacity = max(4, self.capacity)
         self.shared_options = shared_options
+        self.estimate_work = shared_options.cost_admission or shared_options.backlog_admission
         self.adapter_bytes_per_rank = {}
         if self.capacity > 2:
             config = json.loads((model_path / "config.json").read_text())
@@ -181,7 +186,7 @@ class DualService(RegistryService):
         )
         units = sum(len(row.input_ids) for row in work.rows) * work.request.train.epochs
         task = Task(work, tokens=units, adapter_bytes=adapter_bytes)
-        if self.shared_options.cost_admission or self.shared_options.adaptive_concurrency:
+        if self.estimate_work or self.shared_options.adaptive_concurrency:
             lengths = sorted(len(row.input_ids) for row in work.rows)
             train, lora = work.request.train, work.request.lora
             task.estimated_cost, task.typical_length = training_cost(
@@ -331,7 +336,7 @@ class DualService(RegistryService):
     def _dispatch(self) -> None:
         if all(slot.process is None and slot.generation >= self.max_generations for slot in self.slots):
             self._fail_waiting("no GPU worker available")
-        if (self.shared_options.balanced_admission or self.shared_options.cost_admission
+        if (self.shared_options.balanced_admission or self.estimate_work
                 or self.shared_options.adaptive_concurrency) and self.capacity > 1:
             self._dispatch_balanced()
             return
@@ -377,20 +382,34 @@ class DualService(RegistryService):
             # Prefer rescuable work while the bounded aging rule guarantees service to old jobs.
             return (age + seconds > 360, seconds - min(age, 150) * 0.15, task.enqueued)
 
+        def backlog_key(task):
+            seconds = task.estimated_cost / (slot.cost_per_second or 1800)
+            targets = set(task.work.request.lora.targets)
+            compatibility = max((
+                (min(resident.typical_length, task.typical_length) / max(resident.typical_length, task.typical_length))
+                * (len(targets.intersection(resident.work.request.lora.targets)) /
+                   len(targets.union(resident.work.request.lora.targets)))
+                * (1 if resident.work.request.lora.r == task.work.request.lora.r else 0.5)
+                for resident in residents
+            ), default=0.0)
+            age = now - task.enqueued
+            return (age + seconds > 360, seconds * (1 - 0.15 * compatibility) / (1 + age / 90), task.enqueued)
+
         with self.lock:
             now = perf_counter()
             reserved_at = 2 if self.shared_options.adaptive_concurrency else self.capacity - 1
             return self.waiting.take(idle=not slot.active, fits=fits,
                                      reserve_fast=reserve and len(slot.active) >= reserved_at,
-                                     choose=key if self.shared_options.cost_admission else None)
+                                     choose=key if self.shared_options.cost_admission else None,
+                                     choose_batch=backlog_key if self.shared_options.backlog_admission else None)
 
     def _remaining_work(self, slot: Slot) -> float:
         units = 0.0
         for active in slot.active.values():
             state = active.task.work.job.status
-            cost = active.task.estimated_cost if self.shared_options.cost_admission else active.task.tokens
+            cost = active.task.estimated_cost if self.estimate_work else active.task.tokens
             units += cost * (state.total_steps - state.done_steps) / state.total_steps
-        return units / (slot.cost_per_second or 1800) if self.shared_options.cost_admission else units
+        return units / (slot.cost_per_second or 1800) if self.estimate_work else units
 
     def _dispatch_balanced(self) -> None:
         while True:
@@ -450,7 +469,7 @@ class DualService(RegistryService):
             observed = task.tokens / duration
             prior = self.tokens_per_second
             self.tokens_per_second = observed if prior is None else 0.8 * prior + 0.2 * observed
-            if self.shared_options.cost_admission:
+            if self.estimate_work:
                 rate = task.estimated_cost / duration
                 prior = slot.cost_per_second
                 slot.cost_per_second = rate if prior is None else 0.8 * prior + 0.2 * rate

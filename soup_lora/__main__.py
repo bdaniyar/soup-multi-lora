@@ -36,8 +36,11 @@ def main() -> None:
                         help="consider compatible row prefixes before selecting a physical batch")
     parser.add_argument("--balanced-admission", action=argparse.BooleanOptionalAction, default=True,
                         help="match queued work to available GPU slots")
-    parser.add_argument("--cost-admission", action="store_true",
-                        help="estimate remaining work from submitted shapes and observed worker speed")
+    admission = parser.add_mutually_exclusive_group()
+    admission.add_argument("--cost-admission", action="store_true",
+                           help="estimate remaining work from submitted shapes and observed worker speed")
+    admission.add_argument("--backlog-admission", action="store_true",
+                           help="prefer compatible batch work with gradual queue aging")
     parser.add_argument("--adaptive-concurrency", action=argparse.BooleanOptionalAction, default=True,
                         help="permit four short, low-rank batch contexts on a worker within the adapter memory bound")
     parser.add_argument("--prioritize-steps", action="store_true", help="favor fast logical steps with bounded batch aging")
@@ -93,7 +96,8 @@ def main() -> None:
             schedule_by_work=args.schedule_by_work,
             causal_sdpa=args.causal_sdpa, limit_padding=args.limit_padding,
             balanced_admission=args.balanced_admission, prioritize_steps=args.prioritize_steps,
-            cost_admission=args.cost_admission, adaptive_concurrency=args.adaptive_concurrency,
+            cost_admission=args.cost_admission, backlog_admission=args.backlog_admission,
+            adaptive_concurrency=args.adaptive_concurrency,
             grouped_lora=args.grouped_lora, foreach_unscale=args.foreach_unscale,
             contiguous_lora=args.contiguous_lora,
             selective_contiguous=args.selective_contiguous, lora_compute=args.lora_compute,

@@ -23,6 +23,7 @@ class SharedOptions:
     limit_padding: bool = False
     balanced_admission: bool = False
     cost_admission: bool = False
+    backlog_admission: bool = False
     adaptive_concurrency: bool = False
     prioritize_steps: bool = False
     grouped_lora: bool = False

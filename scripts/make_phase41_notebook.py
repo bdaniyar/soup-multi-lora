@@ -11,6 +11,8 @@ from .make_phase1_notebook import cell, source_cell
 from .make_phase31_notebook import SERVICE_PATHS
 from .make_phase3_notebook import build as phase3_notebook
 
+ADMISSION_STAGES = ("phase42-admission", "phase43-backlog")
+
 
 def notebook(commit, stage="profile", *, interactive=False):
     result = phase3_notebook(commit)
@@ -22,9 +24,12 @@ def notebook(commit, stage="profile", *, interactive=False):
              "phase42-residual": "# Soup Multi-LoRA Phase 4.2 paired FP32 residual trials",
              "phase42-joined": "# Soup Multi-LoRA Phase 4.2 shared projection residuals",
              "phase42-planner": "# Soup Multi-LoRA Phase 4.2 physical batch look-ahead",
-             "phase42-admission": "# Soup Multi-LoRA Phase 4.2 paired HTTP admission trials"}[stage]
+             "phase42-admission": "# Soup Multi-LoRA Phase 4.2 paired HTTP admission trials",
+             "phase43-backlog": "# Soup Multi-LoRA Phase 4.3 long-backlog admission trial"}[stage]
     description = ("Run the same synthetic arrivals with both admission policies in opposite order."
                    if stage == "phase42-admission" else
+                   "Run the same 42 synthetic HTTP jobs for each policy, including a prolonged backlog."
+                   if stage == "phase43-backlog" else
                    "Both GPUs run the same pinned real-model synthetic workloads. Timed runs and kernel measurements are separate.")
     execution = ("Run all cells once in the private interactive draft. The setup checks both T4s before training. "
                  if interactive else "Save & Run All once. ")
@@ -41,9 +46,9 @@ def notebook(commit, stage="profile", *, interactive=False):
     )
     if stage != "profile":
         paths += ("scripts/phase41_ab.py",)
-    if stage.startswith("phase42-") and stage != "phase42-admission":
+    if stage.startswith("phase42-") and stage not in ADMISSION_STAGES:
         paths += ("scripts/phase42_compute.py",)
-    if stage == "phase42-admission":
+    if stage in ADMISSION_STAGES:
         paths += ("scripts/phase42_admission.py",)
     result["cells"][1] = source_cell(commit, paths, f"/kaggle/working/phase41-{stage}-evidence")
     setup = "".join(result["cells"][2]["source"]).split("\ndef run(stage, dependency):", 1)[0]
@@ -80,8 +85,8 @@ for i, code in enumerate(codes):
 if len(codes) != 2 or any(codes):
     raise RuntimeError(f'Profile failed; see saved evidence ({codes})')
 """)]
-    if stage == "phase42-admission":
-        result["cells"][3] = cell("""# Run the same arrivals in both service profiles.
+    if stage in ADMISSION_STAGES:
+        runner = """# Run the same arrivals in both service profiles.
 code = 1
 env = {**ENV, 'HF_HUB_OFFLINE': '1', 'TRANSFORMERS_OFFLINE': '1'}
 try:
@@ -95,7 +100,10 @@ if report.is_file():
     print(report.read_text())
 if code:
     raise RuntimeError(f'Synthetic HTTP trial exited {code}; evidence saved.')
-""")
+"""
+        if stage == "phase43-backlog":
+            runner = runner.replace("'--snapshot', snapshot", "'--backlog-trial', '--snapshot', snapshot")
+        result["cells"][3] = cell(runner)
     elif stage != "profile":
         runner = "".join(result["cells"][3]["source"])
         runner = (runner.replace("scripts.phase41_profile", "scripts.phase41_ab").replace("'profile'", "'ab'")
@@ -170,7 +178,7 @@ if __name__ == "__main__":
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--stage", choices=(
         "profile", "ab", "combination", "capacity", "phase42-compute", "phase42-residual", "phase42-joined",
-        "phase42-planner", "phase42-admission",
+        "phase42-planner", "phase42-admission", "phase43-backlog",
     ), default="profile")
     parser.add_argument("--continue-from", help="emit a continuation cell for the given running A/B revision")
     parser.add_argument("--interactive", action="store_true", help="prepare the notebook for interactive development")

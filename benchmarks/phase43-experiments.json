@@ -1,0 +1,19 @@
+{
+  "reviewed_commit": "f181645a7f0d14b31afc112d50915a8f2b5fb405",
+  "baseline_candidate": "517dee72e8bb23c43c2f37bbeefe5043585af273",
+  "baseline_official_score": 1.0506,
+  "planner": {
+    "status": "running_interactive",
+    "source_commit": "a622b6c9942831c4c34a5e3b793ffc87c6979146",
+    "source_zip_sha256": "0369d4bd7bb96781cc041a083be997d5ada5e0299ee162d7bc0f928e7bdfa4f4",
+    "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebooka0eaab7c4b/edit",
+    "quota_hours_displayed_before_run": 17,
+    "setup_zip_sha256": "91594ba500f195dfd812d1de24636f13e3c44f157b61b45ac8a83c26b5d1e5c3",
+    "source_files_verified": 28,
+    "setup_exit_code": 0,
+    "assets_seconds": 38.6873
+  },
+  "backlog": {"status": "prepared", "synthetic_jobs": 42, "optimizer_steps_per_policy": 534},
+  "burst_diagnostic": {"status": "pending"},
+  "fast_latency": {"status": "pending"}
+}

@@ -314,6 +314,28 @@ def test_cost_admission_bounds_overtaking_after_the_head_ages(payload):
     assert [jobs.take(choose=choose).work.job.job_id for _ in range(4)] == ["first", "second", "head", "third"]
 
 
+def test_backlog_admission_keeps_fast_fifo_and_bounds_old_batch_bypasses(payload, monkeypatch):
+    now = 300.0
+    monkeypatch.setattr("soup_lora.dispatcher.perf_counter", lambda: now)
+    jobs = WaitingJobs(schedule_by_work=True, bounded_lookahead=True)
+    state = JobStatus(status="queued", done_steps=0, total_steps=4, loss=None, done_at=None)
+    for name, tier, age, cost in (
+        ("head", "batch", 130, 1000), ("first", "batch", 60, 20),
+        ("second", "batch", 0, 30), ("third", "batch", 0, 40), ("fourth", "batch", 0, 50),
+        ("fast-first", "fast", 10, 100), ("fast-second", "fast", 5, 10),
+    ):
+        request = JobRequest.model_validate({**payload, "tier": tier})
+        work = Work(Job(name, b"token", Path("staged"), state), request, ())
+        jobs.put(Task(work, enqueued=now - age, estimated_cost=cost))
+
+    def choose(task):
+        return (task.estimated_cost,)
+
+    assert [jobs.take(choose_batch=choose).work.job.job_id for _ in range(3)] == ["fast-first", "fast-second", "first"]
+    now += 115
+    assert [jobs.take(choose_batch=choose).work.job.job_id for _ in range(4)] == ["second", "third", "head", "fourth"]
+
+
 def test_cost_estimate_includes_optimizer_steps_activation_width_and_adapter_shape():
     lengths = [96] * 32
     control = training_cost(lengths, 8, 1, 8, 2, 2048)

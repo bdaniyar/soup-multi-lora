@@ -1,0 +1,8 @@
+{
+  "status": "pending_candidate_qualification",
+  "pass_threshold": 1.2,
+  "official_score": null,
+  "best_fully_evaluated_score": 1.0506,
+  "best_fully_evaluated_commit": "517dee72e8bb23c43c2f37bbeefe5043585af273",
+  "best_fully_evaluated_evidence": "benchmarks/phase42-official.json"
+}
