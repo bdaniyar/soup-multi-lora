@@ -90,7 +90,7 @@ class SharedTrainer:
         actual_lengths: bool = False, length_aware: bool = False, fused_adamw: bool = False,
         causal_sdpa: bool = False, limit_padding: bool = False, prioritize_steps: bool = False,
         grouped_lora: bool = False, split_routing: bool = False, foreach_unscale: bool = False,
-        contiguous_lora: bool = False,
+        contiguous_lora: bool = False, selective_contiguous: bool = False, lora_compute: str = "fp32",
         record_batch: Callable[[dict], None] | None = None,
         observe_step: Callable[[Context, str], None] | None = None,
     ):
@@ -114,7 +114,8 @@ class SharedTrainer:
         self.base = SingleAdapterTrainer(model_path, device, pad_id, profile=profile).base if base is None else base
         self.base.train()
         self.model = SharedModel(self.base, causal_sdpa=causal_sdpa, grouped_lora=grouped_lora,
-                                 split_routing=split_routing, contiguous_lora=contiguous_lora)
+                                 split_routing=split_routing, contiguous_lora=contiguous_lora,
+                                 selective_contiguous=selective_contiguous, lora_compute=lora_compute)
         self.active: dict[str, Context] = {}
         self.turn = 0
 

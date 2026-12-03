@@ -51,12 +51,12 @@ def check_exact_intervention(same_layout, differences):
 
 
 def parities(base, snapshot, prepare, scratch, pad, device, report, *, variants=None,
-             repeat_variant="split", output=None, third_rank=8):
+             repeat_variant="split", output=None, third_rank=8, examples_per_adapter=6, batch_size=2):
     variants = VARIANTS if variants is None else variants
     jobs = prepare_jobs(prepare, [
-        ("a", 16, ALL_TARGETS, 6, 2, 128, 55),
-        ("b", 16, ALL_TARGETS, 6, 2, 128, 63),
-        ("c", third_rank, ATTENTION_TARGETS, 6, 2, 128, 125),
+        ("a", 16, ALL_TARGETS, examples_per_adapter, batch_size, 128, 55),
+        ("b", 16, ALL_TARGETS, examples_per_adapter, batch_size, 128, 63),
+        ("c", third_rank, ATTENTION_TARGETS, examples_per_adapter, batch_size, 128, 125),
     ])
     router = SharedModel(base)
     try:
@@ -104,7 +104,8 @@ def parities(base, snapshot, prepare, scratch, pad, device, report, *, variants=
         report["parity"][case] = {"same_layout": same_layout, "compared_to": repeat_variant if case in (repeat, neighbor) else "control",
                                    "threshold_failures": failures, "metrics": differences, "peft_reloads": len(held),
                                    "heldout_loss": held, "fresh_from_job_seed": True,
-                                   "committed_steps": {name: len(steps) for name, steps in series.items()}}
+                                   "committed_steps": {name: len(steps) for name, steps in series.items()},
+                                   "overflows": sum(summary["retries"] - summary["oom_retries"] for summary in details.values())}
         write(output or scratch.parent / f"ab-parity-{device.index}.json", report)
         if case in (repeat, neighbor):
             check_exact_intervention(same_layout, differences)
@@ -128,17 +129,19 @@ def kernel_count(base, jobs, scratch, pad, device, settings):
         trainer.model.close()
 
 
-def queue_experiment(base, jobs, scratch, pad, device, prioritized, *, settings=None):
+def queue_experiment(base, jobs, scratch, pad, device, prioritized, *, settings=None, capacity=3):
     traces, committed = [], []
     pending = list(jobs.items())
     admitted = {}
     finished = {}
+    reports = []
     start = perf_counter()
     trainer = SharedTrainer(scratch, device, pad, base=base, record_batch=traces.append,
                             **(VARIANTS["split"] if settings is None else settings), prioritize_steps=prioritized)
+    torch.cuda.reset_peak_memory_stats(device)
     try:
         while trainer.active or pending:
-            while len(trainer.active) < 3 and pending:
+            while len(trainer.active) < capacity and pending:
                 name, (req, rows) = pending.pop(0)
                 tier = "fast" if name.startswith("fast") else "batch"
                 admitted[name] = perf_counter() - start
@@ -147,10 +150,15 @@ def queue_experiment(base, jobs, scratch, pad, device, prioritized, *, settings=
             for done in trainer.tick():
                 assert isinstance(done, SharedCompletion), done
                 finished[done.assignment] = perf_counter() - start
+                reports.append(done.report)
         assert len(finished) == len(jobs)
         torch.cuda.synchronize(device)
         return {"seconds": perf_counter() - start, "admitted": admitted, "finished": finished, "commits": committed,
-                "physical_passes": len(traces), "padded_tokens": sum(item["padded_tokens"] for item in traces)}
+                "physical_passes": len(traces), "padded_tokens": sum(item["padded_tokens"] for item in traces),
+                "useful_tokens": sum(item["useful_tokens"] for item in traces),
+                "peak_allocated_bytes": torch.cuda.max_memory_allocated(device),
+                "peak_reserved_bytes": torch.cuda.max_memory_reserved(device),
+                "retries": sum(record["retries"] for record in reports)}
     finally:
         trainer.model.close()
 

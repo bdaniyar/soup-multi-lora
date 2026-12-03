@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from soup_lora.archive import ADAPTER_FILES, publish_archive
 from soup_lora.data import EncodedExample
-from soup_lora.dispatcher import DualService, Task, WaitingJobs
+from soup_lora.dispatcher import DualService, Task, WaitingJobs, training_cost
 from soup_lora.schema import JobRequest, JobStatus
 from soup_lora.service import Job, Work, create_service_app
 from soup_lora.worker import Assign, BootFailed, Completed, Ready, Started, Step, Stop, Stopping, WorkerEvent
@@ -301,3 +301,23 @@ def test_admission_looks_past_a_young_nonfitting_head_and_then_ages(payload):
     assert jobs.take(idle=False, fits=fits) is None
     assert jobs.take().work.job.job_id == "head"
     assert jobs.take(idle=False, fits=fits).work.job.job_id == "medium"
+
+
+def test_cost_admission_bounds_overtaking_after_the_head_ages(payload):
+    jobs = WaitingJobs(bounded_lookahead=True)
+    request = JobRequest.model_validate({**payload, "tier": "batch"})
+    state = JobStatus(status="queued", done_steps=0, total_steps=4, loss=None, done_at=None)
+    for name, cost in (("head", 1000), ("first", 20), ("second", 30), ("third", 40)):
+        work = Work(Job(name, b"token", Path("staged"), state), request, ())
+        jobs.put(Task(work, enqueued=perf_counter() - 160, estimated_cost=cost))
+    choose = lambda task: (task.estimated_cost,)
+    assert [jobs.take(choose=choose).work.job.job_id for _ in range(4)] == ["first", "second", "head", "third"]
+
+
+def test_cost_estimate_includes_optimizer_steps_activation_width_and_adapter_shape():
+    lengths = [96] * 32
+    control = training_cost(lengths, 8, 1, 8, 2, 2048)
+    assert training_cost(lengths, 2, 1, 8, 2, 2048)[0] > control[0]
+    assert training_cost([192] * 32, 8, 1, 8, 2, 2048)[0] > control[0]
+    assert training_cost(lengths, 8, 1, 32, 7, 2048)[0] > control[0]
+    assert training_cost(lengths, 8, 2, 8, 2, 2048) == (2 * control[0], control[1])

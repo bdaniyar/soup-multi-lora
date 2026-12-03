@@ -22,11 +22,16 @@ class SharedOptions:
     causal_sdpa: bool = False
     limit_padding: bool = False
     balanced_admission: bool = False
+    cost_admission: bool = False
+    adaptive_concurrency: bool = False
     prioritize_steps: bool = False
     grouped_lora: bool = False
     contiguous_lora: bool = False
+    selective_contiguous: bool = False
+    lora_compute: str = "fp32"
     split_routing: bool = False
     foreach_unscale: bool = False
+    profile_progress: bool = False
 
 
 @dataclass(frozen=True)
@@ -232,6 +237,8 @@ def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
                     prioritize_steps=config.shared_options.prioritize_steps,
                     grouped_lora=config.shared_options.grouped_lora,
                     contiguous_lora=config.shared_options.contiguous_lora,
+                    selective_contiguous=config.shared_options.selective_contiguous,
+                    lora_compute=config.shared_options.lora_compute,
                     split_routing=config.shared_options.split_routing,
                     foreach_unscale=config.shared_options.foreach_unscale,
                     record_batch=(lambda metrics: send(SharedBatch(metrics)))

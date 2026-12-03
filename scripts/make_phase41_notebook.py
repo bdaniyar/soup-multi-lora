@@ -17,7 +17,8 @@ def notebook(commit, stage="profile"):
     title = {"profile": "# Soup Multi-LoRA Phase 4.1 baseline profiler",
              "ab": "# Soup Multi-LoRA Phase 4.1 paired optimization trials",
              "combination": "# Soup Multi-LoRA Phase 4.1 combined routing and padding",
-             "capacity": "# Soup Multi-LoRA Phase 4.1 contiguous grouped routing and token capacity"}[stage]
+             "capacity": "# Soup Multi-LoRA Phase 4.1 contiguous grouped routing and token capacity",
+             "phase42-compute": "# Soup Multi-LoRA Phase 4.2 paired compute trials"}[stage]
     result["cells"][0] = cell(
         title + "\n\n"
         "Use T4 ×2 and Internet in a private notebook. Save & Run All once. "
@@ -31,6 +32,8 @@ def notebook(commit, stage="profile"):
     )
     if stage != "profile":
         paths += ("scripts/phase41_ab.py",)
+    if stage == "phase42-compute":
+        paths += ("scripts/phase42_compute.py",)
     result["cells"][1] = source_cell(commit, paths, f"/kaggle/working/phase41-{stage}-evidence")
     setup = "".join(result["cells"][2]["source"]).split("\ndef run(stage, dependency):", 1)[0]
     result["cells"][2] = cell(setup.replace("soup-phase3-", f"soup-phase41-{stage}-"))
@@ -76,6 +79,9 @@ if len(codes) != 2 or any(codes):
         if stage == "capacity":
             runner = runner.replace("'--snapshot'", "'--capacity-trial', '--snapshot'")
             runner = runner.replace("'ab'", "'capacity'").replace("f'ab-", "f'capacity-")
+        if stage == "phase42-compute":
+            runner = (runner.replace("scripts.phase41_ab", "scripts.phase42_compute")
+                      .replace("'ab'", "'compute'").replace("f'ab-", "f'compute-"))
         result["cells"][3] = cell(runner)
     return result
 
@@ -133,7 +139,7 @@ SCRATCH.mkdir()
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--commit", default="HEAD")
-    parser.add_argument("--stage", choices=("profile", "ab", "combination", "capacity"), default="profile")
+    parser.add_argument("--stage", choices=("profile", "ab", "combination", "capacity", "phase42-compute"), default="profile")
     parser.add_argument("--continue-from", help="emit a continuation cell for the given running A/B revision")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

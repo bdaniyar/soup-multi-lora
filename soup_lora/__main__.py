@@ -34,10 +34,18 @@ def main() -> None:
                         help="keep at least two thirds of each batch useful")
     parser.add_argument("--balanced-admission", action=argparse.BooleanOptionalAction, default=True,
                         help="match queued work to available GPU slots")
+    parser.add_argument("--cost-admission", action="store_true",
+                        help="estimate remaining work from submitted shapes and observed worker speed")
+    parser.add_argument("--adaptive-concurrency", action="store_true",
+                        help="permit four short, low-rank batch contexts on a worker within the adapter memory bound")
     parser.add_argument("--prioritize-steps", action="store_true", help="favor fast logical steps with bounded batch aging")
     parser.add_argument("--grouped-lora", action=argparse.BooleanOptionalAction, default=True,
                         help="batch equal-rank and equal-row-count adapter projections")
     parser.add_argument("--contiguous-lora", action="store_true", help="apply the grouped residual to all compatible rows at once")
+    parser.add_argument("--selective-contiguous", action="store_true",
+                        help="use contiguous residuals for compatible groups with sufficient rows and tokens")
+    parser.add_argument("--lora-compute", choices=("fp32", "a-fp16", "ab-fp16"), default="fp32",
+                        help="numeric type for LoRA GEMMs; master parameters and AdamW remain FP32")
     parser.add_argument("--split-routing", action=argparse.BooleanOptionalAction, default=True,
                         help="use one differentiable split per projection")
     parser.add_argument("--foreach-unscale", action="store_true", help="unscale together and read finite scalars once per adapter")
@@ -48,6 +56,7 @@ def main() -> None:
     parser.add_argument("--schedule-by-work", action=argparse.BooleanOptionalAction, default=True,
                         help="prefer shorter batch jobs with bounded aging")
     parser.add_argument("--profile-batches", action="store_true", help="emit shared batch telemetry without frozen-weight hashing")
+    parser.add_argument("--profile-progress", action="store_true", help="emit per-step timing for deadline diagnostics")
     parser.add_argument("--audit", action="store_true", help="measure timing and frozen weight digests")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
@@ -79,8 +88,11 @@ def main() -> None:
             schedule_by_work=args.schedule_by_work,
             causal_sdpa=args.causal_sdpa, limit_padding=args.limit_padding,
             balanced_admission=args.balanced_admission, prioritize_steps=args.prioritize_steps,
+            cost_admission=args.cost_admission, adaptive_concurrency=args.adaptive_concurrency,
             grouped_lora=args.grouped_lora, foreach_unscale=args.foreach_unscale,
             contiguous_lora=args.contiguous_lora,
+            selective_contiguous=args.selective_contiguous, lora_compute=args.lora_compute,
+            profile_progress=args.profile_progress,
             split_routing=args.split_routing,
         )
         if not args.sequential_workers:

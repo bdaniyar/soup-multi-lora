@@ -380,3 +380,34 @@ def test_split_and_grouped_routing_keep_independent_gradients_and_updates(tmp_pa
             close(outputs, expected)
             for key, p in weights.items():
                 close(optimizer.state[p], baseline_optimizer.state[baseline_weights[key]], atol=1e-7)
+
+
+def test_selective_contiguous_dispatch_uses_compatible_material_work():
+    router = SharedModel(tiny_base(), selective_contiguous=True)
+    a = router.new_adapter(spec(8, ALL_TARGETS), 1)
+    b = router.new_adapter(spec(8, ATTENTION_TARGETS), 2)
+    different_rank = router.new_adapter(spec(4, ALL_TARGETS), 3)
+    assert router._uniform_targets([(a, slice(0, 2)), (b, slice(2, 4))], 64) == ATTENTION_TARGETS
+    assert not router._uniform_targets([(a, slice(0, 1)), (b, slice(1, 2))], 128)
+    assert not router._uniform_targets([(a, slice(0, 2)), (b, slice(2, 4))], 63)
+    assert not router._uniform_targets([(a, slice(0, 2)), (b, slice(2, 5))], 128)
+    assert not router._uniform_targets([(a, slice(0, 2)), (different_rank, slice(2, 4))], 128)
+    router.close()
+
+
+@pytest.mark.parametrize("mode", ["a-fp16", "ab-fp16"])
+def test_low_precision_gemm_updates_fp32_masters_without_cross_owner_gradients(mode):
+    router = SharedModel(tiny_base(), lora_compute=mode)
+    part = torch.linspace(-0.2, 0.5, 8).reshape(2, 4)
+    source = torch.stack((part, -part))
+    first = torch.full((2, 2, 4), 0.125, requires_grad=True)
+    second = torch.full((2, 3, 2), 0.25, requires_grad=True)
+    expected = source[0] @ first[0].T @ second[0].T
+    result = router._residual(router._batched_linear, source, first, second)
+    torch.testing.assert_close(result[0], expected, atol=1e-4, rtol=1e-3)
+    result[0].sum().backward()
+    for master in (first, second):
+        assert master.dtype == master.grad.dtype == torch.float32
+        assert master.grad[0].abs().sum() > 0
+        assert torch.count_nonzero(master.grad[1]) == 0
+    router.close()
