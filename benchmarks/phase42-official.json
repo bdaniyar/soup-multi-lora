@@ -1,5 +1,19 @@
 {
-  "phase42_official_run": null,
+  "phase42_official_run": {
+    "candidate_commit": "517dee72e8bb23c43c2f37bbeefe5043585af273",
+    "candidate_source_zip_sha256": "dd1776c8cffa3ceeb777b03363631662b50c4f476347941b56c1a4d8020586a2",
+    "status": "queued",
+    "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebook715e082a62?scriptVersionId=377720174",
+    "version": 1,
+    "execution": "Save & Run All",
+    "accelerator": "GPU T4 x2",
+    "official_input_attached": true,
+    "internet_enabled": true,
+    "draft_session": "off",
+    "quota_hours_before": 18,
+    "score": null,
+    "evidence_zip": null
+  },
   "pass_threshold": 1.2,
   "best_fully_evaluated_score": 1.0394,
   "best_fully_evaluated_commit": "88a5c4da79fd244335f6d0f8086e4f5bed40176c",

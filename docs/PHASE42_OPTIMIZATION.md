@@ -83,3 +83,24 @@ Run `uv run --locked python -m scripts.make_phase4_targeted --scenarios steady,b
 For a projection shared by all participating owners, the new path concatenates their FP32 residuals in row order and performs one scale, add and cast on the base output. Different ranks and row counts keep their own matrix products. Projections targeted by only some owners use the prior path. The paired comparison was against selective contiguous alone at source `d8a20c1d8cc04ef53bec5874bbc9c65660334e88`.
 
 The short workload improved from 1,093 and 1,064 to 1,168 and 1,169 useful tokens/s on the two T4s (+6.86% and +9.80%). Mixed improved +3.65% and +1.14%. Homogeneous changed −2.15% and +3.25%. CUDA events in one mixed tick fell from 17,986 to 16,875. Fixed-layout gradients, losses, optimizer moments and weights were exactly equal to the control. Same-seed repeats and untouched neighboring adapters were exactly equal, and 24 PEFT reloads passed. The paired stage elapsed 192.96 s. The verified ZIP at `.local/phase42/joined-v1/` has SHA-256 `7e208141f44d9fe7d56256dc7b04f5ceea1d7467afe0e97b9a48402c13b24480`. The notebook selected the path for its Mixed/Tiny scenarios.
+
+### Targeted official Mixed and Tiny over Kaggle Jupyter
+
+The same T4 runtime executed the unchanged Mixed/Tiny scenario subset after CUDA qualification. The selected profile used FP32 adapter math, selective contiguous routing, guarded fourth-context admission and common projection residual joining.
+
+| Scenario | Makespan Phase 4.1 → Phase 4.2 | Fast in SLA | Batch in SLA | Fast p95 slowdown | Ratio |
+|---|---:|---:|---:|---:|---:|
+| Mixed | 404.3 → 392.6 s | 6/9 → 7/9 | 21/21 → 21/21 | 6.575× → 6.020× | 0.9354 → 0.9992 |
+| Tiny | 336.8 → 300.4 s | 10/12 → 11/12 | 48/48 → 48/48 | 5.324× → 3.931× | 1.0238 → 1.1678 |
+
+The API and both quality checks passed. The 90 scenario adapters and one API probe adapter were delivered in 4,089 total commits. The mean loss shifts were −0.000062 on Mixed and +0.001328 on Tiny. The worst increases were 0.047380 and 0.063705. Cold readiness was 54.86 s, peak allocation 7.56 GiB and peak reservation 14.24 GiB. There were zero OOM retries, overflows or requeues. Both workers acknowledged Stop and exited 0, and post-service GPU sampling showed no processes and 0 MiB on both T4s. The subset measured 1,073.02 s through evidence archiving. The ZIP in `.local/phase42/mixed-tiny-v1/` has SHA-256 `42dbb551e1648be7f99ef8084398e6e6abbecc870be2089f4dcd9961f1f870eb`. It matched 19 source files and 11 official kit files. [Private Kaggle draft](https://www.kaggle.com/code/dnaiyarbbb/notebookf6d9062ab0/edit)
+
+### Physical batch look-ahead
+
+The experimental planner compares valid prefixes within the current logical steps. Its CPU regression verifies that every row and its denominator are preserved. On synthetic lengths, it reduced planner-only physical calls by 21.0%, 8.6% and 12.2% for the short, mixed and larger batches. Planner CPU costs rose from 0.52–1.27 ms to 1.11–3.22 ms per synthetic workload. The interactive continuation did not yield recoverable CUDA evidence. A later reconnect showed a fresh working directory. Keep the option disabled.
+
+### Full stand candidate
+
+Candidate `517dee72e8bb23c43c2f37bbeefe5043585af273` enables selective contiguous routing, guarded fourth-context admission and common projection residual joining in `bash run.sh`. It uses FP32 LoRA and balanced admission. The source archive SHA-256 is `dd1776c8cffa3ceeb777b03363631662b50c4f476347941b56c1a4d8020586a2`. Build it with `uv run --locked python -m scripts.make_phase31_notebook official --phase4 --candidate 517dee7 --commit 517dee7 --output .local/phase42/soup-phase42-official.ipynb`. Local regression yielded 59 passed, two CUDA-only skips, and one pre-existing Starlette warning.
+
+The private version was submitted to Kaggle's Save & Run All queue on December 3 at about 20:42 Almaty time, with the competition input, Internet and T4 ×2. Kaggle displayed 18 quota hours before launch and the draft session was off. The saved-version status was Queued when recorded. [Private official run](https://www.kaggle.com/code/dnaiyarbbb/notebook715e082a62?scriptVersionId=377720174) · [Official result record](../benchmarks/phase42-official.json)
