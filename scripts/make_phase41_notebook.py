@@ -12,7 +12,7 @@ from .make_phase31_notebook import SERVICE_PATHS
 from .make_phase3_notebook import build as phase3_notebook
 
 
-def notebook(commit, stage="profile"):
+def notebook(commit, stage="profile", *, interactive=False):
     result = phase3_notebook(commit)
     title = {"profile": "# Soup Multi-LoRA Phase 4.1 baseline profiler",
              "ab": "# Soup Multi-LoRA Phase 4.1 paired optimization trials",
@@ -26,9 +26,11 @@ def notebook(commit, stage="profile"):
     description = ("Run the same synthetic arrivals with both admission policies in opposite order."
                    if stage == "phase42-admission" else
                    "Both GPUs run the same pinned real-model synthetic workloads. Timed runs and kernel measurements are separate.")
+    execution = ("Run all cells once in the private interactive draft. The setup checks both T4s before training. "
+                 if interactive else "Save & Run All once. ")
     result["cells"][0] = cell(
         title + "\n\n"
-        "Use T4 ×2 and Internet in a private notebook. Save & Run All once. "
+        "Use T4 ×2 and Internet in a private notebook. " + execution
         + description + " "
         "Download the final evidence ZIP from Output.\n", markdown=True,
     )
@@ -171,6 +173,7 @@ if __name__ == "__main__":
         "phase42-planner", "phase42-admission",
     ), default="profile")
     parser.add_argument("--continue-from", help="emit a continuation cell for the given running A/B revision")
+    parser.add_argument("--interactive", action="store_true", help="prepare the notebook for interactive development")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.continue_from and args.stage != "combination":
@@ -178,7 +181,7 @@ if __name__ == "__main__":
     suffix = "txt" if args.continue_from else "ipynb"
     output = args.output or Path(f".local/phase41/soup-phase41-{args.stage}.{suffix}")
     output.parent.mkdir(parents=True, exist_ok=True)
-    generated = notebook(args.commit, args.stage)
+    generated = notebook(args.commit, args.stage, interactive=args.interactive)
     content = (continuation(args.continue_from, args.commit, generated) if args.continue_from
                else json.dumps(generated, indent=1) + "\n")
     output.write_text(content)

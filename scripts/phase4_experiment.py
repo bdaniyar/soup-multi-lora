@@ -101,16 +101,32 @@ def parity(base, snapshot, prepare, scratch, pad, device, report, *, causal=Fals
     ]
 
 
-def time_group(base, jobs, scratch, pad, device, settings, *, profile=False):
+def time_group(base, jobs, scratch, pad, device, settings, *, profile=False, observe_planner=False):
     torch.cuda.synchronize(device)
     torch.cuda.empty_cache()
     torch.cuda.reset_peak_memory_stats(device)
     traces = []
     losses = {name: [] for name in jobs}
+    commits = {name: [] for name in jobs}
+    planner_seconds = []
     trainer = SharedTrainer(scratch, device, pad, base=base, profile=profile,
                             record_batch=traces.append, **settings)
     clock_events = {"head": [], "ce": []}
     starts = []
+
+    def record_commit(owner, loss):
+        losses[owner].append(loss)
+        if observe_planner:
+            commits[owner].append({"seconds": perf_counter() - before, "physical_pass": len(traces) + 1})
+
+    plan = trainer._plan
+
+    def measured_plan():
+        started = perf_counter()
+        rows = plan()
+        planner_seconds.append(perf_counter() - started)
+        return rows
+
     def start_head(*_):
         marker = torch.cuda.Event(enable_timing=True)
         marker.record()
@@ -132,7 +148,10 @@ def time_group(base, jobs, scratch, pad, device, settings, *, profile=False):
     handles = []
     try:
         for name, (req, rows) in jobs.items():
-            trainer.admit(name, req, rows, scratch / f"{name}.tar", losses[name].append)
+            progress = (lambda loss, owner=name: record_commit(owner, loss)) if observe_planner else losses[name].append
+            trainer.admit(name, req, rows, scratch / f"{name}.tar", progress)
+        if observe_planner:
+            trainer._plan = measured_plan
         if profile:
             handles = [base.lm_head.register_forward_pre_hook(start_head),
                        base.lm_head.register_forward_hook(end_head)]
@@ -167,6 +186,15 @@ def time_group(base, jobs, scratch, pad, device, settings, *, profile=False):
         }
         result["useful_tokens_per_second"] = result["useful_tokens"] / seconds
         result["supervised_tokens_per_second"] = result["supervised_tokens"] / seconds
+        if observe_planner:
+            assert {key: len(series) for key, series in commits.items()} == expected
+            result.update(
+                planner_calls=len(planner_seconds), planner_cpu_seconds=sum(planner_seconds), commits=commits,
+                forward_calls=sum(entry["forward_calls"] for entry in traces),
+                backward_calls=sum(entry["backward_calls"] for entry in traces),
+                participation={key: {field: done.report[field] for field in ("physical_batches", "shared_batches")}
+                               for key, done in completed.items()},
+            )
         if profile:
             result["wall_timing_profile_seconds"] = {
                 name: sum(row[name] for row in traces) for name in
