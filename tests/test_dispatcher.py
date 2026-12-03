@@ -286,3 +286,18 @@ def test_short_work_preference_ages_and_reserves_a_fast_slot(payload):
     assert jobs.take().work.job.job_id == "short"
     assert jobs.take(fits=lambda task: task.tokens < 300) is None
     assert jobs.take().work.job.job_id == "long"
+
+
+def test_admission_looks_past_a_young_nonfitting_head_and_then_ages(payload):
+    jobs = WaitingJobs(schedule_by_work=True, bounded_lookahead=True)
+    state = JobStatus(status="queued", done_steps=0, total_steps=4, loss=None, done_at=None)
+    request = JobRequest.model_validate({**payload, "tier": "batch"})
+    for name, size in (("head", 800), ("small", 100), ("medium", 200)):
+        jobs.put(Task(Work(Job(name, b"token", Path("staged"), state), request, ()),
+                      tokens=size, adapter_bytes=size))
+    fits = lambda task: task.adapter_bytes < 500
+    assert jobs.take(idle=False, fits=fits).work.job.job_id == "small"
+    jobs.batch[0].enqueued -= 121
+    assert jobs.take(idle=False, fits=fits) is None
+    assert jobs.take().work.job.job_id == "head"
+    assert jobs.take(idle=False, fits=fits).work.job.job_id == "medium"

@@ -1,4 +1,4 @@
-"""Build a saved Kaggle diagnostic for Burst and Tiny using their official inputs."""
+"""Build a saved Kaggle diagnostic for a subset of the official scenarios."""
 
 import argparse
 import base64
@@ -9,12 +9,16 @@ from pathlib import Path
 
 from .make_phase1_notebook import cell
 from .make_phase31_notebook import official_notebook
+from .phase31_official import SCENARIOS
 
 
-def build(candidate, tools_commit, kit, flags):
+def build(candidate, tools_commit, kit, flags, scenarios="burst,tiny"):
+    names = scenarios.split(",")
+    if len(set(names)) != len(names) or not set(names).issubset(SCENARIOS):
+        raise ValueError(f"Unknown or duplicate official scenarios: {scenarios}")
     result = official_notebook(candidate, tools_commit, kit)
     result["cells"][0] = cell(
-        "# Soup Multi-LoRA Phase 4 targeted Burst and Tiny\n\n"
+        f"# Soup Multi-LoRA targeted official diagnostics\n\nSelected scenarios: {scenarios}. "
         "Attach the official kit to a private notebook, select GPU T4 ×2 and Internet, then Save & Run All once. "
         "This invokes the unchanged stand_drive.py with its supported --scenarios option. "
         "Use the evidence ZIP for scenario measurements. This is a partial run without an official aggregate score.\n",
@@ -22,6 +26,10 @@ def build(candidate, tools_commit, kit, flags):
     )
     target_path = "scripts/phase4_targeted.py"
     program = subprocess.check_output(["git", "show", f"{tools_commit}:{target_path}"])
+    supports_scenarios = b'cli.add_argument("--scenarios"' in program
+    if not supports_scenarios and scenarios != "burst,tiny":
+        raise ValueError("The selected tooling revision supports only Burst and Tiny")
+    scenario_args = ["--scenarios", scenarios] if supports_scenarios else []
     old_setup = "".join(result["cells"][2]["source"])
     old_setup = old_setup.replace("('soup-phase31-official-'", "('soup-phase4-targeted-'")
     old_setup = old_setup.replace("OUTPUTS = ", "OUTPUTS = ('ready.txt', 'solution.log', 'drive.log', 'quality.log', 'drive/drive.json', 'drive/quality.json')\n_UNUSED = ")
@@ -36,9 +44,9 @@ target.write_bytes(program)
 code = 1
 try:
     assert STAGES['setup'] == 0
-    print('Starting Burst and Tiny through the public drive.', flush=True)
+    print('Starting selected scenarios through the public drive.', flush=True)
     code = subprocess.call([PYTHON, target, '--kit', kit_path, '--solution', ROOT, '--out', OUT,
-                            '--evidence', RUN, '--flags', json.dumps(flags)], env=ENV, cwd='/kaggle/working')
+                            '--evidence', RUN, '--flags', json.dumps(flags), *{scenario_args!r}], env=ENV, cwd='/kaggle/working')
 finally:
     preserve('targeted', code)
 if code:
@@ -53,10 +61,11 @@ if __name__ == "__main__":
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--kit", type=Path, default=Path(".local/harness/soup-backend-multi-lora"))
     parser.add_argument("--output", type=Path, default=Path(".local/phase4/soup-phase4-targeted.ipynb"))
+    parser.add_argument("--scenarios", default="burst,tiny")
     parser.add_argument("flags", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     flags = args.flags[1:] if args.flags[:1] == ["--"] else args.flags
-    result = build(args.candidate, args.commit, args.kit, flags)
+    result = build(args.candidate, args.commit, args.kit, flags, scenarios=args.scenarios)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=1) + "\n")
     print(args.output.resolve())

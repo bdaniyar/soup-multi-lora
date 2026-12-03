@@ -50,6 +50,20 @@ Phase 3.1 verified three and four active contexts on one T4 with synthetic input
 
 [Phase 4 report](PHASE4_OPTIMIZATION.md) · [Machine-readable results](../benchmarks/phase4-experiments.json)
 
+## Phase 4.1 measurements
+
+| # | Hypothesis | Test | Numeric result | Confirmed/rejected |
+|---|---|---|---|---|
+| 4.1-A | Better scheduling alone closes the passing-score gap. | Recalculate the maximum score with Phase 4 makespans and all jobs in SLA. | Estimated upper bound 1.0233 against 1.20. | Rejected at the observed makespans. |
+| 4.1-B | Routing and LoRA operations are material GPU costs. | Two-device CUPTI profile on short, homogeneous r16 and mixed real-Qwen3 fixtures. | Routing and LoRA about 29.3–48.4% of linked accelerator time. Mixed 65,621 kernels in four profiled ticks. | Confirmed in profiled fixtures. The share of production makespan remains unmeasured. |
+| 4.1-C | Compatible queue look-ahead and committed-step priority can improve fast deadlines without starving batch jobs. | Local capacity, aging, step-order and numerical regressions. | 50 local tests passed across the suite. Same-layout step-order control gave identical final adapter parameters. | Local semantics verified. Combined routing fast completion became slower on both T4s, 3.77/4.12 s → 4.41/4.27 s. Keep step priority off for the targeted run. |
+| 4.1-D | Batch same-rank LoRA matrices and reuse row splits. | Same workloads, reverse execution order on the second T4. | Three homogeneous r16 adapters: 850/885 → 1,198/1,188 useful tokens/s; 25,011 → 18,955 device events. | Accepted for the combined trial. |
+| 4.1-E | Limit padding with grouped routing. | Three real-model fixtures and independent matched-layout numerical controls. | Mixed throughput 984/1,026 → 1,548/1,549, peak reserved 7.32 → 6.44 GiB; max raw gradient difference 2.7152%, same-seed and neighbor differences zero. | Accepted for official scenario diagnostics. |
+| 4.1-F | Unscale together or relax deterministic algorithms. | Paired single-factor comparisons on top of split routing. | Strict split 935/946 tok/s on homogeneous r16; foreach 893/929; relaxed CUDA 980/922. | Neither produced a consistent homogeneous gain. Retain strict CUDA and the original unscale path. |
+| 4.1-G | Faster routing, less padding and balanced admission improve both service tiers. | Official Steady/Burst subset on two T4s. | Steady 341.5 s, 39/40 on time. Burst 540.7 s, 36/56 on time. All 96 quality checks passed. | Confirmed jointly for these scenarios. |
+| 4.1-H | Contiguous output and a higher safe capacity improve throughput. | Paired T4 routing and allocator-gated 3,072 trials. | Homogeneous 1,181/1,108 → 1,227/1,324 tokens/s. Short and mixed routing gains inconsistent. 3,072 slower than 2,048 on both short and medium. | Retain grouped routing and the 2,048 cap for the full stand. |
+| 4.1-I | The combined candidate retains quality and closes the passing-score gap. | Complete unchanged official open-seed evaluation with T4 ×2. | 0.7433 → 1.0394 against 1.20. All four gates passed and 198/198 adapters were delivered. Steady/Burst improved and Tiny missed two fast deadlines. | Quality confirmed. Passing threshold remains unmet. |
+
 ## Sequence and evidence
 
 1. Local validation of formatting and synthetic HTTP/gradient/archive checks, then the small T4 import/injection/SDPA probe and a fresh real-model step with export on each GPU. Allow ~20–30 min.

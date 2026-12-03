@@ -332,3 +332,51 @@ def test_padding_limit_rotates_incompatible_rows_and_delivers(tmp_path):
     assert [row.assignment for row in trainer._plan()] == ["long", "long"]
     assert [row.assignment for row in trainer._plan()] == ["short", "short"]
     assert {item.assignment: item.steps for item in finish(trainer)} == {"long": 1, "short": 1}
+
+
+def test_fast_step_priority_commits_complete_steps_and_rotates_batch_owners(tmp_path):
+    req = job(4, {"q_proj", "v_proj"}, batch=2)
+    row = EncodedExample((1, 2, 3, 4, 5), (-100, -100, 3, 4, 5))
+    base = tiny_base()
+    outcomes = []
+    for prioritized in (False, True):
+        trace = []
+        trainer = SharedTrainer(tmp_path, CPU, 0, base=copy.deepcopy(base), token_budget=8,
+                                actual_lengths=True, prioritize_steps=prioritized)
+        contexts = {}
+        for name, tier, count in (("batch-a", "batch", 4), ("fast", "fast", 12), ("batch-b", "batch", 4)):
+            contexts[name] = trainer.admit(name, req, (row,) * count, tmp_path / f"{name}-{prioritized}.tar",
+                                           lambda _loss, owner=name: trace.append(owner), tier=tier)
+        results = finish(trainer)
+        assert {item.assignment: item.steps for item in results} == {"fast": 6, "batch-a": 2, "batch-b": 2}
+        outcomes.append({name: params(context.adapter) for name, context in contexts.items()})
+        if prioritized:
+            assert trace[:2] == ["fast", "fast"]
+            assert {trace[2], trace[5]} == {"batch-a", "batch-b"}
+            assert trace[3:5] == ["fast", "fast"]
+    for name, expected in outcomes[0].items():
+        close(outcomes[1][name], expected, atol=0, rtol=0)
+
+
+@pytest.mark.parametrize("third_rank", [4, 8])
+def test_split_and_grouped_routing_keep_independent_gradients_and_updates(tmp_path, third_rank):
+    base = tiny_base()
+    runs = []
+    for mode in ({}, {"split_routing": True}, {"split_routing": True, "grouped_lora": True, "foreach_unscale": True},
+                 {"split_routing": True, "contiguous_lora": True}):
+        trainer = SharedTrainer(tmp_path, CPU, 0, base=copy.deepcopy(base), supervised_head=True, **mode)
+        contexts = {}
+        for name, rank, targets in (("a", 4, ALL_TARGETS), ("b", 4, ALL_TARGETS), ("c", third_rank, ATTENTION_TARGETS)):
+            contexts[name] = trainer.admit(name, job(rank, targets, epochs=2), ROWS, tmp_path / f"{name}.tar",
+                                           lambda _loss: None)
+            contexts[name].scale = 128.0
+        results = finish(trainer)
+        assert len(results) == 3 and all(x.steps == 4 for x in results)
+        runs.append({name: (params(c.adapter), dict(c.adapter.named_parameters()), c.optimizer)
+                     for name, c in contexts.items()})
+    for trial in runs[1:]:
+        for name, (outputs, weights, optimizer) in trial.items():
+            expected, baseline_weights, baseline_optimizer = runs[0][name]
+            close(outputs, expected)
+            for key, p in weights.items():
+                close(optimizer.state[p], baseline_optimizer.state[baseline_weights[key]], atol=1e-7)

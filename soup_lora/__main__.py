@@ -26,10 +26,21 @@ def main() -> None:
     parser.add_argument("--shared-capacity", type=int, choices=(2, 3, 4), default=3)
     parser.add_argument("--actual-lengths", action=argparse.BooleanOptionalAction, default=True,
                         help="use actual padded tokens as the only row cap")
-    parser.add_argument("--length-aware", action="store_true", help="sort rows within each logical step by encoded length")
+    parser.add_argument("--length-aware", action=argparse.BooleanOptionalAction, default=True,
+                        help="sort rows within each logical step by encoded length")
     parser.add_argument("--causal-sdpa", action=argparse.BooleanOptionalAction, default=True,
                         help="use repeated KV heads and causal right-padded SDPA")
-    parser.add_argument("--limit-padding", action="store_true", help="keep at least two thirds of each batch useful")
+    parser.add_argument("--limit-padding", action=argparse.BooleanOptionalAction, default=True,
+                        help="keep at least two thirds of each batch useful")
+    parser.add_argument("--balanced-admission", action=argparse.BooleanOptionalAction, default=True,
+                        help="match queued work to available GPU slots")
+    parser.add_argument("--prioritize-steps", action="store_true", help="favor fast logical steps with bounded batch aging")
+    parser.add_argument("--grouped-lora", action=argparse.BooleanOptionalAction, default=True,
+                        help="batch equal-rank and equal-row-count adapter projections")
+    parser.add_argument("--contiguous-lora", action="store_true", help="apply the grouped residual to all compatible rows at once")
+    parser.add_argument("--split-routing", action=argparse.BooleanOptionalAction, default=True,
+                        help="use one differentiable split per projection")
+    parser.add_argument("--foreach-unscale", action="store_true", help="unscale together and read finite scalars once per adapter")
     parser.add_argument("--fused-adamw", action=argparse.BooleanOptionalAction, default=True,
                         help="use fused AdamW for shared adapter updates")
     parser.add_argument("--reserve-fast", action=argparse.BooleanOptionalAction, default=True,
@@ -67,6 +78,10 @@ def main() -> None:
             reserve_fast=args.reserve_fast, profile_batches=args.profile_batches,
             schedule_by_work=args.schedule_by_work,
             causal_sdpa=args.causal_sdpa, limit_padding=args.limit_padding,
+            balanced_admission=args.balanced_admission, prioritize_steps=args.prioritize_steps,
+            grouped_lora=args.grouped_lora, foreach_unscale=args.foreach_unscale,
+            contiguous_lora=args.contiguous_lora,
+            split_routing=args.split_routing,
         )
         if not args.sequential_workers:
             event("shared_options", **asdict(options))
