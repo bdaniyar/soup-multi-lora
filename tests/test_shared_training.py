@@ -334,6 +334,25 @@ def test_padding_limit_rotates_incompatible_rows_and_delivers(tmp_path):
     assert {item.assignment: item.steps for item in finish(trainer)} == {"long": 1, "short": 1}
 
 
+def test_shape_lookahead_joins_compatible_prefixes_without_skipping_first_owner(tmp_path):
+    def example(size):
+        return EncodedExample((1,) * size, (-100,) * (size - 1) + (1,))
+
+    for lookahead, expected in ((False, ["short"]), (True, ["short", "long", "long", "long"])):
+        trainer = SharedTrainer(tmp_path, CPU, 0, base=tiny_base(), actual_lengths=True,
+                                length_aware=True, limit_padding=True, shape_lookahead=lookahead)
+        req = job(4, {"q_proj", "v_proj"}, batch=3)
+        trainer.admit("short", req, (example(12),), tmp_path / "short.tar", lambda _: None)
+        long = trainer.admit("long", req, (example(48),) * 3, tmp_path / "long.tar", lambda _: None)
+        selected = trainer._plan()
+        assert [row.assignment for row in selected] == expected
+        assert [row.index for row in selected if row.assignment == "long"] == [
+            index for index, _ in long.step.rows[:len(expected) - 1]
+        ]
+        assert long.step.denominator == 3
+        assert {item.assignment: item.steps for item in finish(trainer)} == {"long": 1, "short": 1}
+
+
 def test_fast_step_priority_commits_complete_steps_and_rotates_batch_owners(tmp_path):
     req = job(4, {"q_proj", "v_proj"}, batch=2)
     row = EncodedExample((1, 2, 3, 4, 5), (-100, -100, 3, 4, 5))

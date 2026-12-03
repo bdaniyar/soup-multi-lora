@@ -21,6 +21,7 @@ def notebook(commit, stage="profile"):
              "phase42-compute": "# Soup Multi-LoRA Phase 4.2 paired compute trials",
              "phase42-residual": "# Soup Multi-LoRA Phase 4.2 paired FP32 residual trials",
              "phase42-joined": "# Soup Multi-LoRA Phase 4.2 shared projection residuals",
+             "phase42-planner": "# Soup Multi-LoRA Phase 4.2 physical batch look-ahead",
              "phase42-admission": "# Soup Multi-LoRA Phase 4.2 paired HTTP admission trials"}[stage]
     description = ("Run the same synthetic arrivals with both admission policies in opposite order."
                    if stage == "phase42-admission" else
@@ -38,7 +39,7 @@ def notebook(commit, stage="profile"):
     )
     if stage != "profile":
         paths += ("scripts/phase41_ab.py",)
-    if stage in ("phase42-compute", "phase42-residual", "phase42-joined"):
+    if stage.startswith("phase42-") and stage != "phase42-admission":
         paths += ("scripts/phase42_compute.py",)
     if stage == "phase42-admission":
         paths += ("scripts/phase42_admission.py",)
@@ -103,13 +104,11 @@ if code:
         if stage == "capacity":
             runner = runner.replace("'--snapshot'", "'--capacity-trial', '--snapshot'")
             runner = runner.replace("'ab'", "'capacity'").replace("f'ab-", "f'capacity-")
-        if stage in ("phase42-compute", "phase42-residual", "phase42-joined"):
+        if stage.startswith("phase42-"):
             runner = (runner.replace("scripts.phase41_ab", "scripts.phase42_compute")
                       .replace("'ab'", "'compute'").replace("f'ab-", "f'compute-"))
-        if stage == "phase42-residual":
-            runner = runner.replace("'--snapshot'", "'--residual-trial', '--snapshot'")
-        if stage == "phase42-joined":
-            runner = runner.replace("'--snapshot'", "'--joined-trial', '--snapshot'")
+        if stage in ("phase42-residual", "phase42-joined", "phase42-planner"):
+            runner = runner.replace("'--snapshot'", f"'--{stage.removeprefix('phase42-')}-trial', '--snapshot'")
         result["cells"][3] = cell(runner)
     return result
 
@@ -169,7 +168,7 @@ if __name__ == "__main__":
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--stage", choices=(
         "profile", "ab", "combination", "capacity", "phase42-compute", "phase42-residual", "phase42-joined",
-        "phase42-admission",
+        "phase42-planner", "phase42-admission",
     ), default="profile")
     parser.add_argument("--continue-from", help="emit a continuation cell for the given running A/B revision")
     parser.add_argument("--output", type=Path)

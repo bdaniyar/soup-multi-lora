@@ -32,6 +32,8 @@ def main() -> None:
                         help="use repeated KV heads and causal right-padded SDPA")
     parser.add_argument("--limit-padding", action=argparse.BooleanOptionalAction, default=True,
                         help="keep at least two thirds of each batch useful")
+    parser.add_argument("--shape-lookahead", action="store_true",
+                        help="consider compatible row prefixes before selecting a physical batch")
     parser.add_argument("--balanced-admission", action=argparse.BooleanOptionalAction, default=True,
                         help="match queued work to available GPU slots")
     parser.add_argument("--cost-admission", action="store_true",
@@ -99,6 +101,7 @@ def main() -> None:
             join_residuals=args.join_residuals,
             profile_progress=args.profile_progress,
             split_routing=args.split_routing,
+            shape_lookahead=args.shape_lookahead,
         )
         if not args.sequential_workers:
             event("shared_options", **asdict(options))

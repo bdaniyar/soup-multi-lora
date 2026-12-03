@@ -91,7 +91,7 @@ class SharedTrainer:
         causal_sdpa: bool = False, limit_padding: bool = False, prioritize_steps: bool = False,
         grouped_lora: bool = False, split_routing: bool = False, foreach_unscale: bool = False,
         contiguous_lora: bool = False, selective_contiguous: bool = False, lora_compute: str = "fp32",
-        fused_residual: bool = False, join_residuals: bool = False,
+        fused_residual: bool = False, join_residuals: bool = False, shape_lookahead: bool = False,
         record_batch: Callable[[dict], None] | None = None,
         observe_step: Callable[[Context, str], None] | None = None,
     ):
@@ -105,6 +105,7 @@ class SharedTrainer:
         self.fused_adamw = fused_adamw
         self.causal_sdpa = causal_sdpa
         self.limit_padding = limit_padding
+        self.shape_lookahead = shape_lookahead
         self.prioritize_steps = prioritize_steps
         self.foreach_unscale = foreach_unscale
         self.preferred_step = None
@@ -172,7 +173,48 @@ class SharedTrainer:
                 count += 1
                 longest = max(longest, length)
                 useful += length
-        return tuple(row for group in groups.values() for row in group)
+        greedy = tuple(row for group in groups.values() for row in group)
+        if self.shape_lookahead and self.actual_lengths and self.length_aware and len(order) > 1:
+            return self._shape_batch(order, greedy, useful, count * longest)
+        return greedy
+
+    def _shape_batch(self, order, greedy, useful, padded):
+        """Try compatible prefixes without delaying the first owner's next row."""
+        candidates = [tuple(PhysicalRow(context.assignment, context.step.number, index, row)
+                            for index, row in context.step.rows[context.step.cursor:]) for context in order]
+        lengths = [tuple(len(row.example.input_ids) for row in group) for group in candidates]
+        first_width = lengths[0][0]
+        best = greedy
+        # Estimate fixed work per pass and attention work per padded position.
+        def efficiency(tokens, positions, width):
+            return tokens / (384 + positions * (1 + width / 1024))
+
+        best_useful = useful
+        best_efficiency = efficiency(useful, padded, padded // len(greedy))
+        for width in sorted({length for group in lengths for length in group
+                             if first_width <= length <= self.token_budget}):
+            room = self.token_budget // width
+            counts = [0] * len(order)
+            selected = tokens = actual_width = 0
+            for offset in range(max(map(len, lengths))):
+                for i, group in enumerate(lengths):
+                    if selected == room:
+                        break
+                    if offset < len(group) and group[offset] <= width:
+                        counts[i] += 1
+                        selected += 1
+                        tokens += group[offset]
+                        actual_width = max(actual_width, group[offset])
+                if selected == room:
+                    break
+            positions = actual_width * selected
+            if tokens <= best_useful or (self.limit_padding and 3 * tokens < 2 * positions):
+                continue
+            score = efficiency(tokens, positions, actual_width)
+            if score >= best_efficiency:
+                best_efficiency, best_useful = score, tokens
+                best = tuple(row for group, n in zip(candidates, counts, strict=True) for row in group[:n])
+        return best
 
     def _step_order(self, order: list[Context]) -> list[Context]:
         preferred = self.active.get(self.preferred_step)
