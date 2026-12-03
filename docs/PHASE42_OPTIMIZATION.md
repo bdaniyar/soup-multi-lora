@@ -101,8 +101,34 @@ The experimental planner compares valid prefixes within the current logical step
 
 ### Full stand candidate
 
-Candidate `517dee72e8bb23c43c2f37bbeefe5043585af273` enables selective contiguous routing, guarded fourth-context admission and common projection residual joining in `bash run.sh`. It uses FP32 LoRA and balanced admission. The source archive SHA-256 is `dd1776c8cffa3ceeb777b03363631662b50c4f476347941b56c1a4d8020586a2`. Build it with `uv run --locked python -m scripts.make_phase31_notebook official --phase4 --candidate 517dee7 --commit 517dee7 --output .local/phase42/soup-phase42-official.ipynb`. Local regression yielded 59 passed, two CUDA-only skips, and one pre-existing Starlette warning.
+Candidate `517dee72e8bb23c43c2f37bbeefe5043585af273` enables selective contiguous routing, guarded fourth-context admission and common projection residual joining in `bash run.sh`. It uses FP32 LoRA and balanced admission. The source archive SHA-256 is `dd1776c8cffa3ceeb777b03363631662b50c4f476347941b56c1a4d8020586a2`. Build the interactive reproduction with `uv run --locked python -m scripts.make_phase31_notebook official --phase4 --interactive --candidate 517dee7 --commit 517dee7 --output .local/phase42/soup-phase42-official-interactive.ipynb`. Local regression yielded 59 passed, two CUDA-only skips, and one pre-existing Starlette warning.
 
 Kaggle displayed 18 quota hours before the saved development attempt on December 3 at approximately 20:42 Almaty time. After more than 35 minutes queued, Kaggle confirmed cancellation with 0 B of output before execution. [Cancelled saved development version](https://www.kaggle.com/code/dnaiyarbbb/notebook715e082a62?scriptVersionId=377720174)
 
-One private interactive draft used the same competition input, Internet and candidate. The GPU preflight saw two Tesla T4s with 15,360 MiB each, a writable working directory, fresh source and output paths, and no CUDA processes. The source cell checked the snapshot and extracted it at 21:45 Almaty time. VS Code did not connect to this draft, so these checks ran in the Kaggle editor. An editor input failure attempted the stand guard before setup had defined `STAGES`. The official wrapper did not run in that attempt. [Interactive draft](https://www.kaggle.com/code/dnaiyarbbb/notebook715e082a62/edit) · [Official result record](../benchmarks/phase42-official.json)
+One private interactive draft used the same competition input, Internet and candidate. The GPU preflight saw two Tesla T4s with 15,360 MiB each, a writable working directory, fresh source and output paths, and no CUDA processes. The source snapshot was verified and extracted at 21:45 Almaty time. VS Code did not connect to this draft. An editor input error ran the stand guard before setup defined `STAGES`. The participant then started the setup and stand cells in the same Kaggle draft. The source from the first successful extraction was used for the single full run. [Interactive draft](https://www.kaggle.com/code/dnaiyarbbb/notebook715e082a62/edit)
+
+### Official results
+
+**1.0506 against the 1.20 threshold.** All four official gates passed. The score is 1.08% higher than the Phase 4.1 score of 1.0394. Reaching 1.20 requires another 14.22% relative improvement. `Mixed` is recorded as `hetero` in the harness. Fast p95 is latency divided by the job's reference training time.
+
+| Scenario | Makespan Phase 4.1 → Phase 4.2 | Fast in SLA | Batch in SLA | Fast p95 slowdown | Ratio |
+|---|---:|---:|---:|---:|---:|
+| Steady | 353.1 → 332.2 s | 12/13 → 10/13 | 27/27 → 27/27 | 5.254× → 4.045× | 1.0917 → 1.1010 |
+| Burst | 519.3 → 517.7 s | 5/6 → 6/6 | 32/50 → 32/50 | 4.518× → 6.077× | 1.1166 → 1.1497 |
+| Mixed | 404.3 → 412.0 s | 6/9 → 5/9 | 21/21 → 21/21 | 6.575× → 9.392× | 0.9354 → 0.8840 |
+| Tiny | 336.8 → 316.7 s | 10/12 → 10/12 | 48/48 → 48/48 | 5.324× → 4.853× | 1.0238 → 1.0888 |
+
+All 186 scenario adapters, 11 isolation adapters and the API probe adapter were delivered. The original scoring files are complete. There were 5,865 successful optimizer updates and no OOM retries, overflow retries or requeues. Cold service readiness was 95 s. Peak allocated and reserved memory were 10.01 and 14.28 GiB. The wrapper took 2,285.08 s with exit code 0. The GPU draft ran approximately 73 minutes, including setup and recovery before execution. After stopping it, Kaggle displayed `Quota: 12:18 / 30 hrs`, which implies approximately 17 h 42 min remaining. The model revision was `c1899de289a04d12100db370d81485cdf75e47ca`. Stand dependency planning and installation took 6.16 and 21.92 s, with `torch==2.11.0+cu130` preserved. Both T4s used driver `580.178.04`.
+
+| Scenario | Mean loss delta | Worst loss delta | Quality checks passed |
+|---|---:|---:|---:|
+| Steady | −0.002161 | +0.013885 | 40/40 |
+| Burst | +0.000004 | +0.014738 | 56/56 |
+| Mixed | −0.000195 | +0.049215 | 30/30 |
+| Tiny | +0.001472 | +0.065130 | 60/60 |
+
+The largest scenario mean increase was 0.001472 against the 0.01 limit. The worst individual increase was 0.065130 against 0.10. The largest absolute canary-neighbor shift was 0.000988 against 0.03. Canary A's loss decreased from 7.313758 to 1.079461. The garbage-neighbor delta was 0.000267 against 0.03 and the isolation report flagged no reuse. The wrapper signaled the whole process group. Both workers exited with −15 and without Stop acknowledgments. Both worker PIDs were absent afterwards, and the last shutdown sample showed 0 MiB and no compute processes on both T4s. Kaggle showed **Draft Session off** and **0 Active Events** after download and verification.
+
+The full run had 27 late jobs, compared with 25 in Phase 4.1. Of the 18 late Burst batch jobs, 12 still awaited admission at their deadline. Their median time from POST acknowledgment to assignment was 345.95 s and median training time was 49.15 s. Mixed had four late fast jobs. Two already spent 91.21 and 109.38 s in training against windows of 70.29 and 101.70 s. The other two trained for 39.99 and 17.94 s against 60 s windows. Their time outside training was enough to miss the deadline. Steady's three and Tiny's two late fast jobs were also in training or within the clock alignment uncertainty at their deadline. The logs did not record per-step timestamps for this candidate. Perfect deadline compliance at the measured makespans would give an estimated 1.2337, an arithmetic bound using rounded scenario ratios.
+
+The official ZIP SHA-256 is `3958288710d58b691e65a55074c2ebec2c6d927f3bea87dbffa8a3e9deb95145`. It verified against 19 source files, 11 kit files and the original runner. The separate setup ZIP SHA-256 is `1d79c959ab68f0bc36c97f69adcebb3ca1f63c2666b32e700229a4d3464e4489`. Both archives and the raw results are in `.local/phase42/official-v1/`. This was an interactive draft run with a local evidence archive. The cancelled saved attempt remains recorded. [Official result record](../benchmarks/phase42-official.json)
