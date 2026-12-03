@@ -13,4 +13,11 @@ Use Python 3.13 via `uv run` for project commands. See [Requirements](docs/REQUI
 - Fast deadline is arrival + max(60 s, 3 × baseline time), batch arrival + 360 s. Both GPUs are charged over makespan. Scenario mean loss shift ≤0.01, each adapter ≤0.10. Canary neighbor tolerance 0.03, A learns by >1.0, garbage-neighbor tolerance 0.03. Any delivery, quality, API or isolation failure invalidates the run. 1.20 is the minimum official score. Open-seed results and estimates do not establish hidden-seed results.
 - Submit one Kaggle Writeup and attached reproducible notebook before 2026-12-06 21:00 Almaty time. Use T4 ×2 and internet on, attach the official kit, build `/kaggle/working/solution`, retain `/kaggle/working/stand-out`, and embed a reviewable pinned source snapshot or clone a pinned commit accessible to the reproducibility run. Include the hypothesis results table with rejected hypotheses and third-party citations. Keep credentials out of source, notebook cells, URLs and logs.
 
+## Kaggle development runs
+
+- Default to a private interactive Kaggle notebook and the supported **Run → Kaggle Jupyter Server** connection for experiments, targeted scenarios, and full official benchmarks during development. Verify that the remote kernel can see both T4s before starting training.
+- Reuse an active runtime and verified model/dependency assets when appropriate. Use isolated source and output directories for each run, and keep cold-readiness measurements on clean service assets. Run GPU workloads sequentially within a session. A lightweight monitor may use a separate kernel in the same runtime.
+- Download and verify evidence before stopping a draft. Confirm **Draft Session off**. When interactive execution is unavailable and a development run is queued, reassess within 10 minutes. Confirm a queued run has not started and is cancelled before trying another execution method.
+- Use **Save & Run All** for the final submission notebook. Follow the [Kaggle workflow](docs/KAGGLE_WORKFLOW.md) for connection, evidence and submission details.
+
 Keep generated assets under ignored paths and small evidence under `benchmarks/` or `docs/`. Record uncertainty and distinguish measured results, published baselines, and estimates. Never publish or merge a phase branch without authorization.
