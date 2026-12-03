@@ -2,17 +2,30 @@
   "phase42_official_run": {
     "candidate_commit": "517dee72e8bb23c43c2f37bbeefe5043585af273",
     "candidate_source_zip_sha256": "dd1776c8cffa3ceeb777b03363631662b50c4f476347941b56c1a4d8020586a2",
-    "status": "queued",
-    "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebook715e082a62?scriptVersionId=377720174",
-    "version": 1,
-    "execution": "Save & Run All",
+    "status": "interactive_preflight_verified",
+    "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebook715e082a62/edit",
+    "version": null,
+    "execution": "Kaggle interactive draft editor",
     "accelerator": "GPU T4 x2",
     "official_input_attached": true,
     "internet_enabled": true,
-    "draft_session": "off",
+    "draft_session": "running_at_last_check",
     "quota_hours_before": 18,
     "score": null,
-    "evidence_zip": null
+    "evidence_zip": null,
+    "preflight": {
+      "two_tesla_t4_verified": true,
+      "gpu_memory_mib_each": 15360,
+      "no_cuda_processes": true,
+      "fresh_solution_and_output_paths": true,
+      "snapshot_extraction_verified_utc": "2026-12-03T16:45:00.536561Z"
+    },
+    "saved_attempt": {
+      "status": "cancelled_before_start",
+      "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebook715e082a62?scriptVersionId=377720174",
+      "version": 1,
+      "last_output_bytes": 0
+    }
   },
   "pass_threshold": 1.2,
   "best_fully_evaluated_score": 1.0394,
