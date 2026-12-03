@@ -91,6 +91,7 @@ class SharedTrainer:
         causal_sdpa: bool = False, limit_padding: bool = False, prioritize_steps: bool = False,
         grouped_lora: bool = False, split_routing: bool = False, foreach_unscale: bool = False,
         contiguous_lora: bool = False, selective_contiguous: bool = False, lora_compute: str = "fp32",
+        fused_residual: bool = False,
         record_batch: Callable[[dict], None] | None = None,
         observe_step: Callable[[Context, str], None] | None = None,
     ):
@@ -115,7 +116,8 @@ class SharedTrainer:
         self.base.train()
         self.model = SharedModel(self.base, causal_sdpa=causal_sdpa, grouped_lora=grouped_lora,
                                  split_routing=split_routing, contiguous_lora=contiguous_lora,
-                                 selective_contiguous=selective_contiguous, lora_compute=lora_compute)
+                                 selective_contiguous=selective_contiguous, lora_compute=lora_compute,
+                                 fused_residual=fused_residual)
         self.active: dict[str, Context] = {}
         self.turn = 0
 

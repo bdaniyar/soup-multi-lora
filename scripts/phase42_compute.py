@@ -24,6 +24,11 @@ OPTIONS = {
     "a-fp16": {**BASELINE, "lora_compute": "a-fp16"},
     "ab-fp16": {**BASELINE, "lora_compute": "ab-fp16"},
 }
+RESIDUAL_OPTIONS = {
+    "control": BASELINE,
+    "fused-residual": {**BASELINE, "fused_residual": True},
+    "selective-fused": {**OPTIONS["selective"], "fused_residual": True},
+}
 
 
 def lora_kernel_probe(base, device, mode):
@@ -45,35 +50,40 @@ def lora_kernel_probe(base, device, mode):
         model.close()
 
 
-def run(snapshot, output, scratch, device):
+def run(snapshot, output, scratch, device, *, residual_trial=False):
     torch.cuda.set_device(device)
     tokenizer = AutoTokenizer.from_pretrained(snapshot, local_files_only=True)
     prepare = PrepareExamples(tokenizer)
     pad = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
     base = SingleAdapterTrainer(snapshot, device, pad).base
     fixtures = workloads(prepare)
+    options = RESIDUAL_OPTIONS if residual_trial else OPTIONS
     report = {
-        "device": str(device), "torch": torch.__version__, "cuda": torch.version.cuda, "settings": OPTIONS,
+        "device": str(device), "torch": torch.__version__, "cuda": torch.version.cuda, "settings": options,
         "fp16_reduced_precision_reduction": torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction,
         "bounds": MIXED, "timing": {}, "kernels": {}, "parity": {}, "capacity": {},
     }
-    order = tuple(OPTIONS) if device.index == 0 else tuple(reversed(OPTIONS))
+    order = tuple(options) if device.index == 0 else tuple(reversed(options))
     time_group(base, fixtures["short"], scratch, pad, device, BASELINE)
     for fixture, jobs in fixtures.items():
         report["timing"][fixture] = {}
         for name in order:
-            report["timing"][fixture][name] = time_group(base, jobs, scratch, pad, device, OPTIONS[name])
+            report["timing"][fixture][name] = time_group(base, jobs, scratch, pad, device, options[name])
             write(output, report)
     for name in order:
-        report["kernels"][name] = kernel_count(base, fixtures["homogeneous"], scratch, pad, device, OPTIONS[name])
-        report["kernels"][name]["isolated_lora"] = lora_kernel_probe(base, device, OPTIONS[name].get("lora_compute", "fp32"))
+        report["kernels"][name] = kernel_count(base, fixtures["homogeneous"], scratch, pad, device, options[name])
+        if not residual_trial:
+            report["kernels"][name]["isolated_lora"] = lora_kernel_probe(
+                base, device, options[name].get("lora_compute", "fp32")
+            )
         write(output, report)
-    short_jobs = {f"{prefix}-{name}": job for prefix in ("wave-a", "wave-b")
-                  for name, job in fixtures["short"].items()}
-    for capacity in ((2, 3, 4) if device.index == 0 else (4, 3, 2)):
-        report["capacity"][str(capacity)] = queue_experiment(
-            base, short_jobs, scratch, pad, device, False, settings=BASELINE, capacity=capacity
-        )
+    if not residual_trial:
+        short_jobs = {f"{prefix}-{name}": job for prefix in ("wave-a", "wave-b")
+                      for name, job in fixtures["short"].items()}
+        for capacity in ((2, 3, 4) if device.index == 0 else (4, 3, 2)):
+            report["capacity"][str(capacity)] = queue_experiment(
+                base, short_jobs, scratch, pad, device, False, settings=BASELINE, capacity=capacity
+            )
     write(output, report)
     for name in order:
         if name == "control":
@@ -82,8 +92,8 @@ def run(snapshot, output, scratch, device):
         case_output = output.with_name(f"{output.stem}-{name}.json")
         try:
             parities(base, snapshot, prepare, scratch / name, pad, device, details,
-                     variants={"control": BASELINE, name: OPTIONS[name]}, repeat_variant=name,
-                     output=case_output, third_rank=16 if name == "selective" else 8,
+                     variants={"control": BASELINE, name: options[name]}, repeat_variant=name,
+                     output=case_output, third_rank=16 if options[name].get("selective_contiguous") else 8,
                      examples_per_adapter=12, batch_size=4)
             details["passed"] = all(row["same_layout"] and not row["threshold_failures"]
                                     for row in details["parity"].values())
@@ -99,6 +109,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--scratch", type=Path, required=True)
     parser.add_argument("--device", required=True)
+    parser.add_argument("--residual-trial", action="store_true")
     args = parser.parse_args()
     args.scratch.mkdir(parents=True)
-    run(args.snapshot, args.output / f"compute-{args.device[-1]}.json", args.scratch, torch.device(args.device))
+    run(args.snapshot, args.output / f"compute-{args.device[-1]}.json", args.scratch, torch.device(args.device),
+        residual_trial=args.residual_trial)

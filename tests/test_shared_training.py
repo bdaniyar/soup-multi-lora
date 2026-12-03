@@ -395,6 +395,20 @@ def test_selective_contiguous_dispatch_uses_compatible_material_work():
     router.close()
 
 
+def test_fused_residual_preserves_fp32_scale_and_backward_exactly():
+    router = SharedModel(tiny_base(), fused_residual=True)
+    output = torch.linspace(-2, 2, 24, dtype=torch.float16).reshape(2, 3, 4).requires_grad_()
+    residual = torch.linspace(0.002, 1, 24).reshape_as(output).requires_grad_()
+    incoming = torch.linspace(-1, 1, 24, dtype=output.dtype).reshape_as(output)
+    reference = (output + residual * 2).to(output.dtype)
+    fused = router._add_residual(output, residual, 2)
+    torch.testing.assert_close(fused, reference, rtol=0, atol=0)
+    for actual, expected in zip(torch.autograd.grad(fused, (output, residual), incoming),
+                                torch.autograd.grad(reference, (output, residual), incoming), strict=True):
+        torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+    router.close()
+
+
 @pytest.mark.parametrize("mode", ["a-fp16", "ab-fp16"])
 def test_low_precision_gemm_updates_fp32_masters_without_cross_owner_gradients(mode):
     router = SharedModel(tiny_base(), lora_compute=mode)

@@ -46,6 +46,7 @@ def main() -> None:
                         help="use contiguous residuals for compatible groups with sufficient rows and tokens")
     parser.add_argument("--lora-compute", choices=("fp32", "a-fp16", "ab-fp16"), default="fp32",
                         help="numeric type for LoRA GEMMs; master parameters and AdamW remain FP32")
+    parser.add_argument("--fused-residual", action="store_true", help="apply alpha/r during the FP32 LoRA output add")
     parser.add_argument("--split-routing", action=argparse.BooleanOptionalAction, default=True,
                         help="use one differentiable split per projection")
     parser.add_argument("--foreach-unscale", action="store_true", help="unscale together and read finite scalars once per adapter")
@@ -92,6 +93,7 @@ def main() -> None:
             grouped_lora=args.grouped_lora, foreach_unscale=args.foreach_unscale,
             contiguous_lora=args.contiguous_lora,
             selective_contiguous=args.selective_contiguous, lora_compute=args.lora_compute,
+            fused_residual=args.fused_residual,
             profile_progress=args.profile_progress,
             split_routing=args.split_routing,
         )

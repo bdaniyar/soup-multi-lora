@@ -19,6 +19,7 @@ def notebook(commit, stage="profile"):
              "combination": "# Soup Multi-LoRA Phase 4.1 combined routing and padding",
              "capacity": "# Soup Multi-LoRA Phase 4.1 contiguous grouped routing and token capacity",
              "phase42-compute": "# Soup Multi-LoRA Phase 4.2 paired compute trials",
+             "phase42-residual": "# Soup Multi-LoRA Phase 4.2 paired FP32 residual trials",
              "phase42-admission": "# Soup Multi-LoRA Phase 4.2 paired HTTP admission trials"}[stage]
     description = ("Run the same synthetic arrivals with both admission policies in opposite order."
                    if stage == "phase42-admission" else
@@ -36,7 +37,7 @@ def notebook(commit, stage="profile"):
     )
     if stage != "profile":
         paths += ("scripts/phase41_ab.py",)
-    if stage == "phase42-compute":
+    if stage in ("phase42-compute", "phase42-residual"):
         paths += ("scripts/phase42_compute.py",)
     if stage == "phase42-admission":
         paths += ("scripts/phase42_admission.py",)
@@ -101,9 +102,11 @@ if code:
         if stage == "capacity":
             runner = runner.replace("'--snapshot'", "'--capacity-trial', '--snapshot'")
             runner = runner.replace("'ab'", "'capacity'").replace("f'ab-", "f'capacity-")
-        if stage == "phase42-compute":
+        if stage in ("phase42-compute", "phase42-residual"):
             runner = (runner.replace("scripts.phase41_ab", "scripts.phase42_compute")
                       .replace("'ab'", "'compute'").replace("f'ab-", "f'compute-"))
+        if stage == "phase42-residual":
+            runner = runner.replace("'--snapshot'", "'--residual-trial', '--snapshot'")
         result["cells"][3] = cell(runner)
     return result
 
@@ -162,7 +165,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--stage", choices=(
-        "profile", "ab", "combination", "capacity", "phase42-compute", "phase42-admission",
+        "profile", "ab", "combination", "capacity", "phase42-compute", "phase42-residual", "phase42-admission",
     ), default="profile")
     parser.add_argument("--continue-from", help="emit a continuation cell for the given running A/B revision")
     parser.add_argument("--output", type=Path)
