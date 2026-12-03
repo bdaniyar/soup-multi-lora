@@ -4671,5 +4671,354 @@
         }
       }
     }
+  },
+  "targeted_steady_burst": {
+    "evidence": {
+      "file": "soup-phase4-targeted-20261203T082211.461602Z-targeted.zip",
+      "sha256": "0e92fb52b9621faaabfc316a2ff35cfeb6e21ea364336ebb949a24c1c60378e0",
+      "candidate": "bf9830af8d77d2fcbb60d40efef660fc20cab86b",
+      "tooling": "bf9830af8d77d2fcbb60d40efef660fc20cab86b",
+      "source_files_verified": 19,
+      "kit_files_verified": 11,
+      "recorded_stage_codes": {
+        "setup": 0,
+        "targeted": 0
+      }
+    },
+    "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebookf6d9062ab0/edit",
+    "notebook": {
+      "candidate_commit": "bf9830af8d77d2fcbb60d40efef660fc20cab86b",
+      "candidate_zip_sha256": "9ef3220992ac0b307ce4c75ca4ff2b1242fdf5a5afebd2f8bc4b352d1bfa6159",
+      "runner_commit": "bf9830af8d77d2fcbb60d40efef660fc20cab86b",
+      "runner_sha256": "f231d69eab17e8cb7dfffa5708bc97a763c3ca96e0455a51f80867464171f053",
+      "stage_codes": {
+        "setup": 0,
+        "targeted": 0
+      },
+      "started_utc": "2026-12-03T08:22:11.461602+00:00",
+      "updated_utc": "2026-12-03T08:43:25.008933+00:00",
+      "elapsed_seconds": 1273.547331
+    },
+    "runtime": {
+      "accelerate": "1.16.0",
+      "fastapi": "0.165.0",
+      "huggingface-hub": "1.31.0",
+      "peft": "0.22.0",
+      "pydantic": "2.13.4",
+      "safetensors": "0.8.0",
+      "soup-cli": "0.78.0",
+      "tokenizers": "0.23.1",
+      "torch": "2.11.0+cu130",
+      "torchao": "0.10.0",
+      "transformers": "5.16.1",
+      "uvicorn": "0.55.0"
+    },
+    "hardware": [
+      [
+        "Tesla T4",
+        "15360 MiB",
+        "580.178.04"
+      ],
+      [
+        "Tesla T4",
+        "15360 MiB",
+        "580.178.04"
+      ]
+    ],
+    "summary": {
+      "kind": "official scenario subset; no official aggregate score",
+      "options": [
+        "--selective-contiguous",
+        "--adaptive-concurrency",
+        "--profile-progress"
+      ],
+      "ready_seconds": 69.26217106399997,
+      "scenarios": {
+        "steady": {
+          "metrics": {
+            "n_jobs": 40,
+            "n_done": 40,
+            "n_fast": 13,
+            "makespan_s": 334.6,
+            "gpu_hours": 0.1859,
+            "in_sla": 38,
+            "in_sla_per_gpu_hour": 204.4,
+            "fast_slowdown_p50": 2.942045454545455,
+            "fast_slowdown_p95": 4.294489993873801,
+            "batch_max_wait_s": 203.69500000000002,
+            "mean_t_service_s": 18.8,
+            "sum_t_service_s": 752.2,
+            "ratio_vs_reference": 1.1225
+          },
+          "quality": {
+            "n": 40,
+            "n_scored": 40,
+            "mean_delta": -0.0021705400080956005,
+            "max_delta": 0.013712776145403227,
+            "n_over_max": 0,
+            "pass": true
+          },
+          "tiers": {
+            "fast": {
+              "total": 13,
+              "delivered": 13,
+              "on_time": 11,
+              "median_end_to_end_s": 48.00399999999999,
+              "median_training_window_s": 45.80234922799991,
+              "median_outside_training_s": 4.8479660490000285
+            },
+            "batch": {
+              "total": 27,
+              "delivered": 27,
+              "on_time": 27,
+              "median_end_to_end_s": 79.478,
+              "median_training_window_s": 46.94491601200002,
+              "median_outside_training_s": 23.006083987999972
+            }
+          },
+          "physical_batch_participations": 1966,
+          "mixed_batch_participations": 1763,
+          "oom_retries": 0,
+          "overflow_retries": 0,
+          "peak_allocated_bytes": 10775492096,
+          "peak_reserved_bytes": 15428747264
+        },
+        "burst": {
+          "metrics": {
+            "n_jobs": 56,
+            "n_done": 56,
+            "n_fast": 6,
+            "makespan_s": 509.6,
+            "gpu_hours": 0.2831,
+            "in_sla": 39,
+            "in_sla_per_gpu_hour": 137.8,
+            "fast_slowdown_p50": 3.4080002927829014,
+            "fast_slowdown_p95": 4.539680022514791,
+            "batch_max_wait_s": 509.604,
+            "mean_t_service_s": 20.1,
+            "sum_t_service_s": 1127.0,
+            "ratio_vs_reference": 1.1993
+          },
+          "quality": {
+            "n": 56,
+            "n_scored": 56,
+            "mean_delta": 3.87979850173228e-05,
+            "max_delta": 0.014794696325816759,
+            "n_over_max": 0,
+            "pass": true
+          },
+          "tiers": {
+            "fast": {
+              "total": 6,
+              "delivered": 6,
+              "on_time": 6,
+              "median_end_to_end_s": 54.594,
+              "median_training_window_s": 45.91974588850002,
+              "median_outside_training_s": 5.177564714500107
+            },
+            "batch": {
+              "total": 50,
+              "delivered": 50,
+              "on_time": 33,
+              "median_end_to_end_s": 283.69,
+              "median_training_window_s": 53.40385846200002,
+              "median_outside_training_s": 218.26706243000004
+            }
+          },
+          "physical_batch_participations": 3238,
+          "mixed_batch_participations": 2945,
+          "oom_retries": 0,
+          "overflow_retries": 0,
+          "peak_allocated_bytes": 10775492096,
+          "peak_reserved_bytes": 15428747264
+        }
+      },
+      "api": {
+        "post_ok": true,
+        "post_fields": true,
+        "adapter_before_ready": 409,
+        "status_wrong_token": 404,
+        "adapter_wrong_token": 404,
+        "status_no_token": 404,
+        "status_unknown_job": 404,
+        "post_bad_tier": 400,
+        "post_bad_examples": 400,
+        "stats": 200,
+        "status_fields": true,
+        "adapter_after_done": 200,
+        "adapter_files_ok": true,
+        "pass": true
+      },
+      "workers_stopped": [
+        {
+          "event": "worker_stopped",
+          "at": 1496.232093462,
+          "index": 0,
+          "generation": 1,
+          "reason": "shutdown",
+          "exit_code": 0,
+          "stop_acknowledged": true
+        },
+        {
+          "event": "worker_stopped",
+          "at": 1496.232314191,
+          "index": 1,
+          "generation": 1,
+          "reason": "shutdown",
+          "exit_code": 0,
+          "stop_acknowledged": true
+        }
+      ],
+      "wall_seconds": 1245.414991271
+    },
+    "shutdown_samples": {
+      "before": {
+        "devices": [
+          "0",
+          "0"
+        ],
+        "processes": []
+      },
+      "after": {
+        "devices": [
+          "0",
+          "0"
+        ],
+        "processes": []
+      }
+    },
+    "comparison": {
+      "steady": {
+        "baseline_metrics": {
+          "n_jobs": 40,
+          "n_done": 40,
+          "n_fast": 13,
+          "makespan_s": 353.1,
+          "gpu_hours": 0.1962,
+          "in_sla": 39,
+          "in_sla_per_gpu_hour": 198.8,
+          "fast_slowdown_p50": 2.6962713068181814,
+          "fast_slowdown_p95": 5.253540943434757,
+          "batch_max_wait_s": 196.899,
+          "mean_t_service_s": 18.8,
+          "sum_t_service_s": 752.2,
+          "ratio_vs_reference": 1.0917
+        },
+        "baseline_tiers": {
+          "fast": {
+            "jobs": 13,
+            "on_time": 12,
+            "delivered": 13
+          },
+          "batch": {
+            "jobs": 27,
+            "on_time": 27,
+            "delivered": 27
+          }
+        },
+        "makespan_change_percent": -5.239308977626733,
+        "on_time_delta": -1,
+        "median_fast_slowdown_delta": 0.24577414772727346,
+        "p95_fast_slowdown_delta": -0.9590509495609565
+      },
+      "burst": {
+        "baseline_metrics": {
+          "n_jobs": 56,
+          "n_done": 56,
+          "n_fast": 6,
+          "makespan_s": 519.3,
+          "gpu_hours": 0.2885,
+          "in_sla": 37,
+          "in_sla_per_gpu_hour": 128.3,
+          "fast_slowdown_p50": 3.4699208837139874,
+          "fast_slowdown_p95": 4.517697575667414,
+          "batch_max_wait_s": 519.295,
+          "mean_t_service_s": 20.1,
+          "sum_t_service_s": 1127.0,
+          "ratio_vs_reference": 1.1166
+        },
+        "baseline_tiers": {
+          "fast": {
+            "jobs": 6,
+            "on_time": 5,
+            "delivered": 6
+          },
+          "batch": {
+            "jobs": 50,
+            "on_time": 32,
+            "delivered": 50
+          }
+        },
+        "makespan_change_percent": -1.8678990949354768,
+        "on_time_delta": 2,
+        "median_fast_slowdown_delta": -0.06192059093108604,
+        "p95_fast_slowdown_delta": 0.02198244684737638
+      }
+    },
+    "service_options": {
+      "event": "shared_options",
+      "at": 512.434625859,
+      "capacity": 3,
+      "supervised_head": true,
+      "token_budget": 2048,
+      "actual_lengths": true,
+      "length_aware": true,
+      "fused_adamw": true,
+      "reserve_fast": true,
+      "profile_batches": false,
+      "schedule_by_work": true,
+      "causal_sdpa": true,
+      "limit_padding": true,
+      "balanced_admission": true,
+      "cost_admission": false,
+      "adaptive_concurrency": true,
+      "prioritize_steps": false,
+      "grouped_lora": true,
+      "contiguous_lora": false,
+      "selective_contiguous": true,
+      "lora_compute": "fp32",
+      "split_routing": true,
+      "foreach_unscale": false,
+      "profile_progress": true
+    },
+    "completed_optimizer_steps": 1665,
+    "cold_workers": [
+      {
+        "index": 0,
+        "gpu_name": "Tesla T4",
+        "load_seconds": 2.6774368510000386
+      },
+      {
+        "index": 1,
+        "gpu_name": "Tesla T4",
+        "load_seconds": 2.68297255899995
+      }
+    ],
+    "service_events": {
+      "model_acquisition": 1,
+      "tokenizer_ready": 1,
+      "coordinator_started": 1,
+      "shared_options": 1,
+      "worker_spawned": 2,
+      "worker_ready": 2,
+      "service_ready": 1,
+      "job_assigned": 97,
+      "job_started": 97,
+      "step_committed": 1665,
+      "job_completed": 97,
+      "worker_stopped": 2
+    },
+    "step_telemetry_received_per_worker": {
+      "0": 843,
+      "1": 822
+    },
+    "jupyter": {
+      "frontend": "VS Code",
+      "backend": "Kaggle Jupyter Server",
+      "confirmed_t4_count": 2,
+      "draft_stopped_observed": true,
+      "draft_duration_minutes_approx": 48,
+      "unused_after_evidence_minutes_approx": 22
+    }
   }
 }
