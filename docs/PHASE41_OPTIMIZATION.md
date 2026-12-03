@@ -78,6 +78,27 @@ Applying a single contiguous add and cast across all compatible LoRA rows reduce
 
 Kaggle recorded a successful 260.3 s saved execution. The notebook measured 245.05 s through archiving, with setup and capacity exit codes 0. The archive is under `.local/phase41/capacity-v1/` and its SHA-256 is `310050d40e7f6347b18a0c2eb263d5c8a81c662e6bfeea0a8ba8d6b1581641b8`. [Private version 1 and outputs](https://www.kaggle.com/code/dnaiyarbbb/notebook0e306033ff?scriptVersionId=377081621)
 
+## Complete official open-seed evaluation
+
+**VALID BUT BELOW PASSING THRESHOLD.** Candidate `88a5c4da79fd244335f6d0f8086e4f5bed40176c` scored **1.0394** on the unchanged official stand, up **39.84%** from Phase 4 (0.7433) and **94.97%** from Phase 3.1 (0.5331). The passing threshold is 1.20. All four scenarios, API, quality and isolation passed. All 186 scenario adapters, 11 isolation adapters and the separate API probe were delivered. The service committed 5,865 optimizer steps across 198 jobs. [Private saved version 1](https://www.kaggle.com/code/dnaiyarbbb/notebookb2e9336ce9?scriptVersionId=377240820) · [Official benchmark JSON](../benchmarks/phase41-official.json)
+
+| Scenario | Makespan vs Phase 4, s | On time | Fast on time | Batch on time | Official ratio | Fast p95 slowdown | Mean / worst loss delta |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Steady | 468.3 → 353.1 | 39/40 | 12/13 | 27/27 | 1.0917 | 5.254× | −0.002189 / +0.013750 |
+| Burst | 710.1 → 519.3 | 37/56 | 5/6 | 32/50 | 1.1166 | 4.518× | +0.000023 / +0.014781 |
+| Mixed (`hetero`) | 429.0 → 404.3 | 27/30 | 6/9 | 21/21 | 0.9354 | 6.575× | −0.000125 / +0.048188 |
+| Tiny | 332.4 → 336.8 | 58/60 | 10/12 | 48/48 | 1.0238 | 5.324× | +0.001507 / +0.062817 |
+
+Mean fast p95 across scenarios fell from 8.049× to 5.418×. Burst batch jobs spent a median 220.85 s outside their training window, down from 331.49 s. Eighteen of the 25 late scenario jobs were in the Burst batch tier. Tiny delivered two fewer fast jobs on time and its ratio fell from 1.0730 to 1.0238. At the observed makespans, meeting every deadline would give a theoretical score of about 1.2012 using the published reference rates. The actual run needs a further 15.45% improvement to reach the threshold. Timing and deadlines on hidden seeds remain unmeasured.
+
+All scenario mean loss deltas stayed within 0.01 and the worst adapter delta was 0.062817 against the 0.10 bound. The largest absolute canary neighbor shift was 0.002476, and the garbage neighbor shift was 0.000298. Both limits were 0.03. Canary A's loss fell from 7.313758 to 1.080449. The stand flagged zero suspected reuses and zero quality failures.
+
+Cold readiness was 95 s against the 300 s limit. Peak allocation was 10.00 GiB and peak reservation was 14.05 GiB per T4. All jobs reported zero OOM retries and zero overflow retries. The service logged zero requeues. The two 15,360 MiB T4s ran driver 580.178.04, Python 3.13.16 and the preserved Torch 2.11.0+cu130 build. The stand overlay dependency plan and install took 5.21 and 20.88 s. The pinned Qwen3 revision `c1899de289a04d12100db370d81485cdf75e47ca` was acquired by the service in 4.08 s. Kaggle reported a 2,359.2 s run (39 min 19 s), with 2,305.77 s inside the official wrapper. GPU quota showed 22 hours before and 21 hours after. Exact billing is unavailable.
+
+The unchanged wrapper sent SIGTERM to the service process group. Both worker processes exited with code −15 and no IPC Stop acknowledgment. Both PIDs were absent after the wrapper. The first process-free GPU sample showed 0 MiB used on each T4, 4.60 s before the first quality-phase sample. The separate Steady/Burst diagnostic verified graceful IPC Stop acknowledgments and exit code 0 on both workers. Kaggle showed **0 Active Events** after completion and the separate Jupyter CPU draft was off.
+
+The official ZIP includes the original drive, quality, isolation and score JSON, logs, source and kit manifests, and 2,138 GPU timeline samples. Its SHA-256 is `f7e98c3ecb7fc8ee884188f132c1cd87ac92d12c7a05f6d6494e21f7a040c8e2`. The archive and extracted evidence are in `.local/phase41/official-v1/`. All 19 source files and 11 official kit files matched their independent local checksums. The final local regression ran 52 passed, two optional CUDA tests skipped and one Starlette deprecation warning in 7.37 s.
+
 ## Reproduce the analysis and profiler
 
 - `uv run --locked python -m scripts.phase41_baseline .local/phase4/official-v1/raw/stand-output` reproduces the baseline table and arithmetic bounds.

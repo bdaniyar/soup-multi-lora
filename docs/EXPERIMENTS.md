@@ -62,6 +62,7 @@ Phase 3.1 verified three and four active contexts on one T4 with synthetic input
 | 4.1-F | Unscale together or relax deterministic algorithms. | Paired single-factor comparisons on top of split routing. | Strict split 935/946 tok/s on homogeneous r16; foreach 893/929; relaxed CUDA 980/922. | Neither produced a consistent homogeneous gain. Retain strict CUDA and the original unscale path. |
 | 4.1-G | Faster routing, less padding and balanced admission improve both service tiers. | Official Steady/Burst subset on two T4s. | Steady 341.5 s, 39/40 on time. Burst 540.7 s, 36/56 on time. All 96 quality checks passed. | Confirmed jointly for these scenarios. |
 | 4.1-H | Contiguous output and a higher safe capacity improve throughput. | Paired T4 routing and allocator-gated 3,072 trials. | Homogeneous 1,181/1,108 → 1,227/1,324 tokens/s. Short and mixed routing gains inconsistent. 3,072 slower than 2,048 on both short and medium. | Retain grouped routing and the 2,048 cap for the full stand. |
+| 4.1-I | The combined candidate retains quality and closes the passing-score gap. | Complete unchanged official open-seed evaluation with T4 ×2. | 0.7433 → 1.0394 against 1.20. All four gates passed and 198/198 adapters were delivered. Steady/Burst improved and Tiny missed two fast deadlines. | Quality confirmed. Passing threshold remains unmet. |
 
 ## Sequence and evidence
 

@@ -1,7 +1,7 @@
 # soup-multi-lora
 High-throughput multi-tenant LoRA fine-tuning service on dual NVIDIA T4 GPUs — Soup Backend Challenge.
 
-The service trains independent LoRA adapters in shared batches on both T4s. Phase 4 scored 0.7433 on the full official open-seed stand. Phase 4.1 evaluates changes to routing, batching and admission against that result. [Phase 4 official evidence](benchmarks/phase4-official.json) · [Phase 4.1 measurements and reproduction](docs/PHASE41_OPTIMIZATION.md)
+The service trains independent LoRA adapters in shared batches on both T4s. Phase 4.1 scored 1.0394 on the full official open-seed stand with all mandatory gates passed. Phase 4 scored 0.7433. The passing threshold is 1.20. [Phase 4.1 official evidence](benchmarks/phase41-official.json) · [Measurements and reproduction](docs/PHASE41_OPTIMIZATION.md)
 
 ## Local setup
 
