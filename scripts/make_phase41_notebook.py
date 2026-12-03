@@ -18,11 +18,15 @@ def notebook(commit, stage="profile"):
              "ab": "# Soup Multi-LoRA Phase 4.1 paired optimization trials",
              "combination": "# Soup Multi-LoRA Phase 4.1 combined routing and padding",
              "capacity": "# Soup Multi-LoRA Phase 4.1 contiguous grouped routing and token capacity",
-             "phase42-compute": "# Soup Multi-LoRA Phase 4.2 paired compute trials"}[stage]
+             "phase42-compute": "# Soup Multi-LoRA Phase 4.2 paired compute trials",
+             "phase42-admission": "# Soup Multi-LoRA Phase 4.2 paired HTTP admission trials"}[stage]
+    description = ("Run the same synthetic arrivals with both admission policies in opposite order."
+                   if stage == "phase42-admission" else
+                   "Both GPUs run the same pinned real-model synthetic workloads. Timed runs and kernel measurements are separate.")
     result["cells"][0] = cell(
         title + "\n\n"
         "Use T4 ×2 and Internet in a private notebook. Save & Run All once. "
-        "Both GPUs run the same pinned real-model synthetic workloads. Timed runs and kernel measurements are separate. "
+        + description + " "
         "Download the final evidence ZIP from Output.\n", markdown=True,
     )
     paths = SERVICE_PATHS + (
@@ -34,6 +38,8 @@ def notebook(commit, stage="profile"):
         paths += ("scripts/phase41_ab.py",)
     if stage == "phase42-compute":
         paths += ("scripts/phase42_compute.py",)
+    if stage == "phase42-admission":
+        paths += ("scripts/phase42_admission.py",)
     result["cells"][1] = source_cell(commit, paths, f"/kaggle/working/phase41-{stage}-evidence")
     setup = "".join(result["cells"][2]["source"]).split("\ndef run(stage, dependency):", 1)[0]
     result["cells"][2] = cell(setup.replace("soup-phase3-", f"soup-phase41-{stage}-"))
@@ -69,7 +75,23 @@ for i, code in enumerate(codes):
 if len(codes) != 2 or any(codes):
     raise RuntimeError(f'Profile failed; see saved evidence ({codes})')
 """)]
-    if stage != "profile":
+    if stage == "phase42-admission":
+        result["cells"][3] = cell("""# Run the same arrivals in both service profiles.
+code = 1
+env = {**ENV, 'HF_HUB_OFFLINE': '1', 'TRANSFORMERS_OFFLINE': '1'}
+try:
+    assert status['setup'] == 0
+    code = subprocess.call([PYTHON, '-m', 'scripts.phase42_admission', '--snapshot', snapshot,
+                            '--output', RUN, '--scratch', SCRATCH / 'paired-http'], cwd=ROOT, env=env)
+finally:
+    preserve('admission', code)
+report = RUN / 'admission.json'
+if report.is_file():
+    print(report.read_text())
+if code:
+    raise RuntimeError(f'Synthetic HTTP trial exited {code}; evidence saved.')
+""")
+    elif stage != "profile":
         runner = "".join(result["cells"][3]["source"])
         runner = (runner.replace("scripts.phase41_profile", "scripts.phase41_ab").replace("'profile'", "'ab'")
                   .replace("f'profile-", "f'ab-").replace("timeout=360", "timeout=600"))
@@ -139,7 +161,9 @@ SCRATCH.mkdir()
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--commit", default="HEAD")
-    parser.add_argument("--stage", choices=("profile", "ab", "combination", "capacity", "phase42-compute"), default="profile")
+    parser.add_argument("--stage", choices=(
+        "profile", "ab", "combination", "capacity", "phase42-compute", "phase42-admission",
+    ), default="profile")
     parser.add_argument("--continue-from", help="emit a continuation cell for the given running A/B revision")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
