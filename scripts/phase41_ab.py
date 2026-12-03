@@ -51,9 +51,10 @@ def check_exact_intervention(same_layout, differences):
 
 
 def parities(base, snapshot, prepare, scratch, pad, device, report, *, variants=None,
-             repeat_variant="split", output=None, third_rank=8, examples_per_adapter=6, batch_size=2):
+             repeat_variant="split", output=None, third_rank=8, examples_per_adapter=6, batch_size=2,
+             jobs=None):
     variants = VARIANTS if variants is None else variants
-    jobs = prepare_jobs(prepare, [
+    jobs = jobs if jobs is not None else prepare_jobs(prepare, [
         ("a", 16, ALL_TARGETS, examples_per_adapter, batch_size, 128, 55),
         ("b", 16, ALL_TARGETS, examples_per_adapter, batch_size, 128, 63),
         ("c", third_rank, ATTENTION_TARGETS, examples_per_adapter, batch_size, 128, 125),

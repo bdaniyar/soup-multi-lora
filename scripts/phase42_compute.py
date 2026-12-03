@@ -10,9 +10,10 @@ from transformers import AutoTokenizer
 
 from soup_lora.data import PrepareExamples
 from soup_lora.routing import SharedModel
+from soup_lora.schema import ALL_TARGETS, ATTENTION_TARGETS, JobRequest
 from soup_lora.training import SingleAdapterTrainer
 
-from .phase3_experiment import MIXED, write
+from .phase3_experiment import MIXED, payload, write
 from .phase4_experiment import time_group
 from .phase41_ab import kernel_count, parities, queue_experiment
 from .phase41_profile import CONTROL, workloads
@@ -37,6 +38,22 @@ PLANNER_OPTIONS = {
     "control": OPTIONS["selective"],
     "lookahead": {**OPTIONS["selective"], "shape_lookahead": True},
 }
+
+
+def uneven_jobs(prepare, count):
+    jobs = {}
+    for name, rank, targets, repeat in (
+        ("a", 16, ALL_TARGETS, (2, 3, 19, 26)),
+        ("b", 16, ALL_TARGETS, (10, 30, 22, 9)),
+        ("c", 8, ATTENTION_TARGETS, (3, 5, 33, 4)),
+    ):
+        data = payload(name, 233 + rank, rank, sorted(targets), count=count, batch=4)
+        data["train"]["max_len"] = 512
+        for index, row in enumerate(data["examples"]):
+            row["input"] += " The reading remained within the expected seasonal range." * repeat[index % len(repeat)]
+        request = JobRequest.model_validate(data)
+        jobs[name] = (request, prepare(request))
+    return jobs
 
 
 def lora_kernel_probe(base, device, mode):
@@ -65,6 +82,8 @@ def run(snapshot, output, scratch, device, *, trial="precision"):
     pad = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
     base = SingleAdapterTrainer(snapshot, device, pad).base
     fixtures = workloads(prepare)
+    if trial == "planner":
+        fixtures["uneven"] = uneven_jobs(prepare, 16)
     options = {"precision": OPTIONS, "residual": RESIDUAL_OPTIONS, "joined": JOINED_OPTIONS,
                "planner": PLANNER_OPTIONS}[trial]
     report = {
@@ -80,7 +99,7 @@ def run(snapshot, output, scratch, device, *, trial="precision"):
             report["timing"][fixture][name] = time_group(base, jobs, scratch, pad, device, options[name])
             write(output, report)
     for name in order:
-        fixture = "mixed" if trial in ("joined", "planner") else "homogeneous"
+        fixture = {"joined": "mixed", "planner": "uneven"}.get(trial, "homogeneous")
         report["kernels"][name] = kernel_count(base, fixtures[fixture], scratch, pad, device, options[name])
         if trial == "precision":
             report["kernels"][name]["isolated_lora"] = lora_kernel_probe(
@@ -104,7 +123,8 @@ def run(snapshot, output, scratch, device, *, trial="precision"):
             parities(base, snapshot, prepare, scratch / name, pad, device, details,
                      variants={"control": options["control"], name: options[name]}, repeat_variant=name,
                      output=case_output, third_rank=16 if name in ("selective", "selective-fused") else 8,
-                     examples_per_adapter=12, batch_size=4)
+                     examples_per_adapter=12, batch_size=4,
+                     jobs=uneven_jobs(prepare, 12) if trial == "planner" else None)
             details["passed"] = all(
                 not row["threshold_failures"] and (row["same_layout"] or name == "lookahead")
                 for row in details["parity"].values()
