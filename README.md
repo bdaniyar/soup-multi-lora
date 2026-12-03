@@ -31,6 +31,8 @@ For Phase 3.1, generate the focused numeric and higher-concurrency probes with `
 
 Phase 4 experiments use `uv run --locked python -m scripts.make_phase4_notebook` for paired T4 comparisons. Pass `--tuning` for the causal SDPA and padding experiment. The targeted Burst/Tiny generator accepts independently selectable service options. Start the selected Phase 4 candidate with `bash run.sh`. The full-logit shared and sequential controls remain available. [Phase 4 report and notebook commands](docs/PHASE4_OPTIMIZATION.md)
 
+Phase 4.2 records paired T4 routing, concurrency and HTTP admission measurements and keeps the open-seed official evidence separate. The report pins each notebook generator to the source revision that produced the measurements. [Phase 4.2 optimization and reproduction](docs/PHASE42_OPTIMIZATION.md)
+
 The Phase 1 generator is still available as `uv run --locked python scripts/make_phase1_notebook.py --commit HEAD`. Its weight-free checks precede real training, and its installer checks that Kaggle's Torch and CUDA packages are preserved.
 
 For prior experiments, use the source pins in the respective reports. [Phase 1 verification](docs/PHASE1_VERIFICATION.md) · [Phase 2 verification](docs/PHASE2_VERIFICATION.md) · [Phase 3 verification](docs/PHASE3_VERIFICATION.md)
