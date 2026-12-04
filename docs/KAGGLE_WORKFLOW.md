@@ -38,12 +38,12 @@ The `six` extra is included because the tested CLI package installation omitted 
 
 Before upload, query the existing kernel and check its status. Use its exact `<username>/<kernel-slug>` ID when updating an existing private notebook. If its status is running or queued, monitor that run and do not push another version. `kernels push` uploads and starts execution by default, so one push is one run. Keep each source notebook and metadata in its own directory. If two experiments target the same kernel ID, push the second only after the first run is terminal and its evidence is retrieved and verified.
 
-The metadata file must name the actual account and kernel slug, a meaningful notebook title, and the exact notebook filename. For the Phase 4.3 diagnostics, both prepared notebooks update the already imported private kernel `dnaiyarbbb/notebookcbbadef08a`; their source files and experiment flags are different, so run them sequentially:
+The metadata file must name the actual account and kernel slug, its current title, and the exact notebook filename. Kaggle links titles and slugs; preserve both for an existing kernel unless intentionally renaming it. For the Phase 4.3 diagnostics, both prepared notebooks update the already imported private kernel `dnaiyarbbb/notebookcbbadef08a`, whose current title is also `notebookcbbadef08a`; their source files and experiment flags are different, so run them sequentially:
 
 ```json
 {
   "id": "<username>/<existing-kernel-slug>",
-  "title": "Soup Multi-LoRA Phase 4.3 targeted official diagnostics",
+  "title": "notebookcbbadef08a",
   "language": "python",
   "kernel_type": "notebook",
   "is_private": true,
