@@ -14,7 +14,7 @@ from soup_lora.data import EncodedExample
 from soup_lora.dispatcher import DualService, Task, WaitingJobs, _adaptive_fourth_context_fits, training_cost
 from soup_lora.schema import JobRequest, JobStatus
 from soup_lora.service import Job, Work, create_service_app
-from soup_lora.worker import Assign, BootFailed, Completed, Ready, Started, Step, Stop, Stopping, WorkerEvent
+from soup_lora.worker import Assign, BootFailed, Completed, Ready, SharedOptions, Started, Step, Stop, Stopping, WorkerEvent
 
 
 def fake_worker(config, pipe):
@@ -383,3 +383,21 @@ def test_adaptive_fourth_batch_guard_is_unchanged(payload):
     bytes_in_use = sum(item.adapter_bytes for item in residents)
     assert _adaptive_fourth_context_fits(residents, candidate, bytes_in_use,
                                          allow_batch=True, allow_fast=False)
+
+
+def test_adaptive_fast_concurrency_expands_shared_worker_capacity_only_when_enabled(tmp_path):
+    model = tmp_path / "model"
+    model.mkdir()
+    (model / "config.json").write_text(json.dumps({
+        "hidden_size": 8, "intermediate_size": 16, "num_attention_heads": 2,
+        "head_dim": 4, "num_key_value_heads": 1, "num_hidden_layers": 2,
+    }))
+
+    def service(options):
+        return DualService(prepare, tmp_path / "artifacts", model, 0, ("0", "1"),
+                           shared=True, shared_options=options, worker_target=fake_worker)
+
+    control = service(SharedOptions(capacity=3))
+    candidate = service(SharedOptions(capacity=3, adaptive_fast_concurrency=True))
+    assert control.capacity == 3
+    assert candidate.capacity == 4
