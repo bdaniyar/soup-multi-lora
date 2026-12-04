@@ -13,7 +13,7 @@
     "setup_exit_code": 0,
     "assets_seconds": 38.6873,
     "editor_session_at_resume": "off",
-    "account_event_status_after_resume": "reported_active_for_same_notebook",
+    "account_event_status_after_resume": "cancelled_via_active_events_zero_active_before_backlog",
     "evidence": ".local/phase43/planner-v1/soup-phase41-phase42-planner-20261203T175445.419901Z-compute.zip",
     "evidence_sha256": "0b8eb15874f64ef8e555d81ec30fb01950521bc1b8ad731cb95856d25c685782",
     "elapsed_seconds": 282.345781,
@@ -288,7 +288,12 @@
     }
   },
   "backlog": {
-    "status": "prepared",
+    "status": "started_final_evidence_pending",
+    "interactive_run_id": "20261204T082622.052298Z",
+    "quota_hours_displayed_before_run": 16,
+    "observed_setup_output": "Assets ready for strict CUDA tests.",
+    "setup_archive_reported": "soup-phase41-phase43-backlog-20261204T082622.052298Z-setup.zip",
+    "fixture_tokenizer_preflight": {"valid_jobs": 42, "minimum_shifted_supervised_tokens_per_row": 5},
     "synthetic_jobs": 42,
     "optimizer_steps_per_policy": 534,
     "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebook4716731b1b/edit",
