@@ -19,13 +19,13 @@
   },
   "execution": "official Kaggle CLI; one queued version; no results yet",
   "queue_reassessment": {
-    "checked_at_utc": "2026-12-04T14:52:08Z",
+    "checked_at_utc": "2026-12-04T15:00:58Z",
     "status": "KernelWorkerStatus.QUEUED",
-    "age_minutes": 27,
+    "age_minutes": 36,
     "logs_available": false,
     "cli_cancel_command": false,
     "sdk_cancel_attempt": "HTTP 403; no cancellation acknowledgment",
-    "chrome_ui": "Draft Session off; one Active Event badge; Stop Session action not reached",
+    "chrome_ui": "Draft Session off; one Active Event badge; browser host unavailable and native window exposed no event controls",
     "replacement_started": false
   }
 }
