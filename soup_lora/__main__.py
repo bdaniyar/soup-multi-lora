@@ -48,7 +48,8 @@ def parse_arguments(argv=None):
     parser.add_argument("--adaptive-concurrency", action=argparse.BooleanOptionalAction, default=True,
                         help="permit four short, low-rank batch contexts on a worker within the adapter memory bound")
     parser.add_argument("--adaptive-fast-concurrency", action=argparse.BooleanOptionalAction, default=False,
-                        help="permit a fourth context only when all four are short, low-rank fast jobs")
+                        help=("permit a fourth short, low-rank context when a worker has fast work, "
+                              "including safe batch mixes"))
     parser.add_argument("--prioritize-steps", action="store_true", help="favor fast logical steps with bounded batch aging")
     parser.add_argument("--grouped-lora", action=argparse.BooleanOptionalAction, default=True,
                         help="batch equal-rank and equal-row-count adapter projections")

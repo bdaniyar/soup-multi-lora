@@ -156,6 +156,12 @@ class Slot:
     cost_per_second: float | None = None
 
 
+def _needs_fast_reservation(slot: Slot, *, enabled: bool, fast_waiting: bool) -> bool:
+    """Keep a fast slot open independently on each GPU until that worker has fast work."""
+    return (enabled and fast_waiting
+            and not any(active.task.work.request.tier == "fast" for active in slot.active.values()))
+
+
 class DualService(RegistryService):
     # One initial generation plus one replacement per slot. One fresh job retry.
     max_generations = 2
@@ -444,10 +450,10 @@ class DualService(RegistryService):
             slots = sorted((slot for slot in self.slots if slot.is_ready and len(slot.active) < self.capacity
                             and all(not active.task.exclusive for active in slot.active.values())),
                            key=lambda slot: (self._remaining_work(slot), len(slot.active), slot.index))
-            fast_active = any(active.task.work.request.tier == "fast"
-                              for slot in self.slots for active in slot.active.values())
             for slot in slots:
-                reserve = self.shared_options.reserve_fast and not fast_active and bool(self.waiting.fast)
+                reserve = _needs_fast_reservation(
+                    slot, enabled=self.shared_options.reserve_fast, fast_waiting=bool(self.waiting.fast),
+                )
                 task = self._take_for_slot(slot, reserve=reserve)
                 if task is not None:
                     self._assign(slot, task)
