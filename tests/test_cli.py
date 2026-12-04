@@ -16,6 +16,8 @@ def test_candidate_admission_defaults_and_control_overrides():
     assert not default.adaptive_fast_concurrency
     fast_capacity = parse_arguments([*required, "--adaptive-fast-concurrency"])
     assert fast_capacity.adaptive_fast_concurrency
+    fast_capacity_off = parse_arguments([*required, "--no-adaptive-fast-concurrency"])
+    assert not fast_capacity_off.adaptive_fast_concurrency
     control = parse_arguments([*required, "--no-backlog-admission"])
     assert not control.backlog_admission and not control.cost_admission
     cost = parse_arguments([*required, "--cost-admission"])
