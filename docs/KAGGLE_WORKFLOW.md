@@ -23,6 +23,56 @@ The Phase 4.1 connection check ran in a separate CPU draft while the saved T4 ×
 
 Phase 4.2 verified GPU execution from VS Code on the supported Kaggle Jupyter Server. The local notebook ran the Steady/Burst subset on two T4s. A second CPU-only kernel on the same server read the shared output directory and `nvidia-smi`. The ZIP was downloaded via Kaggle Output and verified before stopping the draft. [Phase 4.2 evidence](PHASE42_OPTIMIZATION.md#targeted-official-steady-and-burst-over-kaggle-jupyter)
 
+## Official Kaggle CLI development runs
+
+Use the official [`kaggle` CLI](https://github.com/Kaggle/kaggle-cli) as an alternative execution and evidence-retrieval route when its supported authentication is available. Its [kernel commands](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md) can upload and run a private notebook, report status, show logs, and download output. The [kernel metadata reference](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels_metadata.md) documents the fields below. Keep Chrome/Jupyter as an available interactive route; never start a CLI push while the same notebook already has a running or queued version.
+
+Install the CLI in an isolated Python 3.13 `uv` tool environment, then invoke that installed executable directly:
+
+```bash
+uv tool install --upgrade --python 3.13 --with six kaggle
+~/.local/bin/kaggle --version
+```
+
+The `six` extra is included because the tested CLI package installation omitted that runtime dependency in this environment. Do not use `uv tool run kaggle` here: it may resolve a separate temporary environment instead of the installed Python 3.13 tool. The tested CLI version was 2.2.5. Never print an access token, environment value, credential file, authenticated URL, or request header. Check authentication using a harmless authenticated command such as `~/.local/bin/kaggle kernels list --mine --page-size 5`. If it reports that authentication is required, the participant must run `~/.local/bin/kaggle auth login` and complete Kaggle's OAuth flow; do not initiate login or ask for a token on their behalf.
+
+Before upload, query the existing kernel and check its status. Use its exact `<username>/<kernel-slug>` ID when updating an existing private notebook. If its status is running or queued, monitor that run and do not push another version. `kernels push` uploads and starts execution by default, so one push is one run. Keep each source notebook and metadata in its own directory. If two experiments target the same kernel ID, push the second only after the first run is terminal and its evidence is retrieved and verified.
+
+The metadata file must name the actual account and kernel slug, a meaningful notebook title, and the exact notebook filename. For the Phase 4.3 diagnostics, both prepared notebooks update the already imported private kernel `dnaiyarbbb/notebookcbbadef08a`; their source files and experiment flags are different, so run them sequentially:
+
+```json
+{
+  "id": "<username>/<existing-kernel-slug>",
+  "title": "Soup Multi-LoRA Phase 4.3 targeted official diagnostics",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "competition_sources": ["soup-backend-multi-lora"],
+  "code_file": "<notebook-filename>.ipynb"
+}
+```
+
+The existing-kernel metadata uses the real ID `dnaiyarbbb/notebookcbbadef08a` and `code_file` matching the notebook in its directory. The required competition attachment, accelerator, Internet, and private visibility are expressed in metadata; still verify their effective values and the mounted official kit in the notebook output before counting the run as valid. Push the Burst diagnostic first:
+
+```bash
+~/.local/bin/kaggle kernels status dnaiyarbbb/notebookcbbadef08a
+~/.local/bin/kaggle kernels push -p .local/kaggle-cli/phase43-burst --accelerator NvidiaTeslaT4
+~/.local/bin/kaggle kernels status dnaiyarbbb/notebookcbbadef08a
+~/.local/bin/kaggle kernels logs dnaiyarbbb/notebookcbbadef08a
+```
+
+Poll `kernels status` and inspect logs until the version is terminal; avoid an unbounded log-follow and do not run a Chrome or Jupyter copy concurrently. Download output to a fresh `~/Downloads` subdirectory with `~/.local/bin/kaggle kernels output dnaiyarbbb/notebookcbbadef08a -p "$HOME/Downloads/phase43-burst"`. Verify files, SHA-256, ZIP CRC, embedded candidate/source checksums, official kit mount and checksums, both GPU models, completed stages, failure logs, worker exit codes, Stop acknowledgments, orphan-process checks, and GPU-memory release. Preserve the original failed outputs too. Only after that verification may the sequential Hetero/Tiny diagnostic update the same kernel:
+
+```bash
+~/.local/bin/kaggle kernels status dnaiyarbbb/notebookcbbadef08a
+~/.local/bin/kaggle kernels push -p .local/kaggle-cli/phase43-hetero-tiny --accelerator NvidiaTeslaT4
+```
+
+Repeat status, logs, output download and evidence verification in a separate `~/Downloads/phase43-hetero-tiny` directory. If CLI authentication is unavailable, do not push and do not infer that no interactive run is active; report the exact missing OAuth action and preserve the local prepared notebook. The CLI route does not relax correctness gates or replace the required final **Save & Run All**.
+
 ## Local notebook import
 
 Import workspace notebooks through Kaggle's native file picker. **Cmd+Shift+G** is unreliable here; do not use it and do not paste an absolute path.
