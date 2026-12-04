@@ -2360,7 +2360,11 @@
       "source_bundle_sha256": "f2c5ec1254445165cfc1250d56dedabbe77a0405251c2ad4784890cd3b06daf9",
       "source_files_verified": 19,
       "gpu_executed": false,
-      "reason_not_uploaded": "Version 6 grouped-autograd diagnostic remains queued; avoid duplicate GPU runs."
+      "reason_not_uploaded": "Version 6 grouped-autograd diagnostic remains queued; avoid duplicate GPU runs.",
+      "cli_directory": ".local/kaggle-cli/phase43-adaptive-fast-concurrency",
+      "kernel_metadata_path": ".local/kaggle-cli/phase43-adaptive-fast-concurrency/kernel-metadata.json",
+      "kernel_metadata_sha256": "66256518fe6b797899fa2c726b4d7f5f6beaa8c66887c859780b68672941e297",
+      "uploaded": false
     }
   }
 }
