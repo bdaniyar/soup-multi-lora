@@ -1,33 +1,314 @@
 {
-  "status": "prepared_full_official_run",
+  "status": "complete_valid_below_threshold_shutdown_ack_failed",
   "pass_threshold": 1.2,
-  "official_score": null,
-  "best_fully_evaluated_score": 1.0506,
-  "best_fully_evaluated_commit": "517dee72e8bb23c43c2f37bbeefe5043585af273",
-  "best_fully_evaluated_evidence": "benchmarks/phase42-official.json",
-  "candidate_commit": "674f4306b13f439f0b6e49ed1610c179885cd8ae",
-  "source_zip_sha256": "0eb6a9629876737f8b73c7d83efe29ec7014b3a57f8efc9beb73d9732605f282",
-  "notebook_sha256": "b2a1916a37e68f5938869cb11efd0399771ca4a8d15e34289740a6c8e9e8edee",
-  "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebookcbbadef08a",
-  "notebook_version": 5,
-  "queued_at_utc": "2026-12-04T14:25:09Z",
-  "configuration": {
-    "backlog_admission": true,
-    "fast_width_guard": false,
-    "fast_rows_first": false,
-    "shape_lookahead": false
-  },
-  "execution": "Version 5 received CANCEL_ACKNOWLEDGED before execution; no official benchmark outputs or score were produced",
-  "queue_reassessment": {
-    "checked_at_utc": "2026-12-04T15:15:10Z",
-    "status": "KernelWorkerStatus.CANCEL_ACKNOWLEDGED",
-    "age_minutes": 36,
-    "logs_available": false,
-    "cli_cancel_command": false,
-    "sdk_cancel_attempt": "HTTP 403; no cancellation acknowledgment",
-    "chrome_ui": "User reported stopping the queued event; Kaggle CLI confirmed CANCEL_ACKNOWLEDGED",
-    "replacement_started": true,
-    "replacement": "Targeted grouped-autograd diagnostic is Kaggle version 6; tracked separately in phase43-experiments.json"
+  "official_score": 1.174,
+  "best_fully_evaluated_score": 1.174,
+  "best_fully_evaluated_commit": "583dae369915af5d5dbd0a957d09ccc25127f491",
+  "best_fully_evaluated_evidence": ".local/phase43/cli-evidence/phase43-official-per-worker-v11/soup-phase4-official-20261204T225100.282535Z-official.zip",
+  "current_full_official_run": {
+    "status": "complete_valid_below_threshold_shutdown_ack_failed",
+    "pass_threshold": 1.2,
+    "official_score": {
+      "score": 1.174,
+      "geo_mean_ratio": 1.174,
+      "gates": {
+        "api": true,
+        "quality": true,
+        "isolation": true,
+        "all_four_scenarios": true
+      },
+      "ratios": {
+        "steady": 1.1389,
+        "burst": 1.3525,
+        "hetero": 1.0125,
+        "tiny": 1.218
+      },
+      "pass_threshold": 1.2,
+      "passed": false,
+      "tiebreak_fast_p95": 4.869,
+      "contest_version": "2026-11-29"
+    },
+    "score_passed": false,
+    "best_fully_evaluated_score": 1.174,
+    "best_fully_evaluated_commit": "583dae369915af5d5dbd0a957d09ccc25127f491",
+    "best_fully_evaluated_evidence": ".local/phase43/cli-evidence/phase43-official-per-worker-v11/soup-phase4-official-20261204T225100.282535Z-official.zip",
+    "candidate_commit": "583dae369915af5d5dbd0a957d09ccc25127f491",
+    "source_bundle_sha256": "6d9dde6c02b3ab20a96cbc296b162e8fd9497fd2a6da6450e6edef310adc74e6",
+    "source_files_verified": 19,
+    "official_kit_files_verified": 11,
+    "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebookcbbadef08a",
+    "notebook_version": 11,
+    "notebook_sha256": "56e5a874f9abd2e259db9bbfffd4c6fefd6ef7427ee48b8d0d9c4d8fa5c6a462",
+    "kaggle_run_id": "20261204T225100.282535Z",
+    "kaggle_status": "KernelWorkerStatus.COMPLETE",
+    "started_utc": "2026-12-04T22:51:00.282535+00:00",
+    "completed_utc": "2026-12-04T23:27:44.565374+00:00",
+    "notebook_elapsed_seconds": 2204.282839,
+    "official_wrapper_seconds": 2174.320433138,
+    "cold_readiness_seconds": 81,
+    "dependency_plan_seconds": 5.043800672000003,
+    "dependency_install_seconds": 21.220704735000027,
+    "model_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "model_acquisition_seconds": 4.460546177,
+    "worker_model_load_seconds": [
+      2.7973282570000038,
+      2.829880054
+    ],
+    "runtime": {
+      "python": "3.13.16",
+      "cuda": "13.0",
+      "packages": {
+        "accelerate": "1.16.0",
+        "fastapi": "0.165.0",
+        "huggingface-hub": "1.31.0",
+        "peft": "0.22.0",
+        "pydantic": "2.13.4",
+        "safetensors": "0.8.0",
+        "soup-cli": "0.78.0",
+        "tokenizers": "0.23.1",
+        "torch": "2.11.0+cu130",
+        "torchao": "0.10.0",
+        "transformers": "5.16.1",
+        "uvicorn": "0.55.0"
+      },
+      "gpus": [
+        "0, GPU-2e2429c8-5d70-5f98-6428-4076826820ad, Tesla T4, 15360 MiB, 580.178.04",
+        "1, GPU-f614c3c2-ba87-6f08-0fcd-ff99ecd94ba4, Tesla T4, 15360 MiB, 580.178.04"
+      ],
+      "peak_allocated_bytes": 10365791232,
+      "peak_reserved_bytes": 15397289984
+    },
+    "gpu_session_usage": {
+      "wall_minutes": 36.738047316666666,
+      "approx_two_gpu_hours": 1.2246015772222223
+    },
+    "configuration": {
+      "private": true,
+      "gpu": "T4 x2",
+      "internet": true,
+      "official_input": "soup-backend-multi-lora",
+      "capacity": 3,
+      "backlog_admission": true,
+      "per_worker_fast_reserve": true,
+      "adaptive_concurrency": true,
+      "adaptive_fast_concurrency": false,
+      "fast_slack_admission": false,
+      "full_unchanged_official_stand": true
+    },
+    "scenarios": {
+      "steady": {
+        "ratio": 1.1389,
+        "makespan_seconds": 338.4,
+        "gpu_hours": 0.188,
+        "jobs": 40,
+        "delivered": 40,
+        "in_sla": 39,
+        "fast_on_time": 12,
+        "fast_jobs": 13,
+        "batch_on_time": 27,
+        "batch_jobs": 27,
+        "fast_slowdown_p50": 2.9420297555791715,
+        "fast_slowdown_p95": 4.219509904022873,
+        "batch_max_wait_seconds": 161.78699999999998,
+        "quality": {
+          "n": 40,
+          "n_scored": 40,
+          "mean_delta": -0.002134946388331732,
+          "max_delta": 0.01430324196664401,
+          "n_over_max": 0,
+          "pass": true
+        }
+      },
+      "burst": {
+        "ratio": 1.3525,
+        "makespan_seconds": 498.2,
+        "gpu_hours": 0.2768,
+        "jobs": 56,
+        "delivered": 56,
+        "in_sla": 43,
+        "fast_on_time": 6,
+        "fast_jobs": 6,
+        "batch_on_time": 37,
+        "batch_jobs": 50,
+        "fast_slowdown_p50": 3.0477167027932497,
+        "fast_slowdown_p95": 4.167827502375231,
+        "batch_max_wait_seconds": 498.225,
+        "quality": {
+          "n": 56,
+          "n_scored": 56,
+          "mean_delta": 3.236287096373374e-05,
+          "max_delta": 0.01465256165788631,
+          "n_over_max": 0,
+          "pass": true
+        }
+      },
+      "hetero": {
+        "ratio": 1.0125,
+        "makespan_seconds": 387.3,
+        "gpu_hours": 0.2152,
+        "jobs": 30,
+        "delivered": 30,
+        "in_sla": 28,
+        "fast_on_time": 7,
+        "fast_jobs": 9,
+        "batch_on_time": 21,
+        "batch_jobs": 21,
+        "fast_slowdown_p50": 2.8029498525073744,
+        "fast_slowdown_p95": 7.169818448049334,
+        "batch_max_wait_seconds": 241.766,
+        "quality": {
+          "n": 30,
+          "n_scored": 30,
+          "mean_delta": -0.00011752536389532109,
+          "max_delta": 0.047906359847710966,
+          "n_over_max": 0,
+          "pass": true
+        }
+      },
+      "tiny": {
+        "ratio": 1.218,
+        "makespan_seconds": 292.9,
+        "gpu_hours": 0.1627,
+        "jobs": 60,
+        "delivered": 60,
+        "in_sla": 60,
+        "fast_on_time": 12,
+        "fast_jobs": 12,
+        "batch_on_time": 48,
+        "batch_jobs": 48,
+        "fast_slowdown_p50": 2.821179057580525,
+        "fast_slowdown_p95": 3.9202201317720964,
+        "batch_max_wait_seconds": 202.433,
+        "quality": {
+          "n": 60,
+          "n_scored": 60,
+          "mean_delta": 0.001450494531611483,
+          "max_delta": 0.06450702142024389,
+          "n_over_max": 0,
+          "pass": true
+        }
+      }
+    },
+    "api": {
+      "post_ok": true,
+      "post_fields": true,
+      "adapter_before_ready": 409,
+      "status_wrong_token": 404,
+      "adapter_wrong_token": 404,
+      "status_no_token": 404,
+      "status_unknown_job": 404,
+      "post_bad_tier": 400,
+      "post_bad_examples": 400,
+      "stats": 200,
+      "status_fields": true,
+      "adapter_after_done": 200,
+      "adapter_files_ok": true,
+      "pass": true
+    },
+    "quality_failures": 0,
+    "quality_gate": true,
+    "isolation": {
+      "pass": true,
+      "canary": [
+        {
+          "neighbour": "N0",
+          "with_A": 5.0960482358932495,
+          "without_A": 5.095067024230957,
+          "pass": true
+        },
+        {
+          "neighbour": "N1",
+          "with_A": 5.08962607383728,
+          "without_A": 5.089486122131348,
+          "pass": true
+        },
+        {
+          "neighbour": "N2",
+          "with_A": 5.1602970361709595,
+          "without_A": 5.162059187889099,
+          "pass": true
+        }
+      ],
+      "canary_A": {
+        "base": 7.31375789642334,
+        "A": 1.078216016292572,
+        "learned": true
+      },
+      "garbage": {
+        "P_with_Q": 0.7156996922336063,
+        "P_with_garbage": 0.7160352574970356,
+        "delta": 0.0003355652634292605,
+        "pass": true
+      },
+      "suspect_reuse": []
+    },
+    "isolation_deliveries": {
+      "round1": {
+        "expected": 6,
+        "delivered": 6,
+        "errors": 0
+      },
+      "round2": {
+        "expected": 5,
+        "delivered": 5,
+        "errors": 0
+      }
+    },
+    "scenario_adapters_delivered": 186,
+    "total_adapters_delivered": 198,
+    "service_requeues": [],
+    "oom_retries": 0,
+    "overflow_retries": 0,
+    "shutdown": {
+      "stop_acknowledged": [
+        false,
+        false
+      ],
+      "worker_exit_codes": [
+        -15,
+        -15
+      ],
+      "worker_reasons": [
+        "worker pipe closed",
+        "shutdown"
+      ],
+      "all_worker_pids_absent_after_wrapper": true,
+      "gpu_processes_after": [],
+      "gpu_memory_mib_after": [
+        0,
+        0
+      ],
+      "pass": false,
+      "root_cause": "Official run_stand.sh sends SIGTERM then escalates the process group after 5 s; candidate shutdown_grace was 15 s."
+    },
+    "local_regression_at_submission": {
+      "passed": 72,
+      "cuda_skipped": 2,
+      "warnings": 1
+    },
+    "evidence": {
+      "official_archive": "soup-phase4-official-20261204T225100.282535Z-official.zip",
+      "official_archive_sha256": "e87d1484700e85c72bae4f9e99d7f82e52c1faa5ca71f48f03537a2e82e2cbec",
+      "setup_archive": "soup-phase4-official-20261204T225100.282535Z-setup.zip",
+      "setup_archive_sha256": "c02b35c0af6921cad22aeb15f49c500b09c7810f1da51a4faa5bc93270753796",
+      "evidence_directory": ".local/phase43/cli-evidence/phase43-official-per-worker-v11",
+      "downloads_directory": "~/Downloads/phase43-official-per-worker-v11",
+      "crc_verified": true,
+      "stand_verifier_passed": true,
+      "downloads_sha_match": true,
+      "recorded_stage_codes": {
+        "setup": 0,
+        "official": 0
+      }
+    },
+    "execution_method": "Kaggle CLI private saved version; interactive Jupyter host unavailable",
+    "gpu_resources_released": true,
+    "next_candidate": {
+      "local_cpu_qualified_commit": "54a346a",
+      "fast_slack_flag": "--fast-slack-admission",
+      "fast_slack_gpu_status": "pending",
+      "shutdown_fix": "uncommitted local dispatcher shutdown_grace=3.5; local regression passes, T4 verification pending"
+    }
   },
   "original_cancelled_attempt": {
     "status": "cancelled_before_execution_after_queue_stall",
@@ -60,41 +341,5 @@
       "replacement_started": true,
       "replacement": "Targeted grouped-autograd diagnostic is Kaggle version 6; tracked separately in phase43-experiments.json"
     }
-  },
-  "current_full_official_run": {
-    "status": "running",
-    "candidate_commit": "583dae369915af5d5dbd0a957d09ccc25127f491",
-    "source_bundle_sha256": "6d9dde6c02b3ab20a96cbc296b162e8fd9497fd2a6da6450e6edef310adc74e6",
-    "source_files_verified": 19,
-    "official_kit_files_pinned": 11,
-    "notebook": ".local/kaggle-cli/phase43-official-per-worker-v11/soup-phase43-full-official-per-worker-v11.ipynb",
-    "notebook_sha256": "56e5a874f9abd2e259db9bbfffd4c6fefd6ef7427ee48b8d0d9c4d8fa5c6a462",
-    "metadata": ".local/kaggle-cli/phase43-official-per-worker-v11/kernel-metadata.json",
-    "metadata_sha256": "9410f9301a82ff8c5206f2b334425ba770c4911246c505da261d04ccfc420caf",
-    "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebookcbbadef08a",
-    "notebook_version": 11,
-    "configuration": {
-      "private": true,
-      "gpu": "T4 x2",
-      "internet": true,
-      "official_input": "soup-backend-multi-lora",
-      "full_unchanged_official_stand": true,
-      "per_worker_fast_reserve": true,
-      "adaptive_fast_concurrency": false
-    },
-    "local_regression": {
-      "passed": 72,
-      "cuda_skipped": 2,
-      "warnings": 1
-    },
-    "execution_method": "Kaggle CLI saved version; interactive Jupyter host unavailable",
-    "started_utc": "2026-12-04T22:51:00Z",
-    "completed_utc": null,
-    "stage_codes": null,
-    "scenario_scores": null,
-    "evidence_directory": ".local/phase43/cli-evidence/phase43-official-per-worker-v11",
-    "downloads_directory": "~/Downloads/phase43-official-per-worker-v11",
-    "kaggle_run_id": "20261204T225100.282535Z",
-    "last_observed_status": "KernelWorkerStatus.RUNNING"
   }
 }

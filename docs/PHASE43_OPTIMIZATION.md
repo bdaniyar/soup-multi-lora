@@ -1,6 +1,6 @@
 # Phase 4.3 performance
 
-The reviewed checkpoint is `f181645a7f0d14b31afc112d50915a8f2b5fb405`. Its best fully evaluated service, `517dee72e8bb23c43c2f37bbeefe5043585af273`, scored 1.0506 on the complete official open-seed stand. All gates passed and 198 adapters were delivered. A score of 1.20 requires a further 14.22% increase. [Phase 4.2 evidence](../benchmarks/phase42-official.json)
+The reviewed checkpoint is `f181645a7f0d14b31afc112d50915a8f2b5fb405`. Phase 4.2 service `517dee72e8bb23c43c2f37bbeefe5043585af273` scored 1.0506. Phase 4.3 full official candidate `583dae369915af5d5dbd0a957d09ccc25127f491` now scores 1.174 with all official score gates passing, but remains below 1.20; its worker shutdown acknowledgments failed the additional graceful-shutdown requirement. The complete run evidence and diagnosis are below. [Phase 4.2 evidence](../benchmarks/phase42-official.json)
 
 ## Physical batch look-ahead
 
@@ -177,10 +177,29 @@ Compared with v8, Hetero measured 0.9409→1.0233, fast on-time 6/9→7/9, and m
 
 Both evidence archives passed CRC and SHA checks and were copied to `~/Downloads/phase43-per-worker-reserve-hetero-v10`; their hashes and source metadata are recorded in [phase43-experiments.json](../benchmarks/phase43-experiments.json). Private notebook version 10 is `COMPLETE` and its GPU resources were released. The next run is the complete unchanged official stand with this reserve policy selected.
 
-The full-stand candidate selects only `--per-worker-fast-reserve` in `run.sh`; the experimental mixed fourth-context option remains off. The candidate passes 72 local tests with two CUDA-only skips and the existing Starlette TestClient deprecation warning. A full unchanged official score, four-scenario result, isolation checks, and final score gate are pending the next private Kaggle CLI run.
+The full-stand candidate selected only `--per-worker-fast-reserve` in `run.sh`; mixed fourth-context and fast-slack options were off. Its submission revision passed 72 local tests with two CUDA-only skips and the existing Starlette TestClient deprecation warning. The full official results are in the next section.
 
 ## Fast-job deadline-slack admission hypothesis
 
 The existing backlog scheduler orders batch jobs by estimated work and bounded age, but keeps waiting fast jobs FIFO. The opt-in `--fast-slack-admission` policy uses the already computed per-job estimate and worker rate to choose the waiting fast job with the smallest estimated remaining deadline slack. It does not change batch admission, training, optimizer semantics, or deadline calculation. Once the fast-lane head has waited 20 seconds, the existing bounded-overtake rule makes it next.
 
 This is a local-only hypothesis until a T4 A/B measures fast latency, batch backlog, makespan, delivery, quality, API behavior and isolation. The flag defaults off and is not selected by `run.sh`; the per-worker-reserve candidate and its full official version remain unchanged. The CPU regression suite passes 73 tests with two CUDA-only skips and one existing Starlette deprecation warning. The queue test verifies that the option can prioritize the lower-slack fast task while preserving the aged-head guard. There is no GPU or score result for this policy yet.
+
+## Full official evaluation: private Kaggle version 11
+
+The saved notebook `dnaiyarbbb/notebookcbbadef08a` version 11 ran the unchanged open-seed stand from candidate and tooling commit `583dae369915af5d5dbd0a957d09ccc25127f491`. Kaggle CLI reported `COMPLETE`. Startup verified the embedded source bundle (`6d9dde6c02b3ab20a96cbc296b162e8fd9497fd2a6da6450e6edef310adc74e6`), all 19 service source files, the mounted official kit `/kaggle/input/soup-backend-multi-lora`, and all 11 pinned kit files. The downloaded setup and official archives passed CRC checks and the local `verify_stand_evidence` check.
+
+Runtime was Python 3.13.16, PyTorch 2.11.0+cu130, CUDA 13.0, driver 580.178.04 and two Tesla T4 GPUs (15,360 MiB each). Dependencies preserved Kaggle's Torch installation; planning took 5.04 s and installation took 21.22 s. The Qwen3-0.6B revision was `c1899de289a04d12100db370d81485cdf75e47ca`; acquisition took 4.46 s and worker loads took 2.80/2.83 s. Readiness took 81 s; the official wrapper took 2,174.32 s; the notebook recorded 2,204.28 s total (36.74 minutes, approximately 1.22 two-GPU hours). Peak allocated/reserved memory was 10.37/15.40 GB (9.65/14.34 GiB).
+
+| Scenario | Ratio | Makespan | In SLA | Delivered | Fast on time | Batch on time | Fast p95 slowdown | Quality mean/max Δ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Steady | 1.1389 | 338.4 s | 39/40 | 40/40 | 12/13 | 27/27 | 4.220 | −0.002135 / 0.014303 |
+| Burst | 1.3525 | 498.2 s | 43/56 | 56/56 | 6/6 | 37/50 | 4.168 | 0.000032 / 0.014653 |
+| Hetero | 1.0125 | 387.3 s | 28/30 | 30/30 | 7/9 | 21/21 | 7.170 | −0.000118 / 0.047906 |
+| Tiny | 1.2180 | 292.9 s | 60/60 | 60/60 | 12/12 | 48/48 | 3.920 | 0.001450 / 0.064507 |
+
+The official score was **1.174**, the geometric mean of the four ratios, against the 1.20 threshold. API, quality, isolation and all-four-scenario score gates passed. All 186 scenario adapters and 11 isolation adapters were delivered; the API probe adapter also loaded. There were no service requeues, OOM retries or overflow retries. Isolation canary, learning and garbage-neighbor checks passed. The mean fast p95 slowdown tie-break value was 4.869.
+
+The additional graceful-shutdown check **failed**. The service's two workers both recorded `stop_acknowledged=false` and exit code −15; one was reported as a closed pipe and one as shutdown. Their PIDs were absent after the wrapper, and post-shutdown samples reported no GPU processes and 0 MiB on both GPUs. The cause is a timeout mismatch: the unchanged official `run_stand.sh` sends SIGTERM and escalates the process group to SIGKILL after 5 seconds, while `DualService.shutdown_grace` was 15 seconds. That outer kill arrived before the dispatcher completed its Stop/ack path. The local fix reduces the grace to 3.5 seconds and retains the test that a 3.1-second worker exits with an acknowledgment; it passes locally, but requires a new T4 shutdown verification before being treated as qualified.
+
+Evidence ZIPs are under `.local/phase43/cli-evidence/phase43-official-per-worker-v11` and `~/Downloads/phase43-official-per-worker-v11`. The official archive SHA-256 is `e87d1484700e85c72bae4f9e99d7f82e52c1faa5ca71f48f03537a2e82e2cbec`; the setup archive SHA-256 is `c02b35c0af6921cad22aeb15f49c500b09c7810f1da51a4faa5bc93270753796`. Kaggle reports version 11 complete; the saved execution ended and its T4 resources were released. The machine-readable score, stage, gate, shutdown and timing details are in [phase43-official.json](../benchmarks/phase43-official.json).

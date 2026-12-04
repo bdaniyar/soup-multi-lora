@@ -254,8 +254,11 @@ def test_slow_acknowledged_shutdown_exits_without_signals(tmp_path, caplog):
     caplog.set_level(logging.INFO, logger="soup_lora.events")
     (tmp_path / "slow_exit").touch()
     service = DualService(prepare, tmp_path, tmp_path, 0, ("0", "1"), worker_target=fake_worker)
+    started = perf_counter()
     with TestClient(create_service_app(service)) as client:
         until(lambda: client.get("/v1/stats").status_code == 200)
+    assert service.shutdown_grace < 5.0
+    assert perf_counter() - started < 5.0
     stopped = events(caplog, "worker_stopped")
     assert len(stopped) == 2
     assert all(item["stop_acknowledged"] and item["exit_code"] == 0 for item in stopped)

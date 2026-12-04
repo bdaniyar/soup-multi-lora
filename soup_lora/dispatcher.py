@@ -176,7 +176,9 @@ class DualService(RegistryService):
     max_attempts = 2
     boot_timeout = 120
     heartbeat_timeout = 60
-    shutdown_grace = 15
+    # The official harness sends SIGTERM and escalates the whole process group after 5 s.
+    # Finish the acknowledged worker shutdown inside that fixed outer deadline.
+    shutdown_grace = 3.5
 
     def __init__(
         self, prepare, artifacts: Path, model_path: Path, pad_id: int,
