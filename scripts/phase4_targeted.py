@@ -14,6 +14,8 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 from runner import events, sample_gpu
+from phase4_shutdown import shutdown_result
+import psutil
 
 
 def wait_ready(proc):
@@ -73,6 +75,8 @@ def run(kit, solution, out, evidence, flags, scenarios):
     drive = json.loads((paths / "drive.json").read_text())
     quality = json.loads((paths / "quality.json").read_text())
     record = events(service_log)
+    stopped = [event for event in record if event["event"] == "worker_stopped"]
+    shutdown = shutdown_result(stopped, after, psutil.pid_exists)
     completion = {event["job_id"]: event["training"] for event in record if event["event"] == "job_completed"}
     ref = json.loads(reference.read_text())
     config = json.loads((kit / "contest.json").read_text())
@@ -114,15 +118,17 @@ def run(kit, solution, out, evidence, flags, scenarios):
     summary = {
         "kind": "official scenario subset; no official aggregate score",
         "options": flags, "ready_seconds": ready, "scenarios": data, "api": drive["api_checks"],
-        "workers_stopped": [event for event in record if event["event"] == "worker_stopped"],
+        "workers_stopped": stopped, "shutdown": shutdown,
         "wall_seconds": monotonic()-started,
     }
     (evidence / "targeted.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2), flush=True)
-    if set(data) != set(scenarios.split(",")) or not drive["api_checks"]["pass"] or not all(
-        r["quality"]["pass"] and r["metrics"]["n_done"] == r["metrics"]["n_jobs"] for r in data.values()
-    ):
+    if (set(data) != set(scenarios.split(",")) or not drive["api_checks"]["pass"]
+            or not all(r["quality"]["pass"] and r["metrics"]["n_done"] == r["metrics"]["n_jobs"]
+                       for r in data.values())):
         raise RuntimeError("Targeted API, quality or delivery check failed")
+    if not shutdown["pass"]:
+        raise RuntimeError("Targeted graceful shutdown check failed")
 
 
 if __name__ == "__main__":

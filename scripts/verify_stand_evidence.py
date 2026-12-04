@@ -26,7 +26,11 @@ def verify(path, candidate, kit):
             raise ValueError(f"Evidence mismatch: {name}")
 
     revision = git("rev-parse", "--verify", candidate + "^{commit}").decode().strip()
-    bundle = git("archive", "--format=zip", revision, *SERVICE_PATHS)
+    with ZipFile(path) as evidence:
+        run = json.loads(evidence.read("notebook.json"))
+        targeted_run = any("targeted" in stage for stage in run.get("stage_codes", {}))
+    source_paths = (*SERVICE_PATHS, "scripts/phase4_shutdown.py") if targeted_run else SERVICE_PATHS
+    bundle = git("archive", "--format=zip", revision, *source_paths)
     with ZipFile(io.BytesIO(bundle)) as files:
         manifest = {f.filename: digest(files.read(f)) for f in files.infolist() if not f.is_dir()}
     with ZipFile(path) as evidence:
@@ -43,7 +47,7 @@ def verify(path, candidate, kit):
         runner = git("show", run["runner_commit"] + ":scripts/phase31_official.py")
         check(run["runner_sha256"], digest(runner), "runner checksum")
         check(evidence.read("runner.py"), runner, "runner bytes")
-        if "targeted" in run["stage_codes"]:
+        if targeted_run:
             targeted = git("show", run["runner_commit"] + ":scripts/phase4_targeted.py")
             check(evidence.read("targeted.py"), targeted, "targeted runner bytes")
     return {
