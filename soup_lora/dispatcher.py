@@ -88,12 +88,15 @@ class WaitingJobs:
         self, *, idle: bool = True, reserve_fast: bool = False,
         fits: Callable[[Task], bool] | None = None,
         choose: Callable[[Task], tuple] | None = None,
+        choose_fast: Callable[[Task], tuple] | None = None,
         choose_batch: Callable[[Task], tuple] | None = None,
     ) -> Task | None:
         use_fast = self.fast and (reserve_fast or not self.batch or self.fast_streak < self.fast_burst)
         lane = self.fast if use_fast else self.batch if not reserve_fast else None
         if not lane:
             return None
+        if use_fast and choose_fast is not None:
+            choose = choose_fast
         first = lane[0]
         age = perf_counter() - first.enqueued
         can_pass_head = self.bounded_lookahead and not first.exclusive and age < (20 if use_fast else 120)
@@ -188,7 +191,8 @@ class DualService(RegistryService):
         if shared and (shared_options.adaptive_concurrency or shared_options.adaptive_fast_concurrency):
             self.capacity = max(4, self.capacity)
         self.shared_options = shared_options
-        self.estimate_work = shared_options.cost_admission or shared_options.backlog_admission
+        self.estimate_work = (shared_options.cost_admission or shared_options.backlog_admission
+                              or shared_options.fast_slack_admission)
         self.adapter_bytes_per_rank = {}
         if self.capacity > 2:
             config = json.loads((model_path / "config.json").read_text())
@@ -439,6 +443,7 @@ class DualService(RegistryService):
             reserved_at = 2 if self.shared_options.adaptive_concurrency else self.capacity - 1
             return self.waiting.take(idle=not slot.active, fits=fits,
                                      reserve_fast=reserve and len(slot.active) >= reserved_at,
+                                     choose_fast=key if self.shared_options.fast_slack_admission else None,
                                      choose=key if self.shared_options.cost_admission else None,
                                      choose_batch=backlog_key if self.shared_options.backlog_admission else None)
 

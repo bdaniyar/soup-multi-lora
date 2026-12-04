@@ -52,6 +52,8 @@ def parse_arguments(argv=None):
                               "including safe batch mixes"))
     parser.add_argument("--per-worker-fast-reserve", action="store_true",
                         help="reserve fast work independently on each GPU worker")
+    parser.add_argument("--fast-slack-admission", action="store_true",
+                        help="order waiting fast jobs by estimated remaining deadline slack")
     parser.add_argument("--prioritize-steps", action="store_true", help="favor fast logical steps with bounded batch aging")
     parser.add_argument("--grouped-lora", action=argparse.BooleanOptionalAction, default=True,
                         help="batch equal-rank and equal-row-count adapter projections")
@@ -118,6 +120,7 @@ def main() -> None:
             adaptive_concurrency=args.adaptive_concurrency,
             adaptive_fast_concurrency=args.adaptive_fast_concurrency,
             per_worker_fast_reserve=args.per_worker_fast_reserve,
+            fast_slack_admission=args.fast_slack_admission,
             grouped_lora=args.grouped_lora, foreach_unscale=args.foreach_unscale,
             grouped_autograd=args.grouped_autograd,
             contiguous_lora=args.contiguous_lora,

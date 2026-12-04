@@ -272,6 +272,36 @@ def test_fast_priority_bounded_with_fifo_per_tier(payload):
     assert jobs.take() is None
 
 
+def test_fast_slack_admission_reorders_only_young_fast_jobs_and_preserves_old_head(payload, monkeypatch):
+    now = 300.0
+    monkeypatch.setattr("soup_lora.dispatcher.perf_counter", lambda: now)
+    jobs = WaitingJobs()
+    state = JobStatus(status="queued", done_steps=0, total_steps=4, loss=None, done_at=None)
+
+    def add(name, tier, cost, age):
+        request = JobRequest.model_validate({**payload, "job_id": name, "tier": tier})
+        work = Work(Job(name, b"token", Path("staged"), state), request, ())
+        jobs.put(Task(work, enqueued=now - age, estimated_cost=cost))
+
+    add("large-fast", "fast", 100, 0)
+    add("urgent-fast", "fast", 10, 0)
+    add("batch", "batch", 1, 0)
+    choose_fast = lambda task: (task.estimated_cost,)
+    assert jobs.take(choose_fast=choose_fast).work.job.job_id == "urgent-fast"
+    assert jobs.take(choose_fast=choose_fast).work.job.job_id == "large-fast"
+    assert jobs.take(choose_fast=choose_fast).work.job.job_id == "batch"
+
+    guarded = WaitingJobs()
+    add_old = lambda name, cost: guarded.put(Task(
+        Work(Job(name, b"token", Path("staged"), state),
+             JobRequest.model_validate({**payload, "job_id": name, "tier": "fast"}), ()),
+        enqueued=now - 21, estimated_cost=cost,
+    ))
+    add_old("aged-head", 100)
+    add_old("lower-slack", 1)
+    assert guarded.take(choose_fast=choose_fast).work.job.job_id == "aged-head"
+
+
 def test_short_work_preference_ages_and_reserves_a_fast_slot(payload):
     from time import perf_counter
 

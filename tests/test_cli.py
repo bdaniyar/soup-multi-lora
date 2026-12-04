@@ -15,10 +15,13 @@ def test_candidate_admission_defaults_and_control_overrides():
     assert not default.shape_lookahead
     assert not default.adaptive_fast_concurrency
     assert not default.per_worker_fast_reserve
+    assert not default.fast_slack_admission
     fast_capacity = parse_arguments([*required, "--adaptive-fast-concurrency"])
     assert fast_capacity.adaptive_fast_concurrency
     per_worker_reserve = parse_arguments([*required, "--per-worker-fast-reserve"])
     assert per_worker_reserve.per_worker_fast_reserve
+    fast_slack = parse_arguments([*required, "--fast-slack-admission"])
+    assert fast_slack.fast_slack_admission
     fast_capacity_off = parse_arguments([*required, "--no-adaptive-fast-concurrency"])
     assert not fast_capacity_off.adaptive_fast_concurrency
     control = parse_arguments([*required, "--no-backlog-admission"])

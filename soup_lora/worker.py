@@ -27,6 +27,7 @@ class SharedOptions:
     adaptive_concurrency: bool = False
     adaptive_fast_concurrency: bool = False
     per_worker_fast_reserve: bool = False
+    fast_slack_admission: bool = False
     prioritize_steps: bool = False
     grouped_lora: bool = False
     contiguous_lora: bool = False
