@@ -28,6 +28,14 @@ The paired synthetic test uses 42 accepted jobs and 534 optimizer commits per po
 
 Build the private draft with `uv run --locked python -m scripts.make_phase41_notebook --stage phase43-backlog --interactive --commit 15d38a4 --output .local/phase43/soup-phase43-backlog.ipynb`. The source ZIP SHA-256 is `ba1448cfd2e3aca17fa79cd2413ad3c3b5b3bcd22abcb4fc5301c911f7e98687` and all 28 embedded files were verified locally. The local suite passed 60 tests with two CUDA-only skips. [Private backlog draft](https://www.kaggle.com/code/dnaiyarbbb/notebook4716731b1b/edit)
 
+## Fast-job width comparison
+
+Two late Mixed fast jobs spent longer in training than their deadline allowed. The experimental `--fast-width-guard` uses round-robin leading owners. On a fast-led pass it skips a batch row when the ratio between its encoded width and the fast owner's next row exceeds 1.5. The original planner remains available on batch-led turns, preserving admission and completion opportunities. Every row stays in its original logical step with the same per-adapter token denominator. This targets excess padded computation on fast-led passes without prioritizing an owner across multiple commits.
+
+The paired notebook uses a short rank-8 fast owner at 69–114 tokens and a long rank-64 fast owner at 397–442 tokens. Each shares a worker with one similar-width and one different-width batch owner. Evaluate time to the last fast commit, all-work wall time, padded tokens, physical calls, CUDA memory and any retry. Check exact parity at matched layouts and apply the registered mixed-layout thresholds if the layout changes. Same-seed runs and same-layout neighbor interventions must be exact. GPU qualification is pending. The local suite passed 61 tests with two CUDA-only skips.
+
+Build the paired draft with `uv run --locked python -m scripts.make_phase41_notebook --stage phase43-fast-width --interactive --commit f88af16 --output .local/phase43/soup-phase43-fast-width.ipynb`.
+
 ## Official evaluation
 
 Select a candidate after the paired GPU test, the long-backlog comparison and the official scenario subsets. [Experiment record](../benchmarks/phase43-experiments.json) · [Full official result record](../benchmarks/phase43-official.json)

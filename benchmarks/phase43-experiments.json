@@ -300,6 +300,9 @@
     "status": "pending"
   },
   "fast_latency": {
-    "status": "pending"
+    "status": "local_verified_gpu_pending",
+    "source_commit": "f88af162098539ec842b556c074bb69bb3892376",
+    "source_zip_sha256": "6097ce274fe1af16753cc1c1e212893d66cb142136ab36320cb452c79043df33",
+    "local_regression": {"passed": 61, "cuda_skipped": 2, "warnings": 1}
   }
 }
