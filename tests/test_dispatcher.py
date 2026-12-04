@@ -363,7 +363,10 @@ def test_adaptive_fourth_fast_context_is_opt_in_shape_and_memory_guarded(payload
     assert _adaptive_fourth_context_fits(residents, candidate, bytes_in_use,
                                          allow_batch=False, allow_fast=True)
 
-    for invalid in (task("batch", tier="batch"), task("wide", rank=32),
+    mixed = [task("one-fast"), task("one-batch", tier="batch"), task("another-batch", tier="batch")]
+    assert _adaptive_fourth_context_fits(mixed, candidate, bytes_in_use,
+                                         allow_batch=False, allow_fast=True)
+    for invalid in (task("wide", rank=32), task("batch-wide", tier="batch", rank=32),
                     task("long", longest=257), task("typical-long", typical=129)):
         assert not _adaptive_fourth_context_fits([*residents[:2], invalid], candidate,
                                                  bytes_in_use, allow_batch=False, allow_fast=True)
@@ -383,6 +386,8 @@ def test_adaptive_fourth_batch_guard_is_unchanged(payload):
     bytes_in_use = sum(item.adapter_bytes for item in residents)
     assert _adaptive_fourth_context_fits(residents, candidate, bytes_in_use,
                                          allow_batch=True, allow_fast=False)
+    assert not _adaptive_fourth_context_fits(residents, candidate, bytes_in_use,
+                                             allow_batch=False, allow_fast=True)
 
 
 def test_adaptive_fast_concurrency_expands_shared_worker_capacity_only_when_enabled(tmp_path):
@@ -403,11 +408,9 @@ def test_adaptive_fast_concurrency_expands_shared_worker_capacity_only_when_enab
     assert candidate.capacity == 4
 
 
-def test_adaptive_fast_concurrency_dispatches_four_fast_jobs_per_worker(tmp_path, payload, caplog):
+def test_adaptive_fast_concurrency_dispatches_four_mixed_jobs_per_worker(tmp_path, payload, caplog):
     caplog.set_level(logging.INFO, logger="soup_lora.events")
     (tmp_path / "hold_ready").touch()
-    (tmp_path / "ready_0").touch()
-    (tmp_path / "ready_1").touch()
     (tmp_path / "hold_delivery").touch()
     model = tmp_path / "model"
     model.mkdir()
@@ -421,13 +424,16 @@ def test_adaptive_fast_concurrency_dispatches_four_fast_jobs_per_worker(tmp_path
     with TestClient(create_service_app(service)) as client:
         jobs = []
         try:
+            jobs = [post(client, {**payload, "tier": "fast" if i % 2 else "batch"}, seed=500 + i)
+                    for i in range(8)]
+            (tmp_path / "ready_0").touch()
+            (tmp_path / "ready_1").touch()
             until(lambda: client.get("/v1/stats").status_code == 200)
-            fast_payload = {**payload, "tier": "fast"}
-            jobs = [post(client, fast_payload, seed=500 + i) for i in range(8)]
             until(lambda: len(events(caplog, "job_assigned")) == 8)
             assigned = events(caplog, "job_assigned")
             assert {slot: sum(row["worker"] == slot for row in assigned) for slot in (0, 1)} == {0: 4, 1: 4}
-            assert all(row["tier"] == "fast" for row in assigned)
+            assert all({row["tier"] for row in assigned if row["worker"] == slot} == {"fast", "batch"}
+                       for slot in (0, 1))
             assert all(status(client, job)["status"] in {"queued", "running"} for job in jobs)
         finally:
             (tmp_path / "release").touch()

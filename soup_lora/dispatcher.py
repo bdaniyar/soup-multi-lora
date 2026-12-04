@@ -49,8 +49,14 @@ def _adaptive_fourth_context_fits(
         return (request.tier == tier and request.lora.r <= 16
                 and context.longest_row <= 256 and context.typical_length <= 128)
 
-    return ((allow_batch and all(short_low_rank(context, "batch") for context in contexts))
-            or (allow_fast and all(short_low_rank(context, "fast") for context in contexts)))
+    all_batch = allow_batch and all(short_low_rank(context, "batch") for context in contexts)
+    fast_present = any(context.work.request.tier == "fast" for context in contexts)
+    safe_fast_mix = allow_fast and fast_present and all(
+        context.work.request.tier in {"fast", "batch"}
+        and short_low_rank(context, context.work.request.tier)
+        for context in contexts
+    )
+    return all_batch or safe_fast_mix
 
 
 def training_cost(lengths: list[int], batch: int, epochs: int, rank: int, targets: int, token_budget: int):

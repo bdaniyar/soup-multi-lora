@@ -2401,7 +2401,7 @@
     }
   },
   "adaptive_fast_concurrency": {
-    "status": "local_cpu_verified_pending_gpu",
+  "status": "gpu_diagnostic_complete_not_promoted",
     "based_on_commit": "1a812067eac23985ed37e86c2cfea1aaf647b76f",
     "cli_flag": "--adaptive-fast-concurrency",
     "default_enabled": false,
@@ -2419,7 +2419,7 @@
       "cuda_skipped": 2,
       "warnings": 1,
       "warning": "Starlette httpx TestClient deprecation",
-      "coverage": "Opt-in and guard boundaries plus spawned-worker integration dispatching four fast jobs on each GPU worker; stop acknowledgments verified.",
+      "coverage": "Opt-in and guard boundaries plus spawned-worker integration dispatching eight mixed fast/batch jobs as four per worker; both workers acknowledged Stop and exited 0.",
       "fixture_failures_retained": [
         "First integration attempt used seed 101, which intentionally crashes the existing fake worker; it also initially checked Stop events before TestClient shutdown.",
         "Second attempt used seed 202, which intentionally emits an invalid archive in the existing fake worker.",
@@ -2436,7 +2436,7 @@
       "Must pass unchanged GPU numerical, quality, API, delivery and isolation gates before promotion."
     ],
     "prepared_diagnostic": {
-      "status": "uploaded_version_7_running",
+    "status": "completed_treatment_not_exercised",
       "candidate_commit": "6217f965a57bf99a283435b917a39653bce139b8",
       "scenarios": [
         "hetero",
@@ -2450,16 +2450,145 @@
       "notebook_sha256": "d54b9cdb86b234b827e12d25fa44d6f1237d53ef8b41c3c63d68049113bee2e6",
       "source_bundle_sha256": "f2c5ec1254445165cfc1250d56dedabbe77a0405251c2ad4784890cd3b06daf9",
       "source_files_verified": 19,
-      "gpu_executed": false,
-      "reason_not_uploaded": "Version 6 grouped-autograd diagnostic remains queued; avoid duplicate GPU runs.",
+    "gpu_executed": true,
+    "evidence_verified": true,
       "cli_directory": ".local/kaggle-cli/phase43-adaptive-fast-concurrency",
       "kernel_metadata_path": ".local/kaggle-cli/phase43-adaptive-fast-concurrency/kernel-metadata.json",
       "kernel_metadata_sha256": "66256518fe6b797899fa2c726b4d7f5f6beaa8c66887c859780b68672941e297",
       "uploaded": true,
       "kaggle_notebook_version": 7,
       "pushed_at_utc": "2026-12-04T21:00:07Z",
-      "last_status_check_utc": "2026-12-04T21:07:03Z",
-      "execution_status": "KernelWorkerStatus.RUNNING"
-    }
+      "last_status_check_utc": "2026-12-04T21:20:54Z",
+      "execution_status": "KernelWorkerStatus.COMPLETE",
+      "started_utc": "2026-12-04T21:00:18.188720Z",
+      "completed_utc": "2026-12-04T21:19:57.573481Z",
+      "stage_codes": {
+        "setup": 0,
+        "targeted": 0
+      },
+      "queue_delay_seconds_approx": 11
+    },
+    "gpu_result": {
+      "hardware": [
+        "Tesla T4 15360 MiB",
+        "Tesla T4 15360 MiB"
+      ],
+      "driver": "580.178.04",
+      "python": "3.13.16",
+      "torch": "2.11.0+cu130",
+      "cuda": "13.0",
+      "model_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+      "dependency_plan_seconds": 6.292408440999964,
+      "dependency_install_seconds": 29.70860225900003,
+      "model_acquisition_seconds": 4.188473883999961,
+      "ready_seconds": 102.38208185800005,
+      "targeted_wall_seconds": 1139.689418777,
+      "total_notebook_seconds": 1179.384761,
+      "approximate_two_gpu_hours": 0.6552,
+      "peak_allocated_gib": 7.602334976196289,
+      "peak_reserved_gib": 14.275390625,
+      "shared_options": {
+        "capacity": 3,
+        "adaptive_concurrency": true,
+        "adaptive_fast_concurrency": true,
+        "backlog_admission": true,
+        "balanced_admission": true,
+        "profile_progress": true
+      },
+      "max_active_contexts_per_worker": {
+        "cuda:0": 3,
+        "cuda:1": 3
+      },
+      "four_context_admissions": 0,
+      "fourth_slot_diagnostic": "No worker exceeded three active assignments. The version-7 fast guard required a homogeneous all-fast fourth set; logs do not identify whether tier mixing or rank/length/memory bounds rejected each individual candidate.",
+      "scenarios": {
+        "hetero": {
+          "jobs": 30,
+          "delivered": 30,
+          "makespan_seconds": 407.8,
+          "ratio": 0.8584,
+          "in_sla_jobs": 25,
+          "fast_on_time": "4/9",
+          "batch_on_time": "21/21",
+          "fast_median_end_to_end_seconds": 71.634,
+          "quality_pass": true,
+          "quality_mean_delta": 0.00017814168909024614,
+          "quality_max_delta": 0.04972526863986548,
+          "oom_retries": 0,
+          "overflow_retries": 0
+        },
+        "tiny": {
+          "jobs": 60,
+          "delivered": 60,
+          "makespan_seconds": 295.7,
+          "ratio": 1.2061,
+          "in_sla_jobs": 60,
+          "fast_on_time": "12/12",
+          "batch_on_time": "48/48",
+          "fast_median_end_to_end_seconds": 31.8405,
+          "quality_pass": true,
+          "quality_mean_delta": 0.0013732846173551195,
+          "quality_max_delta": 0.0650340086404062,
+          "oom_retries": 0,
+          "overflow_retries": 0
+        }
+      },
+      "api_pass": true,
+      "workers": {
+        "stop_acknowledged": [
+          true,
+          true
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "post_shutdown_gpu_compute_processes": [],
+        "post_shutdown_device_memory_mib": [
+          0,
+          0
+        ]
+      },
+      "official_aggregate_score": null,
+      "run_archives": [
+        {
+          "file": "soup-phase4-targeted-20261204T210018.188720Z-setup.zip",
+          "sha256": "8ef78529d32dd99c19cd78d19fce335fb698518d10e25c15420d34f6dfefa9ec",
+          "bytes": 25066,
+          "crc": "PASS"
+        },
+        {
+          "file": "soup-phase4-targeted-20261204T210018.188720Z-targeted.zip",
+          "sha256": "90b7cc489bce0218769b5e63c63d8bdaf063c3b1d5eba75d6907e5704025ff96",
+          "bytes": 119073,
+          "crc": "PASS"
+        }
+      ],
+      "evidence_directory": ".local/phase43/cli-evidence/adaptive-fast-hetero-tiny-v7",
+      "downloads_directory": "~/Downloads/phase43-adaptive-fast-hetero-tiny-v7",
+    "decision": "Do not promote the homogeneous-fast fourth-context guard: it was never exercised and the Hetero subset regressed. Tiny improved, but there is no aggregate score."
+    },
+    "release_default": "off; run.sh does not enable the flag until GPU qualification."
+  },
+  "adaptive_fast_mixed_concurrency": {
+    "status": "local_candidate_pending_gpu",
+    "hypothesis": "A fourth short, low-rank context can help fast jobs even when the three resident contexts are a safe mixture of batch and fast work.",
+    "trigger": "At least one of four contexts is fast; all four contexts remain rank<=16, longest row<=256, typical length<=128 and combined estimated adapter state<=768 MiB.",
+    "reason": "Version 7 recorded no four-context admissions because the guard required all four to be fast or all four to be batch. Hetero fast jobs still spent up to 38.45 s queued behind busy capacity.",
+    "release_default": "off until T4 scenario and full official gates pass",
+    "local_regression": {
+      "passed": 70,
+      "cuda_skipped": 2,
+      "warnings": 1,
+      "mixed_worker_integration": true,
+      "worker_stop_acknowledgments": 2,
+      "worker_exit_codes": [
+        0,
+        0
+      ]
+    },
+    "cli_flag": "--adaptive-fast-concurrency",
+    "default_enabled": false,
+    "gpu_measurement": null
   }
 }
