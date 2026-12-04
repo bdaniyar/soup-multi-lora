@@ -347,12 +347,24 @@
     "local_regression": {"passed": 60, "cuda_skipped": 2, "warnings": 1}
   },
   "burst_diagnostic": {
-    "status": "pending"
+    "status": "not_run_input_missing_browser_controls_unavailable",
+    "notebook_id": "notebookcbbadef08a",
+    "candidate_commit": "c0219eadba1f2a316101861b825a3223ed7097d3",
+    "source_zip_sha256": "10fdd74e3434d5098651c2d2324c7e1e0ae376e4c1cdee6d70a0a2c81688c95d",
+    "flags": ["--backlog-admission", "--profile-progress"],
+    "settings_before_run": {"competition_input_attached": false, "draft_session": "off", "active_events": 0},
+    "browser_blocker": "Native clicks returned noWindowsAvailable and the Chrome browser host was unavailable; no GPU experiment was started.",
+    "phase42_reference": {"official_score": 1.0506, "burst_ratio": 1.1497, "fast_on_time": "6/6", "batch_on_time": "32/50"}
   },
   "fast_latency": {
     "status": "local_verified_gpu_pending",
     "source_commit": "f88af162098539ec842b556c074bb69bb3892376",
     "source_zip_sha256": "6097ce274fe1af16753cc1c1e212893d66cb142136ab36320cb452c79043df33",
+    "latest_prepared_notebook": ".local/phase43/soup-phase43-hetero-fast-width-c0219.ipynb",
+    "latest_prepared_notebook_sha256": "1948095d3b35ede9313bb1063c6507f1442353df89b9b171c2fa2ad2870bea34",
+    "latest_candidate_commit": "c0219eadba1f2a316101861b825a3223ed7097d3",
+    "latest_scenarios": ["hetero", "tiny"],
+    "latest_flags": ["--fast-width-guard", "--profile-progress"],
     "local_regression": {"passed": 61, "cuda_skipped": 2, "warnings": 1}
   }
 }

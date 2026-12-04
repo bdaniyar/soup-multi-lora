@@ -57,6 +57,8 @@ Build the paired draft with `uv run --locked python -m scripts.make_phase41_note
 
 The targeted diagnostic generator now includes the private interactive GPU preflight by default. Its Burst and Mixed/Tiny notebooks each passed local verification of all 19 embedded service files, 11 official kit checksums, runner bytes, scenario selection and service flags. The full local suite passed 61 tests, with two CUDA-only skips and one Starlette warning.
 
+The next current-source qualification is prepared at `.local/phase43/soup-phase43-hetero-fast-width-c0219.ipynb`, pinned to `c0219eadba1f2a316101861b825a3223ed7097d3`, for `hetero,tiny` with `--fast-width-guard --profile-progress`. The notebook source archive and CRC verify locally; the CPU regression suite passed 61 tests with two CUDA-only skips. This targets the Phase 4.2 Hetero ratio of 0.884 and its 5/9 fast on-time result. The imported Burst notebook also matched candidate `c0219ead` and its two requested flags, but on December 4 it had no competition input attached and Draft Session was off. Native Chrome actions returned `noWindowsAvailable`, and the Chrome browser host was unavailable, so neither diagnostic started on GPU. The Burst result remains pending; these are UI-state observations, not benchmark results. [Pending experiment metadata](../benchmarks/phase43-experiments.json)
+
 ```bash
 uv run --locked python -m scripts.make_phase4_targeted \
   --candidate f88af16 --commit f88af16 --scenarios hetero,tiny \
