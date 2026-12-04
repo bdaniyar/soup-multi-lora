@@ -2274,7 +2274,7 @@
     "conclusion": "Both variants fail unchanged cross-layout thresholds. Same-seed and fixed-layout neighbor interventions were exact. Matched-layout fixture changed layout and must be corrected; do not promote either option."
   },
   "grouped_autograd": {
-    "status": "local_verified_gpu_pending",
+    "status": "gpu_queued",
     "default_enabled": false,
     "hypothesis": "Preserve physical batch and GEMM operand layouts while replacing per-operation autograd nodes for grouped FP32 LoRA with an explicit first-order batched backward.",
     "local_regression": {
@@ -2290,14 +2290,17 @@
     ],
     "scope": "Standard torch.bmm only; no custom CUDA or Triton; no change to batch membership, precision, loss normalization, clipping or AdamW.",
     "notebook_preparation": {
-      "status": "prepared_not_uploaded_waiting_for_queued_official_v5",
+      "status": "uploaded_version_6_queued",
       "source_commit": "d652d466cc858c70cce1a3414f90dfe178ed944a",
       "source_bundle_sha256": "37e5644291304f4b7e873f4001bd5429f3aa24bfe02ac8e5c9bb9223cb78c88d",
       "notebook_sha256": "9a53ad53bf2b63e1307cb9c1abe54cae8bcc653aaaa2a419c60f2e0d84c02d37",
       "source_files_verified": 28,
       "accelerator": "NvidiaTeslaT4",
       "competition_input": "soup-backend-multi-lora",
-      "reason_not_started": "Version 5 remains queued; no duplicate GPU run was started"
+      "reason_not_started": "Version 5 was CANCEL_ACKNOWLEDGED before the version 6 push; no concurrent run was created",
+      "kaggle_notebook_version": 6,
+      "pushed_at_utc": "2026-12-04T15:15:10Z",
+      "execution_status": "KernelWorkerStatus.QUEUED"
     },
     "docs": "https://docs.pytorch.org/docs/2.11/notes/extending.html"
   }

@@ -1,5 +1,5 @@
 {
-  "status": "queued_official_development_run",
+  "status": "cancelled_before_execution_after_queue_stall",
   "pass_threshold": 1.2,
   "official_score": null,
   "best_fully_evaluated_score": 1.0506,
@@ -17,15 +17,16 @@
     "fast_rows_first": false,
     "shape_lookahead": false
   },
-  "execution": "official Kaggle CLI; one queued version; no results yet",
+  "execution": "Version 5 received CANCEL_ACKNOWLEDGED before execution; no official benchmark outputs or score were produced",
   "queue_reassessment": {
-    "checked_at_utc": "2026-12-04T15:00:58Z",
-    "status": "KernelWorkerStatus.QUEUED",
+    "checked_at_utc": "2026-12-04T15:15:10Z",
+    "status": "KernelWorkerStatus.CANCEL_ACKNOWLEDGED",
     "age_minutes": 36,
     "logs_available": false,
     "cli_cancel_command": false,
     "sdk_cancel_attempt": "HTTP 403; no cancellation acknowledgment",
-    "chrome_ui": "Draft Session off; one Active Event badge; browser host unavailable and native window exposed no event controls",
-    "replacement_started": false
+    "chrome_ui": "User reported stopping the queued event; Kaggle CLI confirmed CANCEL_ACKNOWLEDGED",
+    "replacement_started": true,
+    "replacement": "Targeted grouped-autograd diagnostic is Kaggle version 6; tracked separately in phase43-experiments.json"
   }
 }
