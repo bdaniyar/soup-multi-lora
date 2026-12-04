@@ -26,6 +26,8 @@ The full Phase 4.2 run left 12 of 18 late Burst batch jobs waiting for GPU admis
 
 The paired synthetic test uses 42 accepted jobs and 534 optimizer commits per policy with 36 batch jobs and 6 fast jobs. The targets are 60 s for fast requests and 360 s for batch requests. Backlog coverage requires observing tasks waiting beyond the old 120 s age boundary. Report full delivery, status latency, makespan, deadline counts, maximum queue age and actual GPU release before the official Burst subset.
 
+Build the private draft with `uv run --locked python -m scripts.make_phase41_notebook --stage phase43-backlog --interactive --commit 15d38a4 --output .local/phase43/soup-phase43-backlog.ipynb`. The source ZIP SHA-256 is `ba1448cfd2e3aca17fa79cd2413ad3c3b5b3bcd22abcb4fc5301c911f7e98687` and all 28 embedded files were verified locally. The local suite passed 60 tests with two CUDA-only skips. [Private backlog draft](https://www.kaggle.com/code/dnaiyarbbb/notebook4716731b1b/edit)
+
 ## Official evaluation
 
 Select a candidate after the paired GPU test, the long-backlog comparison and the official scenario subsets. [Experiment record](../benchmarks/phase43-experiments.json) · [Full official result record](../benchmarks/phase43-official.json)

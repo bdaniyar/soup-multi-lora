@@ -291,7 +291,10 @@
     "synthetic_jobs": 42,
     "optimizer_steps_per_policy": 534,
     "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebook4716731b1b/edit",
-    "source_commit": "15d38a475d063e85620ac54740f5af9d8eb692d7"
+    "source_commit": "15d38a475d063e85620ac54740f5af9d8eb692d7",
+    "source_zip_sha256": "ba1448cfd2e3aca17fa79cd2413ad3c3b5b3bcd22abcb4fc5301c911f7e98687",
+    "verified_source_files": 28,
+    "local_regression": {"passed": 60, "cuda_skipped": 2, "warnings": 1}
   },
   "burst_diagnostic": {
     "status": "pending"
