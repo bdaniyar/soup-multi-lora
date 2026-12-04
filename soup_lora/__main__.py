@@ -36,6 +36,8 @@ def main() -> None:
                         help="consider compatible row prefixes before selecting a physical batch")
     parser.add_argument("--fast-width-guard", action="store_true",
                         help="avoid wide padding differences on a fast owner's first row turn")
+    parser.add_argument("--fast-rows-first", action="store_true",
+                        help="fill a leading fast owner's current logical step before sharing spare capacity")
     parser.add_argument("--balanced-admission", action=argparse.BooleanOptionalAction, default=True,
                         help="match queued work to available GPU slots")
     admission = parser.add_mutually_exclusive_group()
@@ -109,6 +111,7 @@ def main() -> None:
             split_routing=args.split_routing,
             shape_lookahead=args.shape_lookahead,
             fast_width_guard=args.fast_width_guard,
+            fast_rows_first=args.fast_rows_first,
         )
         if not args.sequential_workers:
             event("shared_options", **asdict(options))

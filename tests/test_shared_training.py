@@ -401,6 +401,49 @@ def test_fast_width_guard_keeps_rotation_and_logical_step_denominators(tmp_path)
         assert {done.assignment: done.steps for done in finish(trainer)} == dict.fromkeys(contexts, 2)
 
 
+def test_fast_rows_first_preserves_rotation_remainders_and_optimizer_state(tmp_path):
+    base = tiny_base()
+    rows = tuple(EncodedExample(tuple(range(1, 13)), (-100,) * (12 - n) + tuple(range(13 - n, 13)))
+                 for n in (1, 2, 3, 2, 1))
+    outcomes = []
+    for enabled in (False, True):
+        trainer = SharedTrainer(tmp_path, CPU, 0, base=copy.deepcopy(base), actual_lengths=True,
+                                token_budget=36, fast_rows_first=enabled)
+        contexts = {}
+        losses = {name: [] for name in ("fast", "batch-a", "batch-b")}
+        for name, seed in zip(losses, (7, 11, 19), strict=True):
+            contexts[name] = trainer.admit(
+                name, job(4, {"q_proj", "v_proj"}, batch=2, epochs=2, seed=seed), rows,
+                tmp_path / f"{name}-{enabled}.tar", losses[name].append,
+                tier="fast" if name == "fast" else "batch",
+            )
+        initial = trainer._plan()
+        assert sum(row.assignment == "fast" for row in initial) == (2 if enabled else 1)
+        assert trainer._plan()[0].assignment == "batch-a"
+        assert trainer._plan()[0].assignment == "batch-b"
+        assert all(ctx.step.cursor == 0 for ctx in contexts.values())
+        assert all(ctx.step.denominator == sum(row.supervised_tokens for _, row in ctx.step.rows)
+                   for ctx in contexts.values())
+        trainer.turn = 0
+        results = finish(trainer)
+        assert {done.assignment: done.steps for done in results} == dict.fromkeys(contexts, 6)
+        assert all(len(values) == 6 and all(math.isfinite(value) for value in values) for values in losses.values())
+        for expected, actual in zip(base.parameters(), trainer.base.parameters(), strict=True):
+            torch.testing.assert_close(actual, expected, atol=0, rtol=0)
+            assert actual.grad is None
+        outcomes.append({name: (
+            params(ctx.adapter),
+            {key: {k: v.detach().clone() for k, v in ctx.optimizer.state[p].items()}
+             for key, p in ctx.adapter.named_parameters()},
+        ) for name, ctx in contexts.items()})
+    for name, (weights, state) in outcomes[0].items():
+        actual_weights, actual_state = outcomes[1][name]
+        close(actual_weights, weights)
+        for key in state:
+            for field in state[key]:
+                torch.testing.assert_close(actual_state[key][field], state[key][field], atol=1e-6, rtol=1e-4)
+
+
 @pytest.mark.parametrize("third_rank", [4, 8])
 def test_split_and_grouped_routing_keep_independent_gradients_and_updates(tmp_path, third_rank):
     base = tiny_base()

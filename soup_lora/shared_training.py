@@ -1,6 +1,6 @@
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from itertools import groupby
+from itertools import chain, groupby
 from math import isfinite
 from pathlib import Path
 from time import perf_counter
@@ -92,7 +92,7 @@ class SharedTrainer:
         grouped_lora: bool = False, split_routing: bool = False, foreach_unscale: bool = False,
         contiguous_lora: bool = False, selective_contiguous: bool = False, lora_compute: str = "fp32",
         fused_residual: bool = False, join_residuals: bool = False, shape_lookahead: bool = False,
-        fast_width_guard: bool = False,
+        fast_width_guard: bool = False, fast_rows_first: bool = False,
         record_batch: Callable[[dict], None] | None = None,
         observe_step: Callable[[Context, str], None] | None = None,
     ):
@@ -108,6 +108,7 @@ class SharedTrainer:
         self.limit_padding = limit_padding
         self.shape_lookahead = shape_lookahead
         self.fast_width_guard = fast_width_guard
+        self.fast_rows_first = fast_rows_first
         self.prioritize_steps = prioritize_steps
         self.foreach_unscale = foreach_unscale
         self.preferred_step = None
@@ -159,28 +160,35 @@ class SharedTrainer:
             fast_width = len(first.step.rows[first.step.cursor][1].input_ids)
         groups: dict[str, list[PhysicalRow]] = {context.assignment: [] for context in order}
         count = longest = useful = 0
-        for offset in range(max(context.request.train.batch_size for context in order)):
-            for context in order:
-                step = context.step
-                position = step.cursor + offset
-                limit = context.request.train.batch_size if self.actual_lengths else max(
-                    1, 1024 // context.request.train.max_len
-                )
-                if position >= len(step.rows) or offset >= limit or len(groups[context.assignment]) != offset:
-                    continue
-                index, example = step.rows[position]
-                length = len(example.input_ids)
-                if fast_width and context.tier == "batch" and 2 * max(length, fast_width) > 3 * min(length, fast_width):
-                    continue
-                padded = (count + 1) * max(longest, length)
-                if count and padded > self.token_budget:
-                    continue
-                if self.limit_padding and 3 * (useful + length) < 2 * padded:
-                    continue
-                groups[context.assignment].append(PhysicalRow(context.assignment, step.number, index, example))
-                count += 1
-                longest = max(longest, length)
-                useful += length
+        offsets = range(max(context.request.train.batch_size for context in order))
+        offers = ((context, offset) for offset in offsets for context in order)
+        if self.fast_rows_first and first.tier == "fast":
+            # Fill the leading fast owner's current step before offering spare
+            # capacity to neighbors. The next tick still rotates to the next
+            # owner; batch-led ticks retain the original round-robin offers.
+            offers = chain(((first, offset) for offset in offsets),
+                           ((context, offset) for offset in offsets for context in order if context is not first))
+        for context, offset in offers:
+            step = context.step
+            position = step.cursor + offset
+            limit = context.request.train.batch_size if self.actual_lengths else max(
+                1, 1024 // context.request.train.max_len
+            )
+            if position >= len(step.rows) or offset >= limit or len(groups[context.assignment]) != offset:
+                continue
+            index, example = step.rows[position]
+            length = len(example.input_ids)
+            if fast_width and context.tier == "batch" and 2 * max(length, fast_width) > 3 * min(length, fast_width):
+                continue
+            padded = (count + 1) * max(longest, length)
+            if count and padded > self.token_budget:
+                continue
+            if self.limit_padding and 3 * (useful + length) < 2 * padded:
+                continue
+            groups[context.assignment].append(PhysicalRow(context.assignment, step.number, index, example))
+            count += 1
+            longest = max(longest, length)
+            useful += length
         greedy = tuple(row for group in groups.values() for row in group)
         if self.shape_lookahead and self.actual_lengths and self.length_aware and len(order) > 1 and not fast_width:
             return self._shape_batch(order, greedy, useful, count * longest)

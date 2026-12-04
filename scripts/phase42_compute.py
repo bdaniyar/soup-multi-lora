@@ -42,6 +42,7 @@ PLANNER_OPTIONS = {
 FAST_WIDTH_OPTIONS = {
     "control": JOINED_OPTIONS["joined"],
     "width-guard": {**JOINED_OPTIONS["joined"], "fast_width_guard": True},
+    "fast-rows": {**JOINED_OPTIONS["joined"], "fast_width_guard": True, "fast_rows_first": True},
 }
 
 
