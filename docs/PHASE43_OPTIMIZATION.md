@@ -8,6 +8,16 @@ Compare the verified grouped, split, selective-contiguous and joined FP32 routin
 
 Kaggle showed 17 hours of quota before the test. The setup archive verified 28 source files against candidate `a622b6c9942831c4c34a5e3b793ffc87c6979146`. The runtime reported two Tesla T4s with 15,360 MiB each and driver 580.178.04. Dependency and model preparation took 38.69 s. The setup ZIP SHA-256 is `91594ba500f195dfd812d1de24636f13e3c44f157b61b45ac8a83c26b5d1e5c3`. [Private interactive draft](https://www.kaggle.com/code/dnaiyarbbb/notebooka0eaab7c4b/edit)
 
+| Fixture | Forward/backward calls, control → look-ahead | Padded tokens | Useful throughput change, T4 0 and 1 |
+|---|---:|---:|---:|
+| Short | 8 → 8 | 4,238 → 4,238 | +0.66%, −2.70% |
+| Uneven medium | 12 → 12 | 12,369 → 11,714 | +3.94%, +4.02% |
+| Long heterogeneous | 7 → 7 | 6,819 → 6,819 | +0.65%, −2.12% |
+
+Medium planner CPU time increased from 0.38–0.44 to 0.96–0.97 ms per complete workload. The profiled medium tick changed from 16,816 to 19,827 CUDA events, and peak reservation rose from 7.91 to 8.02 GiB. All timed runs committed the same expected steps without retries. The paired numerical fixtures kept the same physical layout. Raw and clipped gradients, optimizer moments, parameters and held-out losses were identical. Same-seed and same-layout neighbor checks were exact, and all 48 PEFT reloads passed. The numerical fixtures did not validate the layout change observed in the separate medium timing fixture.
+
+Keep look-ahead disabled for the candidate. The medium effect alone does not justify promotion and the three fixtures had no reduction in physical calls. The final ZIP verified 28 files and both zero stage codes. Its SHA-256 is `0b8eb15874f64ef8e555d81ec30fb01950521bc1b8ad731cb95856d25c685782`. The run took 282.35 s from source extraction to archiving. The draft was off on reconnect. [Machine-readable metrics](../benchmarks/phase43-experiments.json)
+
 Reproduce the experiment with `uv run --locked python -m scripts.make_phase41_notebook --stage phase42-planner --interactive --commit a622b6c --output .local/phase43/soup-phase43-planner.ipynb`.
 
 ## Long-backlog admission

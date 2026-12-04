@@ -82,6 +82,14 @@ Phase 3.1 verified three and four active contexts on one T4 with synthetic input
 
 [Phase 4.2 results](PHASE42_OPTIMIZATION.md) · [Evidence manifest and data](../benchmarks/phase42-experiments.json)
 
+## Phase 4.3 measurements
+
+| # | Hypothesis | Test | Numeric result | Confirmed/rejected |
+|---|---|---|---|---|
+| 4.3-A | Physical row-prefix look-ahead reduces CUDA passes and improves useful throughput. | Paired short, medium and long workloads on both T4s with the Phase 4.2 routing configuration. | Passes unchanged at 8, 12 and 7. Medium throughput +3.94–4.02% and padded tokens 12,369 → 11,714. Short and long results straddled zero. Matched-layout parity was exact and 48 PEFT reloads passed. | Reject for the release candidate. Changed-layout numerical validation remains open. |
+
+[Phase 4.3 results](PHASE43_OPTIMIZATION.md) · [Experiment data](../benchmarks/phase43-experiments.json)
+
 ## Sequence and evidence
 
 1. Local validation of formatting and synthetic HTTP/gradient/archive checks, then the small T4 import/injection/SDPA probe and a fresh real-model step with export on each GPU. Allow ~20–30 min.

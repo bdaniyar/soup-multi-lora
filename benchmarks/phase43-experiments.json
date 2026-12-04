@@ -3,7 +3,7 @@
   "baseline_candidate": "517dee72e8bb23c43c2f37bbeefe5043585af273",
   "baseline_official_score": 1.0506,
   "planner": {
-    "status": "running_interactive",
+    "status": "complete_rejected_for_release",
     "source_commit": "a622b6c9942831c4c34a5e3b793ffc87c6979146",
     "source_zip_sha256": "0369d4bd7bb96781cc041a083be997d5ada5e0299ee162d7bc0f928e7bdfa4f4",
     "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebooka0eaab7c4b/edit",
@@ -11,9 +11,292 @@
     "setup_zip_sha256": "91594ba500f195dfd812d1de24636f13e3c44f157b61b45ac8a83c26b5d1e5c3",
     "source_files_verified": 28,
     "setup_exit_code": 0,
-    "assets_seconds": 38.6873
+    "assets_seconds": 38.6873,
+    "session_at_resume": "off",
+    "evidence": ".local/phase43/planner-v1/soup-phase41-phase42-planner-20261203T175445.419901Z-compute.zip",
+    "evidence_sha256": "0b8eb15874f64ef8e555d81ec30fb01950521bc1b8ad731cb95856d25c685782",
+    "elapsed_seconds": 282.345781,
+    "recorded_stage_codes": {
+      "setup": 0,
+      "compute": 0
+    },
+    "devices": {
+      "0": {
+        "fixtures": {
+          "short": {
+            "variants": {
+              "control": {
+                "median_useful_tokens_per_second": 1108.4258032575444,
+                "median_planner_cpu_seconds": 0.0002747369998701288,
+                "physical_passes": [
+                  8,
+                  8
+                ],
+                "padded_tokens": [
+                  4238,
+                  4238
+                ],
+                "peak_allocated_bytes": 3507125760,
+                "peak_reserved_bytes": 3869245440,
+                "retries": 0
+              },
+              "lookahead": {
+                "median_useful_tokens_per_second": 1115.7406433883316,
+                "median_planner_cpu_seconds": 0.0005266245000257186,
+                "physical_passes": [
+                  8,
+                  8
+                ],
+                "padded_tokens": [
+                  4238,
+                  4238
+                ],
+                "peak_allocated_bytes": 3507125760,
+                "peak_reserved_bytes": 3869245440,
+                "retries": 0
+              }
+            },
+            "throughput_change_percent": 0.6599305167102498
+          },
+          "medium": {
+            "variants": {
+              "control": {
+                "median_useful_tokens_per_second": 1322.840073097235,
+                "median_planner_cpu_seconds": 0.0003835970000523048,
+                "physical_passes": [
+                  12,
+                  12
+                ],
+                "padded_tokens": [
+                  12369,
+                  12369
+                ],
+                "peak_allocated_bytes": 7300986368,
+                "peak_reserved_bytes": 8495562752,
+                "retries": 0
+              },
+              "lookahead": {
+                "median_useful_tokens_per_second": 1374.9554050701956,
+                "median_planner_cpu_seconds": 0.0009658189999868227,
+                "physical_passes": [
+                  12,
+                  12
+                ],
+                "padded_tokens": [
+                  11714,
+                  11714
+                ],
+                "peak_allocated_bytes": 7605687808,
+                "peak_reserved_bytes": 8610906112,
+                "retries": 0
+              }
+            },
+            "throughput_change_percent": 3.939654764989098
+          },
+          "long_mixed": {
+            "variants": {
+              "control": {
+                "median_useful_tokens_per_second": 1514.423479489063,
+                "median_planner_cpu_seconds": 0.0002600344999734716,
+                "physical_passes": [
+                  7,
+                  7
+                ],
+                "padded_tokens": [
+                  6819,
+                  6819
+                ],
+                "peak_allocated_bytes": 5608691200,
+                "peak_reserved_bytes": 6912212992,
+                "retries": 0
+              },
+              "lookahead": {
+                "median_useful_tokens_per_second": 1524.2643787085863,
+                "median_planner_cpu_seconds": 0.00046703749998755484,
+                "physical_passes": [
+                  7,
+                  7
+                ],
+                "padded_tokens": [
+                  6819,
+                  6819
+                ],
+                "peak_allocated_bytes": 5608691200,
+                "peak_reserved_bytes": 6912212992,
+                "retries": 0
+              }
+            },
+            "throughput_change_percent": 0.6498115852537678
+          }
+        },
+        "cuda_events_in_medium_tick": {
+          "control": 16816,
+          "lookahead": 19827
+        },
+        "peft_reloads": 24,
+        "same_layout": true,
+        "parity_passed": true,
+        "max_parity_deltas": {
+          "loss": 0.0,
+          "raw_gradient": 0.0,
+          "clipped_gradient": 0.0,
+          "weight": 0.0,
+          "moment": 0.0,
+          "heldout": 0.0
+        }
+      },
+      "1": {
+        "fixtures": {
+          "short": {
+            "variants": {
+              "lookahead": {
+                "median_useful_tokens_per_second": 1117.07564318213,
+                "median_planner_cpu_seconds": 0.000539546499936705,
+                "physical_passes": [
+                  8,
+                  8
+                ],
+                "padded_tokens": [
+                  4238,
+                  4238
+                ],
+                "peak_allocated_bytes": 3507125760,
+                "peak_reserved_bytes": 3869245440,
+                "retries": 0
+              },
+              "control": {
+                "median_useful_tokens_per_second": 1148.1180698453836,
+                "median_planner_cpu_seconds": 0.0002614625000205706,
+                "physical_passes": [
+                  8,
+                  8
+                ],
+                "padded_tokens": [
+                  4238,
+                  4238
+                ],
+                "peak_allocated_bytes": 3507125760,
+                "peak_reserved_bytes": 3869245440,
+                "retries": 0
+              }
+            },
+            "throughput_change_percent": -2.7037660566943233
+          },
+          "medium": {
+            "variants": {
+              "lookahead": {
+                "median_useful_tokens_per_second": 1398.1785298912323,
+                "median_planner_cpu_seconds": 0.0009623005000776175,
+                "physical_passes": [
+                  12,
+                  12
+                ],
+                "padded_tokens": [
+                  11714,
+                  11714
+                ],
+                "peak_allocated_bytes": 7605687808,
+                "peak_reserved_bytes": 8610906112,
+                "retries": 0
+              },
+              "control": {
+                "median_useful_tokens_per_second": 1344.1853249639414,
+                "median_planner_cpu_seconds": 0.00044053150000422647,
+                "physical_passes": [
+                  12,
+                  12
+                ],
+                "padded_tokens": [
+                  12369,
+                  12369
+                ],
+                "peak_allocated_bytes": 7300986368,
+                "peak_reserved_bytes": 8495562752,
+                "retries": 0
+              }
+            },
+            "throughput_change_percent": 4.016797678455486
+          },
+          "long_mixed": {
+            "variants": {
+              "lookahead": {
+                "median_useful_tokens_per_second": 1519.2371481482605,
+                "median_planner_cpu_seconds": 0.0004649720000600155,
+                "physical_passes": [
+                  7,
+                  7
+                ],
+                "padded_tokens": [
+                  6819,
+                  6819
+                ],
+                "peak_allocated_bytes": 5608691200,
+                "peak_reserved_bytes": 6912212992,
+                "retries": 0
+              },
+              "control": {
+                "median_useful_tokens_per_second": 1552.1588010837445,
+                "median_planner_cpu_seconds": 0.0002529624999567659,
+                "physical_passes": [
+                  7,
+                  7
+                ],
+                "padded_tokens": [
+                  6819,
+                  6819
+                ],
+                "peak_allocated_bytes": 5608691200,
+                "peak_reserved_bytes": 6912212992,
+                "retries": 0
+              }
+            },
+            "throughput_change_percent": -2.121023500462549
+          }
+        },
+        "cuda_events_in_medium_tick": {
+          "lookahead": 19827,
+          "control": 16816
+        },
+        "peft_reloads": 24,
+        "same_layout": true,
+        "parity_passed": true,
+        "max_parity_deltas": {
+          "loss": 0.0,
+          "raw_gradient": 0.0,
+          "clipped_gradient": 0.0,
+          "weight": 0.0,
+          "moment": 0.0,
+          "heldout": 0.0
+        }
+      }
+    },
+    "cross_layout_parity": "not_exercised_in_parity_fixtures",
+    "runtime": {
+      "accelerate": "1.16.0",
+      "fastapi": "0.165.0",
+      "huggingface-hub": "1.31.0",
+      "peft": "0.22.0",
+      "pydantic": "2.13.4",
+      "safetensors": "0.8.0",
+      "soup-cli": "0.78.0",
+      "tokenizers": "0.23.1",
+      "torch": "2.11.0+cu130",
+      "torchao": "0.10.0",
+      "transformers": "5.16.1",
+      "uvicorn": "0.55.0"
+    }
   },
-  "backlog": {"status": "prepared", "synthetic_jobs": 42, "optimizer_steps_per_policy": 534},
-  "burst_diagnostic": {"status": "pending"},
-  "fast_latency": {"status": "pending"}
+  "backlog": {
+    "status": "prepared",
+    "synthetic_jobs": 42,
+    "optimizer_steps_per_policy": 534,
+    "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebook4716731b1b/edit",
+    "source_commit": "15d38a475d063e85620ac54740f5af9d8eb692d7"
+  },
+  "burst_diagnostic": {
+    "status": "pending"
+  },
+  "fast_latency": {
+    "status": "pending"
+  }
 }
