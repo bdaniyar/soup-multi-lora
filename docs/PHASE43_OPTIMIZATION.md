@@ -16,7 +16,7 @@ Kaggle showed 17 hours of quota before the test. The setup archive verified 28 s
 
 Medium planner CPU time increased from 0.38–0.44 to 0.96–0.97 ms per complete workload. The profiled medium tick changed from 16,816 to 19,827 CUDA events, and peak reservation rose from 7.91 to 8.02 GiB. All timed runs committed the same expected steps without retries. The paired numerical fixtures kept the same physical layout. Raw and clipped gradients, optimizer moments, parameters and held-out losses were identical. Same-seed and same-layout neighbor checks were exact, and all 48 PEFT reloads passed. The numerical fixtures did not validate the layout change observed in the separate medium timing fixture.
 
-Keep look-ahead disabled for the candidate. The medium effect alone does not justify promotion and the three fixtures had no reduction in physical calls. The final ZIP verified 28 files and both zero stage codes. Its SHA-256 is `0b8eb15874f64ef8e555d81ec30fb01950521bc1b8ad731cb95856d25c685782`. The run took 282.35 s from source extraction to archiving. The draft was off on reconnect. [Machine-readable metrics](../benchmarks/phase43-experiments.json)
+Keep look-ahead disabled for the candidate. The medium effect alone does not justify promotion and the three fixtures had no reduction in physical calls. The final ZIP verified 28 files and both zero stage codes. Its SHA-256 is `0b8eb15874f64ef8e555d81ec30fb01950521bc1b8ad731cb95856d25c685782`. The run took 282.35 s from source extraction to archiving. The reconnected editor showed **Draft Session off**, then Kaggle's account-wide events showed an active entry for the same notebook. Reconcile the account-wide status before launching the next workload. [Machine-readable metrics](../benchmarks/phase43-experiments.json)
 
 Reproduce the experiment with `uv run --locked python -m scripts.make_phase41_notebook --stage phase42-planner --interactive --commit a622b6c --output .local/phase43/soup-phase43-planner.ipynb`.
 
@@ -39,3 +39,5 @@ Build the paired draft with `uv run --locked python -m scripts.make_phase41_note
 ## Official evaluation
 
 Select a candidate after the paired GPU test, the long-backlog comparison and the official scenario subsets. [Experiment record](../benchmarks/phase43-experiments.json) · [Full official result record](../benchmarks/phase43-official.json)
+
+Use the participant's updated December 5 deadline at 21:00 Almaty time. The Phase 4.2 wrapper took just over 38 minutes. Leave GPU quota for the clean final Save & Run All and a possible rerun, plus calendar time for the queue, output verification and the Writeup. Preserve the highest verified candidate while iterating on targeted measurements.
