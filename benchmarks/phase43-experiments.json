@@ -3150,5 +3150,21 @@
       "archives_crc_verified": true,
       "archives_copied_to_downloads": true
     }
+  },
+  "fast_slack_admission": {
+    "status": "implemented_cpu_qualified_gpu_pending",
+    "hypothesis": "When several fast jobs are queued, select the one with the least estimated remaining deadline slack while preserving the 20-second aged-head bound; keep batch backlog admission unchanged.",
+    "flag": "--fast-slack-admission",
+    "implementation_commit": "2068644654125cff44ecffd0be6035a4410d086d",
+    "candidate_baseline_commit": "583dae369915af5d5dbd0a957d09ccc25127f491",
+    "default_enabled": false,
+    "selected_by_run_wrapper": false,
+    "local_regression": {
+      "passed": 73,
+      "cuda_skipped": 2,
+      "warnings": 1
+    },
+    "measurement": null,
+    "decision": "Not promoted. GPU A/B and all service gates are required before considering it for a full official stand."
   }
 }
