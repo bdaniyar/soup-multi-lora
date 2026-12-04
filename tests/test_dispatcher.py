@@ -419,10 +419,19 @@ def test_fast_reservation_is_per_worker_even_after_another_worker_gets_fast():
 
     worker_with_fast = SimpleNamespace(active={"fast": active("fast"), "batch": active("batch")})
     worker_without_fast = SimpleNamespace(active={"batch": active("batch"), "another-batch": active("batch")})
-    assert not _needs_fast_reservation(worker_with_fast, enabled=True, fast_waiting=True)
-    assert _needs_fast_reservation(worker_without_fast, enabled=True, fast_waiting=True)
-    assert not _needs_fast_reservation(worker_without_fast, enabled=True, fast_waiting=False)
-    assert not _needs_fast_reservation(worker_without_fast, enabled=False, fast_waiting=True)
+    slots = [worker_with_fast, worker_without_fast]
+    assert not _needs_fast_reservation(worker_with_fast, slots, enabled=True, fast_waiting=True,
+                                       per_worker=False)
+    assert not _needs_fast_reservation(worker_without_fast, slots, enabled=True, fast_waiting=True,
+                                       per_worker=False)
+    assert not _needs_fast_reservation(worker_with_fast, slots, enabled=True, fast_waiting=True,
+                                       per_worker=True)
+    assert _needs_fast_reservation(worker_without_fast, slots, enabled=True, fast_waiting=True,
+                                   per_worker=True)
+    assert not _needs_fast_reservation(worker_without_fast, slots, enabled=True, fast_waiting=False,
+                                       per_worker=True)
+    assert not _needs_fast_reservation(worker_without_fast, slots, enabled=False, fast_waiting=True,
+                                       per_worker=True)
 
 
 def test_adaptive_fast_concurrency_dispatches_four_mixed_jobs_per_worker(tmp_path, payload, caplog):
@@ -435,7 +444,8 @@ def test_adaptive_fast_concurrency_dispatches_four_mixed_jobs_per_worker(tmp_pat
         "hidden_size": 8, "intermediate_size": 16, "num_attention_heads": 2,
         "head_dim": 4, "num_key_value_heads": 1, "num_hidden_layers": 2,
     }))
-    options = SharedOptions(capacity=3, adaptive_concurrency=True, adaptive_fast_concurrency=True, reserve_fast=True)
+    options = SharedOptions(capacity=3, adaptive_concurrency=True, adaptive_fast_concurrency=True,
+                            per_worker_fast_reserve=True, reserve_fast=True)
     service = DualService(prepare, tmp_path / "artifacts", model, 0, ("0", "1"), shared=True,
                           shared_options=options, worker_target=fake_worker)
     with TestClient(create_service_app(service)) as client:

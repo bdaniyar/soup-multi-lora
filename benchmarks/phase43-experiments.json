@@ -2777,7 +2777,7 @@
     }
   },
   "adaptive_fast_reservation_per_worker": {
-    "status": "local_candidate_pending_gpu",
+    "status": "gpu_measured_combined_policy_not_promoted",
     "hypothesis": "Reserve one fast lane on each GPU until that worker has an active fast job, so one fast assignment on GPU 0 does not disable the reserve on GPU 1.",
     "reason": "Version 8 had one four-context episode, all batch, and zero mixed episodes. The dispatcher disabled reserve_fast globally as soon as any fast job was active on either GPU.",
     "implementation": "Compute reserve_fast from the selected worker active set rather than a global fast_active flag.",
@@ -2786,9 +2786,211 @@
       "passed": 71,
       "cuda_skipped": 2,
       "warnings": 1,
-      "full_suite": true,
-      "coverage": "Pure regression verifies one GPU keeps reserving a fast job when the other has one; spawned-worker mixed-tier dispatch verifies four assignments per worker, Stop acknowledgments, and zero exits.",
-      "shell_syntax": "bash -n run.sh passed"
+      "coverage": "Regression checks that another worker already running fast does not suppress this worker reserve; mixed-tier worker integration dispatches four jobs per worker and checks shutdown."
+    },
+    "gpu_measurement": {
+      "candidate_commit": "0321b308ab95463d3262e0911f3430be93a93845",
+      "notebook_version": 9,
+      "execution_status": "KernelWorkerStatus.COMPLETE",
+      "source_bundle_sha256": "21090a122c3ddba081ce256bfa92fa2787c8aa7608e3814b9962885aa9a2a923",
+      "source_files_verified": 19,
+      "official_kit_files_verified": 11,
+      "hardware": [
+        "Tesla T4 15360 MiB",
+        "Tesla T4 15360 MiB"
+      ],
+      "driver": "580.178.04",
+      "python": "3.13.16",
+      "torch": "2.11.0+cu130",
+      "cuda": "13.0",
+      "packages": {
+        "transformers": "5.16.1",
+        "peft": "0.22.0",
+        "soup-cli": "0.78.0",
+        "torchao": "0.10.0"
+      },
+      "model_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+      "dependency_plan_seconds": 6.241188823,
+      "dependency_install_seconds": 23.502469905,
+      "model_acquisition_seconds": 5.148637201,
+      "service_ready_seconds": 102.997391905,
+      "targeted_wall_seconds": 1232.00041215,
+      "total_notebook_seconds": 1265.385016,
+      "approximate_gpu_session_minutes": 21.0898,
+      "approximate_two_gpu_hours": 0.703,
+      "peak_allocated_gib": 7.7832365036,
+      "peak_reserved_gib": 14.291015625,
+      "shared_options": {
+        "adaptive_concurrency": true,
+        "adaptive_fast_concurrency": true,
+        "reserve_fast": true,
+        "balanced_admission": true,
+        "backlog_admission": true,
+        "profile_progress": true,
+        "prioritize_steps": false,
+        "fast_width_guard": false,
+        "fast_rows_first": false
+      },
+      "max_active_assignments_per_worker": {
+        "cuda:0": 4,
+        "cuda:1": 3
+      },
+      "four_context_episodes": [
+        {
+          "worker": "cuda:0",
+          "tiers": [
+            "fast",
+            "batch",
+            "batch",
+            "batch"
+          ]
+        }
+      ],
+      "fast_assignments_per_worker": {
+        "cuda:0": 12,
+        "cuda:1": 9
+      },
+      "mixed_four_context_admissions": 1,
+      "scenarios": {
+        "hetero": {
+          "jobs": 30,
+          "delivered": 30,
+          "ratio": 0.7681,
+          "makespan_seconds": 437.8,
+          "in_sla_jobs": 24,
+          "fast_on_time": "3/9",
+          "batch_on_time": "21/21",
+          "fast_median_end_to_end_seconds": 73.066,
+          "fast_median_training_seconds": 69.927730073,
+          "fast_median_outside_training_seconds": 8.339895391,
+          "quality_pass": true,
+          "quality_mean_delta": 2.59991120554e-05,
+          "quality_max_delta": 0.0487651784881,
+          "oom_retries": 0,
+          "overflow_retries": 0
+        },
+        "tiny": {
+          "jobs": 60,
+          "delivered": 60,
+          "ratio": 1.0452,
+          "makespan_seconds": 335.5,
+          "in_sla_jobs": 59,
+          "fast_on_time": "11/12",
+          "batch_on_time": "48/48",
+          "fast_median_end_to_end_seconds": 38.7645,
+          "fast_median_training_seconds": 32.370460335,
+          "fast_median_outside_training_seconds": 4.007503341,
+          "quality_pass": true,
+          "quality_mean_delta": 0.00150068549381,
+          "quality_max_delta": 0.0647082463171,
+          "oom_retries": 0,
+          "overflow_retries": 0
+        }
+      },
+      "api_pass": true,
+      "workers": {
+        "stop_acknowledged": [
+          true,
+          true
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "post_service_compute_processes": [],
+        "device_memory_mib_before_after": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "official_aggregate_score": null,
+      "comparison_with_v8": {
+        "hetero_ratio_v8": 0.9409,
+        "hetero_ratio_v9": 0.7681,
+        "hetero_fast_on_time_v8": "6/9",
+        "hetero_fast_on_time_v9": "3/9",
+        "hetero_fast_median_training_seconds_v8": 50.702716286,
+        "hetero_fast_median_training_seconds_v9": 69.927730073,
+        "tiny_ratio_v8": 1.2388,
+        "tiny_ratio_v9": 1.0452,
+        "causal": "Not paired; v9 combines per-worker reservation and mixed fourth-context admission."
+      },
+      "run_archives": [
+        {
+          "file": "soup-phase4-targeted-20261204T220232.877559Z-setup.zip",
+          "sha256": "4f2feac33b6d0a39035904d4339f66b53d2c62c131c2bfa4e655a830eaee6374",
+          "bytes": 25066,
+          "crc": "PASS"
+        },
+        {
+          "file": "soup-phase4-targeted-20261204T220232.877559Z-targeted.zip",
+          "sha256": "4e5ec57f6d50cd06979dc0a4dd2662c1b4aac1f7743d3994f5dd2c420111bbe0",
+          "bytes": 119184,
+          "crc": "PASS"
+        }
+      ],
+      "evidence_directory": ".local/phase43/cli-evidence/fast-reserve-per-worker-v9",
+      "downloads_directory": "~/Downloads/phase43-fast-reserve-per-worker-v9",
+      "decision": "Do not promote the combined per-worker reserve and mixed fourth-context policy. One mixed context appeared on CUDA 0; Hetero and Tiny measured worse than v8 and fast training slowed. Isolate per-worker reserve with adaptive fast concurrency disabled."
+    },
+    "prepared_diagnostic": {
+      "status": "complete",
+      "candidate_commit": "0321b308ab95463d3262e0911f3430be93a93845",
+      "scenarios": [
+        "hetero",
+        "tiny"
+      ],
+      "flags": [
+        "--adaptive-fast-concurrency",
+        "--profile-progress"
+      ],
+      "notebook": ".local/kaggle-cli/phase43-fast-reserve-per-worker-v9/soup-phase43-fast-reserve-per-worker-v9.ipynb",
+      "notebook_sha256": "373ed761807910a766d5e572389e94f48933a717a86003ce694f9f4706b47530",
+      "source_bundle_sha256": "21090a122c3ddba081ce256bfa92fa2787c8aa7608e3814b9962885aa9a2a923",
+      "source_files_verified": 19,
+      "kernel_metadata": ".local/kaggle-cli/phase43-fast-reserve-per-worker-v9/kernel-metadata.json",
+      "kernel_metadata_sha256": "f5fa9c4926a7ad77922ea83280363be49262c1e7755165b59d259a1fc0218dfc",
+      "uploaded": true,
+      "gpu_executed": true,
+      "kaggle_notebook_version": 9,
+      "pushed_at_utc": "2026-12-04T22:02:15.173000Z",
+      "execution_status": "KernelWorkerStatus.COMPLETE",
+      "last_status_check_utc": "2026-12-04T22:21:43Z",
+      "stage_codes": {
+        "setup": 0,
+        "targeted": 0
+      },
+      "experiment_started_utc": "2026-12-04T22:02:32.877559Z",
+      "setup_completed": true,
+      "targeted_stage_started": true,
+      "completed_utc": "2026-12-04T22:23:38.262575Z",
+      "total_notebook_seconds": 1265.385016,
+      "targeted_wall_seconds": 1232.00041215,
+      "ready_seconds": 102.997391905,
+      "archives_crc_verified": true,
+      "archives_copied_to_downloads": true
+    }
+  },
+  "isolated_per_worker_fast_reserve": {
+    "status": "local_candidate_pending_gpu",
+    "hypothesis": "Test per-worker fast reservation without allowing mixed fourth-context admission, to separate priority benefits from GPU contention.",
+    "flag": "--per-worker-fast-reserve",
+    "default_enabled": false,
+    "control_flags": [
+      "--no-adaptive-fast-concurrency",
+      "--profile-progress"
+    ],
+    "local_regression": {
+      "passed": 71,
+      "cuda_skipped": 2,
+      "warnings": 1,
+      "coverage": "Global and per-worker reserve decisions; CLI default off and opt-in parser behavior; four mixed assignments per worker and clean shutdown."
     },
     "gpu_measurement": null
   }
