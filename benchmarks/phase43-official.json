@@ -1,5 +1,5 @@
 {
-  "status": "cancelled_before_execution_after_queue_stall",
+  "status": "prepared_full_official_run",
   "pass_threshold": 1.2,
   "official_score": null,
   "best_fully_evaluated_score": 1.0506,
@@ -28,5 +28,73 @@
     "chrome_ui": "User reported stopping the queued event; Kaggle CLI confirmed CANCEL_ACKNOWLEDGED",
     "replacement_started": true,
     "replacement": "Targeted grouped-autograd diagnostic is Kaggle version 6; tracked separately in phase43-experiments.json"
+  },
+  "original_cancelled_attempt": {
+    "status": "cancelled_before_execution_after_queue_stall",
+    "pass_threshold": 1.2,
+    "official_score": null,
+    "best_fully_evaluated_score": 1.0506,
+    "best_fully_evaluated_commit": "517dee72e8bb23c43c2f37bbeefe5043585af273",
+    "best_fully_evaluated_evidence": "benchmarks/phase42-official.json",
+    "candidate_commit": "674f4306b13f439f0b6e49ed1610c179885cd8ae",
+    "source_zip_sha256": "0eb6a9629876737f8b73c7d83efe29ec7014b3a57f8efc9beb73d9732605f282",
+    "notebook_sha256": "b2a1916a37e68f5938869cb11efd0399771ca4a8d15e34289740a6c8e9e8edee",
+    "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebookcbbadef08a",
+    "notebook_version": 5,
+    "queued_at_utc": "2026-12-04T14:25:09Z",
+    "configuration": {
+      "backlog_admission": true,
+      "fast_width_guard": false,
+      "fast_rows_first": false,
+      "shape_lookahead": false
+    },
+    "execution": "Version 5 received CANCEL_ACKNOWLEDGED before execution; no official benchmark outputs or score were produced",
+    "queue_reassessment": {
+      "checked_at_utc": "2026-12-04T15:15:10Z",
+      "status": "KernelWorkerStatus.CANCEL_ACKNOWLEDGED",
+      "age_minutes": 36,
+      "logs_available": false,
+      "cli_cancel_command": false,
+      "sdk_cancel_attempt": "HTTP 403; no cancellation acknowledgment",
+      "chrome_ui": "User reported stopping the queued event; Kaggle CLI confirmed CANCEL_ACKNOWLEDGED",
+      "replacement_started": true,
+      "replacement": "Targeted grouped-autograd diagnostic is Kaggle version 6; tracked separately in phase43-experiments.json"
+    }
+  },
+  "current_full_official_run": {
+    "status": "running",
+    "candidate_commit": "583dae369915af5d5dbd0a957d09ccc25127f491",
+    "source_bundle_sha256": "6d9dde6c02b3ab20a96cbc296b162e8fd9497fd2a6da6450e6edef310adc74e6",
+    "source_files_verified": 19,
+    "official_kit_files_pinned": 11,
+    "notebook": ".local/kaggle-cli/phase43-official-per-worker-v11/soup-phase43-full-official-per-worker-v11.ipynb",
+    "notebook_sha256": "56e5a874f9abd2e259db9bbfffd4c6fefd6ef7427ee48b8d0d9c4d8fa5c6a462",
+    "metadata": ".local/kaggle-cli/phase43-official-per-worker-v11/kernel-metadata.json",
+    "metadata_sha256": "9410f9301a82ff8c5206f2b334425ba770c4911246c505da261d04ccfc420caf",
+    "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebookcbbadef08a",
+    "notebook_version": 11,
+    "configuration": {
+      "private": true,
+      "gpu": "T4 x2",
+      "internet": true,
+      "official_input": "soup-backend-multi-lora",
+      "full_unchanged_official_stand": true,
+      "per_worker_fast_reserve": true,
+      "adaptive_fast_concurrency": false
+    },
+    "local_regression": {
+      "passed": 72,
+      "cuda_skipped": 2,
+      "warnings": 1
+    },
+    "execution_method": "Kaggle CLI saved version; interactive Jupyter host unavailable",
+    "started_utc": "2026-12-04T22:51:00Z",
+    "completed_utc": null,
+    "stage_codes": null,
+    "scenario_scores": null,
+    "evidence_directory": ".local/phase43/cli-evidence/phase43-official-per-worker-v11",
+    "downloads_directory": "~/Downloads/phase43-official-per-worker-v11",
+    "kaggle_run_id": "20261204T225100.282535Z",
+    "last_observed_status": "KernelWorkerStatus.RUNNING"
   }
 }
