@@ -13,7 +13,7 @@ The participant's updated submission deadline is **2026-12-05 at 21:00 Almaty ti
 
 ## Interactive experiments through Kaggle Jupyter Server
 
-Use a private interactive Kaggle draft with the supported Jupyter Server connection as the default for profiling, paired experiments, targeted scenarios and full official evaluations during development. The local `.ipynb` stays in the workspace while its cells execute on Kaggle. Reserve **Save & Run All** for the final submission notebook. For a development saved run, use it only when interactive execution is unavailable, and reassess after 10 minutes queued. Before starting a replacement, confirm that the queued version has not begun and that Kaggle reports its cancellation. [Kaggle Notebooks](https://www.kaggle.com/docs/notebooks) · [VS Code remote kernels](https://code.visualstudio.com/docs/datascience/jupyter-kernel-management#_existing-jupyter-server)
+The participant's latest workflow uses the authenticated official CLI first for private development uploads, configuration, execution, monitoring and downloads. A private interactive draft with the supported Jupyter Server connection is the fallback when CLI execution is unavailable or saved-run queues stall. With Jupyter, the local `.ipynb` stays in the workspace while its cells execute on Kaggle. Reserve **Save & Run All** for the final submission notebook. Reassess a queued development run after 10 minutes. Before starting a replacement, confirm that the queued version has not begun and that Kaggle reports its cancellation. [Kaggle Notebooks](https://www.kaggle.com/docs/notebooks) · [VS Code remote kernels](https://code.visualstudio.com/docs/datascience/jupyter-kernel-management#_existing-jupyter-server)
 
 The participant's standing authorization covers routine development actions in their authenticated Chrome session. After verifying notebook source and flags, use **Add Input → Competition Datasets** and search **Soup Backend: multi-LoRA**, or use the [competition page](https://www.kaggle.com/competitions/soup-backend-multi-lora), then attach the official dataset. In notebook Settings choose **GPU T4 ×2** and turn **Internet** on. Before training, verify the kit is mounted under `/kaggle/input` and its required files match the pinned checksums. Start one interactive session per experiment, run the prepared stages once, and retrieve evidence before stopping. Keep **Save & Run All** for the final evaluation.
 
@@ -64,7 +64,14 @@ The existing-kernel metadata uses the real ID `dnaiyarbbb/notebookcbbadef08a` an
 ~/.local/bin/kaggle kernels logs dnaiyarbbb/notebookcbbadef08a
 ```
 
-Poll `kernels status` and inspect logs until the version is terminal; avoid an unbounded log-follow and do not run a Chrome or Jupyter copy concurrently. Download output to a fresh `~/Downloads` subdirectory with `~/.local/bin/kaggle kernels output dnaiyarbbb/notebookcbbadef08a -p "$HOME/Downloads/phase43-burst"`. Verify files, SHA-256, ZIP CRC, embedded candidate/source checksums, official kit mount and checksums, both GPU models, completed stages, failure logs, worker exit codes, Stop acknowledgments, orphan-process checks, and GPU-memory release. Preserve the original failed outputs too. Only after that verification may the sequential Hetero/Tiny diagnostic update the same kernel:
+Poll `kernels status` and inspect logs until the version is terminal; avoid an unbounded log-follow and do not run a Chrome or Jupyter copy concurrently. Use an explicit version suffix for status, logs, pull and output once the push returns its version number. Download the small evidence archives first into a fresh `~/Downloads` subdirectory:
+
+```bash
+~/.local/bin/kaggle kernels output dnaiyarbbb/notebookcbbadef08a/1 \
+  -p "$HOME/Downloads/phase43-burst-cli-v1" --file-pattern '(^|/)soup-.*\.zip$'
+```
+
+An unfiltered output download includes every exported adapter and can take much longer than retrieving the evidence ZIPs. The evidence archives already contain the logs, measurements and provenance required for review; retrieve other outputs separately when needed. Verify files, SHA-256, ZIP CRC, embedded candidate/source checksums, official kit mount and checksums, both GPU models, completed stages, failure logs, worker exit codes, Stop acknowledgments, orphan-process checks, and GPU-memory release. Use `uv run --locked python -m scripts.verify_stand_evidence <archive> --candidate <commit>` to compare the embedded source, runner and kit against Git and the local original kit. This command checks provenance; inspect API, delivery, quality and shutdown results separately. Preserve the original failed outputs too. Only after that verification may the sequential Hetero/Tiny diagnostic update the same kernel:
 
 ```bash
 ~/.local/bin/kaggle kernels status dnaiyarbbb/notebookcbbadef08a
@@ -72,6 +79,8 @@ Poll `kernels status` and inspect logs until the version is terminal; avoid an u
 ```
 
 Repeat status, logs, output download and evidence verification in a separate `~/Downloads/phase43-hetero-tiny` directory. If CLI authentication is unavailable, do not push and do not infer that no interactive run is active; report the exact missing OAuth action and preserve the local prepared notebook. The CLI route does not relax correctness gates or replace the required final **Save & Run All**.
+
+`kaggle quota --format json` reports the remaining accelerator quota without exposing credentials. CLI 2.2.5 has no kernel-session cancellation command. If a development version stays queued, reassess at 10 minutes; use the exact queued event's **Stop Session** action in Kaggle only when cancellation is needed, then require terminal cancellation through `kernels status` before any replacement. `CANCEL_ACKNOWLEDGED` was verified for Phase 4.3 version 2. Do not infer account-wide draft inactivity from a saved-version status: inspect Active Events if that distinction matters.
 
 ## Local notebook import
 

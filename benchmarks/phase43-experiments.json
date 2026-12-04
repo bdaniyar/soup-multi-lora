@@ -465,7 +465,7 @@
     "interpretation": "Burst-only diagnostic; 1.3821 is the subset ratio, not an official aggregate score. The best fully evaluated score remains 1.0506."
   },
   "fast_latency": {
-    "status": "queued",
+    "status": "running",
     "source_commit": "f88af162098539ec842b556c074bb69bb3892376",
     "source_zip_sha256": "6097ce274fe1af16753cc1c1e212893d66cb142136ab36320cb452c79043df33",
     "latest_prepared_notebook": ".local/phase43/soup-phase43-hetero-fast-width-c0219.ipynb",
@@ -485,10 +485,18 @@
       "warnings": 1
     },
     "notebook_id": "notebookcbbadef08a",
-    "notebook_version": 2,
+    "notebook_version": 3,
     "execution_method": "official_kaggle_cli",
     "cli_version": "2.2.5",
     "notebook_sha256": "1948095d3b35ede9313bb1063c6507f1442353df89b9b171c2fa2ad2870bea34",
-    "queue_note": "Pushed only after Burst version 1 completed and its evidence archives passed CRC verification. No GPU results yet."
+    "queue_note": "Version 3 entered RUNNING after version 2 cancellation was confirmed; no duplicate run.",
+    "cli_retry_started_utc": "2026-12-04T13:30:25Z",
+    "previous_attempt": {
+      "version": 2,
+      "status": "CANCEL_ACKNOWLEDGED",
+      "executed": false,
+      "reason": "Queued for approximately 18 minutes; cancelled before execution.",
+      "source_backup": ".local/kaggle-cli/cancelled-v2"
+    }
   }
 }
