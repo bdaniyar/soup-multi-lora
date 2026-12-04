@@ -17,5 +17,15 @@
     "fast_rows_first": false,
     "shape_lookahead": false
   },
-  "execution": "official Kaggle CLI; one queued version; no results yet"
+  "execution": "official Kaggle CLI; one queued version; no results yet",
+  "queue_reassessment": {
+    "checked_at_utc": "2026-12-04T14:52:08Z",
+    "status": "KernelWorkerStatus.QUEUED",
+    "age_minutes": 27,
+    "logs_available": false,
+    "cli_cancel_command": false,
+    "sdk_cancel_attempt": "HTTP 403; no cancellation acknowledgment",
+    "chrome_ui": "Draft Session off; one Active Event badge; Stop Session action not reached",
+    "replacement_started": false
+  }
 }
