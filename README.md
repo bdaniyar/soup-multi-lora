@@ -45,4 +45,4 @@ For prior experiments, use the source pins in the respective reports. [Phase 1 v
 - [Experiment plan](docs/EXPERIMENTS.md), [Kaggle workflow](docs/KAGGLE_WORKFLOW.md), and [roadmap](docs/ROADMAP.md)
 - [Project instructions](AGENTS.md) and [Apache 2.0 license](LICENSE)
 
-Competition deadline is December 6, 2026 at 21:00 Almaty time (UTC+5). [Competition](https://www.kaggle.com/competitions/soup-backend-multi-lora)
+Use the participant's updated submission deadline of December 5, 2026 at 21:00 Almaty time (UTC+5). [Competition](https://www.kaggle.com/competitions/soup-backend-multi-lora)

@@ -1,6 +1,6 @@
 # Kaggle reproducibility and submission
 
-Deadline is **2026-12-06 at 21:00 Almaty time (UTC+5)**. The latest notebook version saved before the deadline is evaluated. Keep the development repository private. The rules permit code in the notebook itself or a GitHub checkout at a pinned commit. Use source embedded in the final notebook to remove personal credential dependencies. The jury reuses the notebook's saved `/kaggle/working/solution` in a fresh two-T4 environment. [Competition overview](https://www.kaggle.com/competitions/soup-backend-multi-lora/overview), [rules](https://www.kaggle.com/competitions/soup-backend-multi-lora/rules)
+The participant's updated submission deadline is **2026-12-05 at 21:00 Almaty time (UTC+5)**. The latest notebook version saved before the deadline is evaluated. Keep the development repository private. The rules permit code in the notebook itself or a GitHub checkout at a pinned commit. Use source embedded in the final notebook to remove personal credential dependencies. The jury reuses the notebook's saved `/kaggle/working/solution` in a fresh two-T4 environment. [Competition overview](https://www.kaggle.com/competitions/soup-backend-multi-lora/overview), [rules](https://www.kaggle.com/competitions/soup-backend-multi-lora/rules)
 
 ## Reproducible notebook plan
 
