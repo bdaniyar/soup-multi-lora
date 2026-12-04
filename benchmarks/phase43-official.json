@@ -305,16 +305,16 @@
     "gpu_resources_released": true,
     "next_candidate": {
       "implementation_commit_fast_slack": "2068644654125cff44ecffd0be6035a4410d086d",
-      "current_branch_commit": "ce1877692edaeea8b216a6157d8264bc4f9265c1",
+      "current_branch_commit": "2d36206c5ee45ed0c94272a3fb8e56606c25d479",
       "fast_slack_flag": "--fast-slack-admission",
       "fast_slack_default_enabled": false,
       "shutdown_grace_seconds": 3.5,
       "local_regression": {
-        "passed": 73,
+        "passed": 75,
         "cuda_skipped": 2,
         "warnings": 1
       },
-      "gpu_ab_status": "pending",
+      "gpu_ab_status": "running_in_private_kaggle_version_12",
       "next_step": "Run a paired Hetero/Burst T4 diagnostic with fast-slack off/on, then a complete official stand only if the treatment is promising."
     }
   },

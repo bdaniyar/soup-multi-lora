@@ -3152,7 +3152,7 @@
     }
   },
   "fast_slack_admission": {
-    "status": "implemented_cpu_qualified_gpu_pending",
+    "status": "paired_t4_test_running",
     "hypothesis": "When several fast jobs are queued, select the one with the least estimated remaining deadline slack while preserving the 20-second aged-head bound; keep batch backlog admission unchanged.",
     "flag": "--fast-slack-admission",
     "implementation_commit": "2068644654125cff44ecffd0be6035a4410d086d",
@@ -3165,7 +3165,37 @@
       "warnings": 1
     },
     "measurement": null,
-    "decision": "Not promoted. GPU A/B and all service gates are required before considering it for a full official stand."
+    "decision": "Not promoted. GPU A/B and all service gates are required before considering it for a full official stand.",
+    "candidate_commit": "2d36206c5ee45ed0c94272a3fb8e56606c25d479",
+    "source_bundle_sha256": "227e3b64e110f9d48350af94ea76a0a02d3dab061002d09cfffcdca90665f2ef",
+    "source_files_pinned": 20,
+    "official_kit_files_verified": 11,
+    "notebook_version": 12,
+    "notebook_file": ".local/kaggle-cli/phase43-fast-slack-pair-v12/soup-phase43-fast-slack-pair-v12.ipynb",
+    "notebook_sha256": "11d23f4da85f454d56a9ef8e7fa55f7621a496c964a05ce1cdb42c44b7150dad",
+    "metadata_sha256": "f871db07a22b52441d9050374bc03371b6886fb5b9ddfa16c0fc0064986489af",
+    "kaggle_run_id": "20261204T234814.969836Z",
+    "scenarios": [
+      "hetero",
+      "burst"
+    ],
+    "control_flags": [
+      "--per-worker-fast-reserve",
+      "--profile-progress"
+    ],
+    "treatment_flags": [
+      "--per-worker-fast-reserve",
+      "--fast-slack-admission",
+      "--profile-progress"
+    ],
+    "pair_order": [
+      "control",
+      "treatment"
+    ],
+    "gpu": "T4 x2",
+    "internet": true,
+    "official_input": "soup-backend-multi-lora",
+    "shutdown_gate": "stop acknowledgments, exit code 0, absent worker PIDs, zero GPU memory and no processes"
   },
   "full_official_v11": {
     "status": "complete_official_score_below_threshold_graceful_shutdown_failed",
@@ -3248,7 +3278,7 @@
     "current_branch_candidate": "ce1877692edaeea8b216a6157d8264bc4f9265c1"
   },
   "shutdown_budget_fix": {
-    "status": "local_regression_pass_t4_verification_pending",
+    "status": "paired_t4_verification_running",
     "implementation_commit": "ce1877692edaeea8b216a6157d8264bc4f9265c1",
     "previous_grace_seconds": 15,
     "official_harness_sigterm_escalation_seconds": 5,
@@ -3259,6 +3289,9 @@
       "warnings": 1
     },
     "specific_shutdown_test": "passed; two fake workers acknowledge Stop and exit 0 in under 5 seconds",
-    "gpu_verification": null
+    "gpu_verification": null,
+    "verification_notebook_version": 12,
+    "candidate_commit": "2d36206c5ee45ed0c94272a3fb8e56606c25d479",
+    "shutdown_grace_seconds": 3.5
   }
 }
