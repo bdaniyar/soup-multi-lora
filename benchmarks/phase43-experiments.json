@@ -293,15 +293,25 @@
     "quota_hours_displayed_before_run": 16,
     "observed_setup_output": "Assets ready for strict CUDA tests.",
     "setup_archive_reported": "soup-phase41-phase43-backlog-20261204T082622.052298Z-setup.zip",
-    "fixture_tokenizer_preflight": {"valid_jobs": 42, "minimum_shifted_supervised_tokens_per_row": 5},
+    "fixture_tokenizer_preflight": {
+      "valid_jobs": 42,
+      "minimum_shifted_supervised_tokens_per_row": 5
+    },
     "setup_archive_sha256": "ba7f40a67fff09a0645998f5f1792af93e0eaa5bbf76db9a39d7e0d10f445541",
     "evidence_archive": ".local/phase43/backlog-v1/soup-phase41-phase43-backlog-20261204T082622.052298Z-admission.zip",
     "evidence_archive_sha256": "336e765e2034de867fd633984b353cdf0943f3db27dbeedfbc848e79647083e9",
     "source_manifest_files_verified": 28,
-    "stage_codes": {"setup": 0, "admission": 0},
+    "stage_codes": {
+      "setup": 0,
+      "admission": 0
+    },
     "elapsed_seconds": 501.83079,
     "gpu_session_minutes_displayed_at_stop": 28,
-    "session_after_evidence": {"draft": "off", "event": "Cancelled", "active_events": 0},
+    "session_after_evidence": {
+      "draft": "off",
+      "event": "Cancelled",
+      "active_events": 0
+    },
     "variants": {
       "control": {
         "makespan_seconds": 201.059159117,
@@ -317,7 +327,10 @@
         "status_p95_seconds": 0.0027867930000411434,
         "peak_allocated_bytes": 8257096704,
         "peak_reserved_bytes": 10332667904,
-        "worker_exit_codes": [0, 0],
+        "worker_exit_codes": [
+          0,
+          0
+        ],
         "memory_released": true
       },
       "backlog": {
@@ -334,7 +347,10 @@
         "status_p95_seconds": 0.002974204999986796,
         "peak_allocated_bytes": 8397255680,
         "peak_reserved_bytes": 11385438208,
-        "worker_exit_codes": [0, 0],
+        "worker_exit_codes": [
+          0,
+          0
+        ],
         "memory_released": true
       }
     },
@@ -344,27 +360,135 @@
     "source_commit": "15d38a475d063e85620ac54740f5af9d8eb692d7",
     "source_zip_sha256": "ba1448cfd2e3aca17fa79cd2413ad3c3b5b3bcd22abcb4fc5301c911f7e98687",
     "verified_source_files": 28,
-    "local_regression": {"passed": 60, "cuda_skipped": 2, "warnings": 1}
+    "local_regression": {
+      "passed": 60,
+      "cuda_skipped": 2,
+      "warnings": 1
+    }
   },
   "burst_diagnostic": {
-    "status": "not_run_input_missing_browser_controls_unavailable",
+    "status": "complete_targeted_subset_no_official_aggregate",
     "notebook_id": "notebookcbbadef08a",
+    "notebook_version": 1,
+    "execution_method": "official_kaggle_cli",
+    "cli_version": "2.2.5",
     "candidate_commit": "c0219eadba1f2a316101861b825a3223ed7097d3",
     "source_zip_sha256": "10fdd74e3434d5098651c2d2324c7e1e0ae376e4c1cdee6d70a0a2c81688c95d",
-    "flags": ["--backlog-admission", "--profile-progress"],
-    "settings_before_run": {"competition_input_attached": false, "draft_session": "off", "active_events": 0},
-    "browser_blocker": "Native clicks returned noWindowsAvailable and the Chrome browser host was unavailable; no GPU experiment was started.",
-    "phase42_reference": {"official_score": 1.0506, "burst_ratio": 1.1497, "fast_on_time": "6/6", "batch_on_time": "32/50"}
+    "source_manifest_files_verified": 19,
+    "notebook_sha256": "cc4db6f26a8d795ab95c26f78d42f97eecf8dbc63623cf8cf35c3ae47c9ee98a",
+    "flags": [
+      "--backlog-admission",
+      "--profile-progress"
+    ],
+    "scenarios": [
+      "burst"
+    ],
+    "source_setup": {
+      "python": "3.13.16",
+      "torch": "2.11.0+cu130",
+      "transformers": "5.16.1",
+      "peft": "0.22.0",
+      "soup_cli": "0.78.0",
+      "install_plan_seconds": 7.04,
+      "dependency_install_seconds": 23.2454,
+      "hardware": [
+        "Tesla T4, 15360 MiB",
+        "Tesla T4, 15360 MiB"
+      ],
+      "driver": "580.178.04",
+      "official_kit_mount": "/kaggle/input/soup-backend-multi-lora",
+      "official_kit_files_verified": 11,
+      "setup_exit_code": 0
+    },
+    "run_exit_code": 0,
+    "ready_seconds": 78.0172,
+    "wall_seconds": 886.2301,
+    "official_aggregate_score": null,
+    "metrics": {
+      "jobs": 56,
+      "delivered": 56,
+      "in_sla": 45,
+      "fast_jobs": 6,
+      "fast_on_time": "6/6",
+      "batch_jobs": 50,
+      "batch_on_time": "39/50",
+      "makespan_seconds": 509.9,
+      "gpu_hours": 0.2833,
+      "ratio_vs_reference": 1.3821,
+      "p95_fast_slowdown": 4.0738,
+      "max_batch_wait_seconds": 509.933,
+      "peak_allocated_bytes": 10632655872,
+      "peak_reserved_bytes": 15393095680,
+      "oom_retries": 0,
+      "overflow_retries": 0
+    },
+    "quality": {
+      "scored": 56,
+      "mean_delta": 2.8489267257898942e-05,
+      "max_delta": 0.014655520379140308,
+      "failures": 0,
+      "pass": true
+    },
+    "api_pass": true,
+    "worker_shutdown": {
+      "stop_acknowledged": [
+        true,
+        true
+      ],
+      "exit_codes": [
+        0,
+        0
+      ]
+    },
+    "shutdown_gpu_state": {
+      "compute_processes": [],
+      "used_memory_mib": [
+        0,
+        0
+      ]
+    },
+    "phase42_reference": {
+      "official_score": 1.0506,
+      "burst_ratio": 1.1497,
+      "fast_on_time": "6/6",
+      "batch_on_time": "32/50",
+      "makespan_seconds": 517.7
+    },
+    "evidence": {
+      "directory": ".local/phase43/cli-evidence/burst-v1",
+      "setup_archive": "soup-phase4-targeted-20261204T100208.432913Z-setup.zip",
+      "setup_archive_sha256": "65fbf63c756567423cb13eba0154f636b03365059250a0020317e9689062edc4",
+      "targeted_archive": "soup-phase4-targeted-20261204T100208.432913Z-targeted.zip",
+      "targeted_archive_sha256": "2cd447a9930306c7c34adf9b76f8d511a6a6e4118d59e05abce773b2cb3e8e6c",
+      "both_zip_crc_verified": true
+    },
+    "interpretation": "Burst-only diagnostic; 1.3821 is the subset ratio, not an official aggregate score. The best fully evaluated score remains 1.0506."
   },
   "fast_latency": {
-    "status": "local_verified_gpu_pending",
+    "status": "queued",
     "source_commit": "f88af162098539ec842b556c074bb69bb3892376",
     "source_zip_sha256": "6097ce274fe1af16753cc1c1e212893d66cb142136ab36320cb452c79043df33",
     "latest_prepared_notebook": ".local/phase43/soup-phase43-hetero-fast-width-c0219.ipynb",
     "latest_prepared_notebook_sha256": "1948095d3b35ede9313bb1063c6507f1442353df89b9b171c2fa2ad2870bea34",
     "latest_candidate_commit": "c0219eadba1f2a316101861b825a3223ed7097d3",
-    "latest_scenarios": ["hetero", "tiny"],
-    "latest_flags": ["--fast-width-guard", "--profile-progress"],
-    "local_regression": {"passed": 61, "cuda_skipped": 2, "warnings": 1}
+    "latest_scenarios": [
+      "hetero",
+      "tiny"
+    ],
+    "latest_flags": [
+      "--fast-width-guard",
+      "--profile-progress"
+    ],
+    "local_regression": {
+      "passed": 61,
+      "cuda_skipped": 2,
+      "warnings": 1
+    },
+    "notebook_id": "notebookcbbadef08a",
+    "notebook_version": 2,
+    "execution_method": "official_kaggle_cli",
+    "cli_version": "2.2.5",
+    "notebook_sha256": "1948095d3b35ede9313bb1063c6507f1442353df89b9b171c2fa2ad2870bea34",
+    "queue_note": "Pushed only after Burst version 1 completed and its evidence archives passed CRC verification. No GPU results yet."
   }
 }
