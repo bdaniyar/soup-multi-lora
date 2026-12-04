@@ -2272,5 +2272,23 @@
       "displayed_uptime_minutes": 16
     },
     "conclusion": "Both variants fail unchanged cross-layout thresholds. Same-seed and fixed-layout neighbor interventions were exact. Matched-layout fixture changed layout and must be corrected; do not promote either option."
+  },
+  "grouped_autograd": {
+    "status": "local_verified_gpu_pending",
+    "default_enabled": false,
+    "hypothesis": "Preserve physical batch and GEMM operand layouts while replacing per-operation autograd nodes for grouped FP32 LoRA with an explicit first-order batched backward.",
+    "local_regression": {
+      "passed": 66,
+      "cuda_skipped": 2,
+      "warnings": 1
+    },
+    "cpu_checks": [
+      "double finite-difference gradcheck",
+      "zero cross-owner gradient",
+      "exact eager forward and gradients with FP16 inputs and FP32 masters",
+      "multistep parameter and AdamW comparison across ranks and targets"
+    ],
+    "scope": "Standard torch.bmm only; no custom CUDA or Triton; no change to batch membership, precision, loss normalization, clipping or AdamW.",
+    "docs": "https://docs.pytorch.org/docs/2.11/notes/extending.html"
   }
 }

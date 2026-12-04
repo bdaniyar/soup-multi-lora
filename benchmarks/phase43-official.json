@@ -1,8 +1,21 @@
 {
-  "status": "pending_candidate_qualification",
+  "status": "queued_official_development_run",
   "pass_threshold": 1.2,
   "official_score": null,
   "best_fully_evaluated_score": 1.0506,
   "best_fully_evaluated_commit": "517dee72e8bb23c43c2f37bbeefe5043585af273",
-  "best_fully_evaluated_evidence": "benchmarks/phase42-official.json"
+  "best_fully_evaluated_evidence": "benchmarks/phase42-official.json",
+  "candidate_commit": "674f4306b13f439f0b6e49ed1610c179885cd8ae",
+  "source_zip_sha256": "0eb6a9629876737f8b73c7d83efe29ec7014b3a57f8efc9beb73d9732605f282",
+  "notebook_sha256": "b2a1916a37e68f5938869cb11efd0399771ca4a8d15e34289740a6c8e9e8edee",
+  "notebook_url": "https://www.kaggle.com/code/dnaiyarbbb/notebookcbbadef08a",
+  "notebook_version": 5,
+  "queued_at_utc": "2026-12-04T14:25:09Z",
+  "configuration": {
+    "backlog_admission": true,
+    "fast_width_guard": false,
+    "fast_rows_first": false,
+    "shape_lookahead": false
+  },
+  "execution": "official Kaggle CLI; one queued version; no results yet"
 }

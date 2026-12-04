@@ -26,7 +26,8 @@ def notebook(commit, stage="profile", *, interactive=False):
              "phase42-planner": "# Soup Multi-LoRA Phase 4.2 physical batch look-ahead",
              "phase42-admission": "# Soup Multi-LoRA Phase 4.2 paired HTTP admission trials",
              "phase43-backlog": "# Soup Multi-LoRA Phase 4.3 long-backlog admission trial",
-             "phase43-fast-width": "# Soup Multi-LoRA Phase 4.3 fast-job width guard"}[stage]
+             "phase43-fast-width": "# Soup Multi-LoRA Phase 4.3 fast-job width guard",
+             "phase43-grouped-autograd": "# Soup Multi-LoRA Phase 4.3 grouped FP32 backward"}[stage]
     description = ("Run the same synthetic arrivals with both admission policies in opposite order."
                    if stage == "phase42-admission" else
                    "Run the same 42 synthetic HTTP jobs for each policy, including a prolonged backlog."
@@ -47,7 +48,7 @@ def notebook(commit, stage="profile", *, interactive=False):
     )
     if stage != "profile":
         paths += ("scripts/phase41_ab.py",)
-    if (stage.startswith("phase42-") and stage not in ADMISSION_STAGES) or stage == "phase43-fast-width":
+    if (stage.startswith("phase42-") and stage not in ADMISSION_STAGES) or stage in ("phase43-fast-width", "phase43-grouped-autograd"):
         paths += ("scripts/phase42_compute.py",)
     if stage in ADMISSION_STAGES:
         paths += ("scripts/phase42_admission.py",)
@@ -115,13 +116,15 @@ if code:
         if stage == "capacity":
             runner = runner.replace("'--snapshot'", "'--capacity-trial', '--snapshot'")
             runner = runner.replace("'ab'", "'capacity'").replace("f'ab-", "f'capacity-")
-        if stage.startswith("phase42-") or stage == "phase43-fast-width":
+        if stage.startswith("phase42-") or stage in ("phase43-fast-width", "phase43-grouped-autograd"):
             runner = (runner.replace("scripts.phase41_ab", "scripts.phase42_compute")
                       .replace("'ab'", "'compute'").replace("f'ab-", "f'compute-"))
         if stage in ("phase42-residual", "phase42-joined", "phase42-planner"):
             runner = runner.replace("'--snapshot'", f"'--{stage.removeprefix('phase42-')}-trial', '--snapshot'")
         if stage == "phase43-fast-width":
             runner = runner.replace("'--snapshot'", "'--fast-width-trial', '--snapshot'")
+        if stage == "phase43-grouped-autograd":
+            runner = runner.replace("'--snapshot'", "'--grouped-autograd-trial', '--snapshot'")
         result["cells"][3] = cell(runner)
     return result
 
@@ -181,7 +184,7 @@ if __name__ == "__main__":
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--stage", choices=(
         "profile", "ab", "combination", "capacity", "phase42-compute", "phase42-residual", "phase42-joined",
-        "phase42-planner", "phase42-admission", "phase43-backlog", "phase43-fast-width",
+        "phase42-planner", "phase42-admission", "phase43-backlog", "phase43-fast-width", "phase43-grouped-autograd",
     ), default="profile")
     parser.add_argument("--continue-from", help="emit a continuation cell for the given running A/B revision")
     parser.add_argument("--interactive", action="store_true", help="prepare the notebook for interactive development")

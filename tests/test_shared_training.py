@@ -10,7 +10,7 @@ from torch.nn import functional as F
 
 from soup_lora.archive import ADAPTER_FILES, validate_archive
 from soup_lora.data import EncodedExample, collate
-from soup_lora.routing import SharedModel
+from soup_lora.routing import GroupedResidual, SharedModel
 from soup_lora.schema import ALL_TARGETS, ATTENTION_TARGETS, LoraSpec, TrainingRequest
 from soup_lora.shared_training import SharedCompletion, SharedTrainer
 from soup_lora.training import attach_adapter
@@ -450,7 +450,8 @@ def test_split_and_grouped_routing_keep_independent_gradients_and_updates(tmp_pa
     runs = []
     for mode in ({}, {"split_routing": True}, {"split_routing": True, "grouped_lora": True, "foreach_unscale": True},
                  {"split_routing": True, "contiguous_lora": True},
-                 {"split_routing": True, "join_residuals": True}):
+                 {"split_routing": True, "join_residuals": True},
+                 {"split_routing": True, "join_residuals": True, "grouped_autograd": True}):
         trainer = SharedTrainer(tmp_path, CPU, 0, base=copy.deepcopy(base), supervised_head=True, **mode)
         contexts = {}
         for name, rank, targets in (("a", 4, ALL_TARGETS), ("b", 4, ALL_TARGETS), ("c", third_rank, ATTENTION_TARGETS)):

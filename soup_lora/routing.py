@@ -9,11 +9,39 @@ import torch
 from peft import LoraConfig
 from safetensors.torch import save_file
 from torch import nn
+from torch.autograd.function import once_differentiable
 from torch.nn import functional as F
 
 from .archive import publish_archive
 from .assets import MODEL_ID, MODEL_REVISION
 from .schema import ALL_TARGETS, LoraSpec
+
+
+class GroupedResidual(torch.autograd.Function):
+    """First-order grouped LoRA with the same batched GEMM layouts as eager autograd."""
+
+    @staticmethod
+    def forward(ctx, source, *weights):
+        count = len(weights) // 2
+        first = torch.stack(weights[:count])
+        second = torch.stack(weights[count:])
+        inputs = source.to(first.dtype)
+        hidden = torch.bmm(inputs, first.transpose(1, 2))
+        ctx.save_for_backward(inputs, first, second, hidden)
+        ctx.source_dtype = source.dtype
+        return torch.bmm(hidden, second.transpose(1, 2))
+
+    @staticmethod
+    @once_differentiable
+    def backward(ctx, gradient):
+        inputs, first, second, hidden = ctx.saved_tensors
+        hidden_gradient = torch.bmm(gradient, second)
+        source_gradient = torch.bmm(hidden_gradient, first).to(ctx.source_dtype) if ctx.needs_input_grad[0] else None
+        # Mirror BmmBackward's operand order followed by transpose, rather
+        # than choosing an algebraically equivalent GEMM with different layout.
+        first_gradient = torch.bmm(inputs.transpose(1, 2), hidden_gradient).transpose(1, 2)
+        second_gradient = torch.bmm(hidden.transpose(1, 2), gradient).transpose(1, 2)
+        return source_gradient, *first_gradient.unbind(0), *second_gradient.unbind(0)
 
 
 def repeated_kv_sdpa(module, query, key, value, attention_mask, dropout=0.0, scaling=None, **kwargs):
@@ -93,15 +121,16 @@ class SharedModel:
     def __init__(self, base: nn.Module, *, causal_sdpa: bool = False, grouped_lora: bool = False,
                  split_routing: bool = False, contiguous_lora: bool = False,
                  selective_contiguous: bool = False, lora_compute: str = "fp32",
-                 fused_residual: bool = False, join_residuals: bool = False):
+                 fused_residual: bool = False, join_residuals: bool = False, grouped_autograd: bool = False):
         self.base = base.requires_grad_(False)
         self.causal_sdpa = causal_sdpa
-        self.grouped_lora = grouped_lora or contiguous_lora or selective_contiguous or join_residuals
+        self.grouped_lora = grouped_lora or contiguous_lora or selective_contiguous or join_residuals or grouped_autograd
         self.contiguous_lora = contiguous_lora or selective_contiguous
         self.selective_contiguous = selective_contiguous
         self.lora_compute = lora_compute
         self.fused_residual = fused_residual
         self.join_residuals = join_residuals
+        self.grouped_autograd = grouped_autograd
         self.split_routing = split_routing
         if causal_sdpa:
             from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, sdpa_mask
@@ -192,6 +221,11 @@ class SharedModel:
     def _batched_linear(source, weight):
         return torch.bmm(source, weight.transpose(1, 2))
 
+    def _grouped_projection(self, source, first, second):
+        if self.grouped_autograd and self.lora_compute == "fp32":
+            return GroupedResidual.apply(source, *first, *second)
+        return self._residual(self._batched_linear, source, torch.stack(first), torch.stack(second))
+
     def _add_residual(self, output, residual, scale):
         if self.fused_residual:
             # Scalar scaling and FP32 addition in one device operation.
@@ -207,7 +241,7 @@ class SharedModel:
                 # single output add/cast; stacking the parameters preserves ownership.
                 first, second = zip(*(owner.weights[name] for owner, _ in groups), strict=True)
                 source = inputs[0].reshape(len(groups), -1, inputs[0].shape[-1])
-                residual = self._residual(self._batched_linear, source, torch.stack(first), torch.stack(second))
+                residual = self._grouped_projection(source, first, second)
                 return self._add_residual(output, residual.reshape_as(output), groups[0][0].scale)
             if not any(adapter is not None and name in adapter.weights for adapter, _ in groups):
                 return output
@@ -267,9 +301,9 @@ class SharedModel:
                 continue
             # Stack the original parameters in the graph so gradients return to their owners.
             inputs = torch.stack([rows for _, rows, _, _, _ in bucket]).flatten(1, -2)
-            first = torch.stack([a for _, _, a, _, _ in bucket])
-            second = torch.stack([b for _, _, _, b, _ in bucket])
-            residuals = self._residual(self._batched_linear, inputs, first, second)
+            first = tuple(a for _, _, a, _, _ in bucket)
+            second = tuple(b for _, _, _, b, _ in bucket)
+            residuals = self._grouped_projection(inputs, first, second)
             for residual, (i, rows, _, _, scale) in zip(residuals, bucket, strict=True):
                 residual = residual.reshape(*rows.shape[:-1], residual.shape[-1])
                 pieces[i] = residual if joined else self._add_residual(pieces[i], residual, scale)

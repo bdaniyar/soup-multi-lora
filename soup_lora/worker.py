@@ -35,6 +35,7 @@ class SharedOptions:
     shape_lookahead: bool = False
     fast_width_guard: bool = False
     fast_rows_first: bool = False
+    grouped_autograd: bool = False
     split_routing: bool = False
     foreach_unscale: bool = False
     profile_progress: bool = False
@@ -250,6 +251,7 @@ def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
                     shape_lookahead=config.shared_options.shape_lookahead,
                     fast_width_guard=config.shared_options.fast_width_guard,
                     fast_rows_first=config.shared_options.fast_rows_first,
+                    grouped_autograd=config.shared_options.grouped_autograd,
                     split_routing=config.shared_options.split_routing,
                     foreach_unscale=config.shared_options.foreach_unscale,
                     record_batch=(lambda metrics: send(SharedBatch(metrics)))

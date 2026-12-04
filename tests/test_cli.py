@@ -11,6 +11,7 @@ def test_candidate_admission_defaults_and_control_overrides():
     assert default.model_path == Path("unused-local-model")
     assert default.backlog_admission and not default.cost_admission
     assert not default.fast_width_guard and not default.fast_rows_first
+    assert not default.grouped_autograd
     assert not default.shape_lookahead
     control = parse_arguments([*required, "--no-backlog-admission"])
     assert not control.backlog_admission and not control.cost_admission

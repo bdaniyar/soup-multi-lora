@@ -44,6 +44,10 @@ FAST_WIDTH_OPTIONS = {
     "width-guard": {**JOINED_OPTIONS["joined"], "fast_width_guard": True},
     "fast-rows": {**JOINED_OPTIONS["joined"], "fast_width_guard": True, "fast_rows_first": True},
 }
+AUTOGRAD_OPTIONS = {
+    "control": JOINED_OPTIONS["joined"],
+    "grouped-autograd": {**JOINED_OPTIONS["joined"], "grouped_autograd": True},
+}
 
 
 def uneven_jobs(prepare, count):
@@ -99,7 +103,7 @@ def lora_kernel_probe(base, device, mode):
 
 
 def run(snapshot, output, scratch, device, *, trial="precision"):
-    paired_layout = trial in ("planner", "fast-width")
+    paired_layout = trial in ("planner", "fast-width", "grouped-autograd")
     if paired_layout:
         configure_cuda_training()
     torch.cuda.set_device(device)
@@ -113,7 +117,8 @@ def run(snapshot, output, scratch, device, *, trial="precision"):
     if trial == "fast-width":
         fixtures = {"fast_short": fast_width_jobs(prepare, long=False), "fast_long": fast_width_jobs(prepare, long=True)}
     options = {"precision": OPTIONS, "residual": RESIDUAL_OPTIONS, "joined": JOINED_OPTIONS,
-               "planner": PLANNER_OPTIONS, "fast-width": FAST_WIDTH_OPTIONS}[trial]
+               "planner": PLANNER_OPTIONS, "fast-width": FAST_WIDTH_OPTIONS,
+               "grouped-autograd": AUTOGRAD_OPTIONS}[trial]
     report = {
         "device": str(device), "torch": torch.__version__, "cuda": torch.version.cuda, "settings": options,
         "fp16_reduced_precision_reduction": torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction,
@@ -138,7 +143,8 @@ def run(snapshot, output, scratch, device, *, trial="precision"):
             totals = {(entry["useful_tokens"], entry["supervised_tokens"], tuple(entry["steps"].items()))
                       for records in runs.values() for entry in records}
             assert len(totals) == 1, (fixture, totals)
-            comparison = "planner_comparison" if trial == "planner" else "fast_width_comparison"
+            comparison = {"planner": "planner_comparison", "fast-width": "fast_width_comparison",
+                          "grouped-autograd": "grouped_autograd_comparison"}[trial]
             report.setdefault(comparison, {})[fixture] = {
                 name: {"median_useful_tokens_per_second": median(entry["useful_tokens_per_second"] for entry in records),
                        "median_planner_cpu_seconds": median(entry["planner_cpu_seconds"] for entry in records),
@@ -187,9 +193,14 @@ def run(snapshot, output, scratch, device, *, trial="precision"):
                      examples_per_adapter=12, batch_size=4,
                      jobs=parity_jobs)
             details["passed"] = all(
-                not row["threshold_failures"] and (row["same_layout"] or paired_layout)
+                not row["threshold_failures"] and (row["same_layout"] or trial in ("planner", "fast-width"))
                 for row in details["parity"].values()
             )
+            if trial == "grouped-autograd":
+                details["passed"] = details["passed"] and all(
+                    not any(value for owner in row["metrics"].values() for value in owner.values())
+                    for row in details["parity"].values()
+                )
         except (AssertionError, RuntimeError) as error:
             details.update(passed=False, failure=str(error))
         report["parity"][name] = details
@@ -198,6 +209,11 @@ def run(snapshot, output, scratch, device, *, trial="precision"):
         report["matched_layout"] = {"parity": {}}
         matched = prepare_jobs(prepare, [(owner, 8, ATTENTION_TARGETS, 4, 1, 128, seed)
                                          for owner, seed in zip(("a", "b", "c"), (41, 53, 67), strict=True)])
+        # A fixed-layout control needs identical encoded widths at every step,
+        # including after each owner's independent shuffle. Keep different
+        # adapter seeds, but repeat the same nontrivial encoded example.
+        fixed_row = matched["a"][1][0]
+        matched = {owner: (request, (fixed_row,) * len(rows)) for owner, (request, rows) in matched.items()}
         matched_output = output.with_name(f"{output.stem}-matched.json")
         try:
             details = report["matched_layout"]
@@ -225,8 +241,9 @@ if __name__ == "__main__":
     trial.add_argument("--joined-trial", action="store_true")
     trial.add_argument("--planner-trial", action="store_true")
     trial.add_argument("--fast-width-trial", action="store_true")
+    trial.add_argument("--grouped-autograd-trial", action="store_true")
     args = parser.parse_args()
     args.scratch.mkdir(parents=True)
-    trial = next((name for name in ("residual", "joined", "planner", "fast-width")
+    trial = next((name for name in ("residual", "joined", "planner", "fast-width", "grouped-autograd")
                   if getattr(args, f"{name.replace('-', '_')}_trial")), "precision")
     run(args.snapshot, args.output / f"compute-{args.device[-1]}.json", args.scratch, torch.device(args.device), trial=trial)

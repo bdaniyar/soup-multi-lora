@@ -50,6 +50,8 @@ def parse_arguments(argv=None):
     parser.add_argument("--prioritize-steps", action="store_true", help="favor fast logical steps with bounded batch aging")
     parser.add_argument("--grouped-lora", action=argparse.BooleanOptionalAction, default=True,
                         help="batch equal-rank and equal-row-count adapter projections")
+    parser.add_argument("--grouped-autograd", action="store_true",
+                        help="use explicit first-order batched GEMM backward for grouped FP32 LoRA")
     parser.add_argument("--contiguous-lora", action="store_true", help="apply the grouped residual to all compatible rows at once")
     parser.add_argument("--selective-contiguous", action=argparse.BooleanOptionalAction, default=True,
                         help="use contiguous residuals for compatible groups with sufficient rows and tokens")
@@ -110,6 +112,7 @@ def main() -> None:
             cost_admission=args.cost_admission, backlog_admission=args.backlog_admission,
             adaptive_concurrency=args.adaptive_concurrency,
             grouped_lora=args.grouped_lora, foreach_unscale=args.foreach_unscale,
+            grouped_autograd=args.grouped_autograd,
             contiguous_lora=args.contiguous_lora,
             selective_contiguous=args.selective_contiguous, lora_compute=args.lora_compute,
             fused_residual=args.fused_residual,
