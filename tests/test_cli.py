@@ -27,3 +27,9 @@ def test_candidate_admission_defaults_and_control_overrides():
     assert cost.cost_admission and not cost.backlog_admission
     with pytest.raises(SystemExit):
         parse_arguments([*required, "--cost-admission", "--backlog-admission"])
+
+
+def test_release_wrapper_enables_only_the_qualified_reserve_policy():
+    wrapper = Path("run.sh").read_text()
+    assert "--per-worker-fast-reserve" in wrapper
+    assert "--adaptive-fast-concurrency" not in wrapper

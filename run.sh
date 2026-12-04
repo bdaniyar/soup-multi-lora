@@ -22,4 +22,4 @@ if [[ -z "$model_path" ]]; then
 fi
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
 export CUBLAS_WORKSPACE_CONFIG="${CUBLAS_WORKSPACE_CONFIG:-:4096:8}"
-exec "${runner[@]}" -m soup_lora --model-path "$model_path" "$@"
+exec "${runner[@]}" -m soup_lora --model-path "$model_path" --per-worker-fast-reserve "$@"
