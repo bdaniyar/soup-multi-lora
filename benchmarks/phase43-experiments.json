@@ -465,7 +465,7 @@
     "interpretation": "Burst-only diagnostic; 1.3821 is the subset ratio, not an official aggregate score. The best fully evaluated score remains 1.0506."
   },
   "fast_latency": {
-    "status": "running",
+    "status": "complete_targeted_subset_no_official_aggregate",
     "source_commit": "f88af162098539ec842b556c074bb69bb3892376",
     "source_zip_sha256": "6097ce274fe1af16753cc1c1e212893d66cb142136ab36320cb452c79043df33",
     "latest_prepared_notebook": ".local/phase43/soup-phase43-hetero-fast-width-c0219.ipynb",
@@ -497,6 +497,259 @@
       "executed": false,
       "reason": "Queued for approximately 18 minutes; cancelled before execution.",
       "source_backup": ".local/kaggle-cli/cancelled-v2"
+    },
+    "report": {
+      "kind": "official scenario subset; no official aggregate score",
+      "options": [
+        "--fast-width-guard",
+        "--profile-progress"
+      ],
+      "ready_seconds": 77.99911850199999,
+      "scenarios": {
+        "hetero": {
+          "metrics": {
+            "n_jobs": 30,
+            "n_done": 30,
+            "n_fast": 9,
+            "makespan_s": 399.5,
+            "gpu_hours": 0.2219,
+            "in_sla": 28,
+            "in_sla_per_gpu_hour": 126.2,
+            "fast_slowdown_p50": 2.969014084507042,
+            "fast_slowdown_p95": 6.907724186134985,
+            "batch_max_wait_s": 238.48299999999998,
+            "mean_t_service_s": 26.3,
+            "sum_t_service_s": 789.2,
+            "ratio_vs_reference": 0.9821
+          },
+          "quality": {
+            "n": 30,
+            "n_scored": 30,
+            "mean_delta": -0.00022196554420052342,
+            "max_delta": 0.048906993179046454,
+            "n_over_max": 0,
+            "pass": true
+          },
+          "tiers": {
+            "fast": {
+              "total": 9,
+              "delivered": 9,
+              "on_time": 7,
+              "median_end_to_end_s": 65.14800000000002,
+              "median_training_window_s": 51.08991960800006,
+              "median_outside_training_s": 5.169601168999975
+            },
+            "batch": {
+              "total": 21,
+              "delivered": 21,
+              "on_time": 21,
+              "median_end_to_end_s": 51.382000000000005,
+              "median_training_window_s": 40.78205197200003,
+              "median_outside_training_s": 1.8371320480001145
+            }
+          },
+          "physical_batch_participations": 3294,
+          "mixed_batch_participations": 2282,
+          "oom_retries": 0,
+          "overflow_retries": 0,
+          "peak_allocated_bytes": 8427880960,
+          "peak_reserved_bytes": 15380512768
+        },
+        "tiny": {
+          "metrics": {
+            "n_jobs": 60,
+            "n_done": 60,
+            "n_fast": 12,
+            "makespan_s": 304.8,
+            "gpu_hours": 0.1693,
+            "in_sla": 59,
+            "in_sla_per_gpu_hour": 348.4,
+            "fast_slowdown_p50": 2.8848012256442495,
+            "fast_slowdown_p95": 3.932087084748731,
+            "batch_max_wait_s": 184.755,
+            "mean_t_service_s": 11.7,
+            "sum_t_service_s": 704.0,
+            "ratio_vs_reference": 1.1506
+          },
+          "quality": {
+            "n": 60,
+            "n_scored": 60,
+            "mean_delta": 0.001491552586455262,
+            "max_delta": 0.06441671798386639,
+            "n_over_max": 0,
+            "pass": true
+          },
+          "tiers": {
+            "fast": {
+              "total": 12,
+              "delivered": 12,
+              "on_time": 11,
+              "median_end_to_end_s": 31.170499999999997,
+              "median_training_window_s": 25.534956158999933,
+              "median_outside_training_s": 2.7549864069999543
+            },
+            "batch": {
+              "total": 48,
+              "delivered": 48,
+              "on_time": 48,
+              "median_end_to_end_s": 112.337,
+              "median_training_window_s": 24.74772261949994,
+              "median_outside_training_s": 78.75588213599994
+            }
+          },
+          "physical_batch_participations": 2305,
+          "mixed_batch_participations": 2067,
+          "oom_retries": 0,
+          "overflow_retries": 0,
+          "peak_allocated_bytes": 8427880960,
+          "peak_reserved_bytes": 15380512768
+        }
+      },
+      "api": {
+        "post_ok": true,
+        "post_fields": true,
+        "adapter_before_ready": 409,
+        "status_wrong_token": 404,
+        "adapter_wrong_token": 404,
+        "status_no_token": 404,
+        "status_unknown_job": 404,
+        "post_bad_tier": 400,
+        "post_bad_examples": 400,
+        "stats": 200,
+        "status_fields": true,
+        "adapter_after_done": 200,
+        "adapter_files_ok": true,
+        "pass": true
+      },
+      "workers_stopped": [
+        {
+          "event": "worker_stopped",
+          "at": 1097.014300248,
+          "index": 0,
+          "generation": 1,
+          "pid": 195,
+          "reason": "shutdown",
+          "exit_code": 0,
+          "stop_acknowledged": true
+        },
+        {
+          "event": "worker_stopped",
+          "at": 1097.014525974,
+          "index": 1,
+          "generation": 1,
+          "pid": 196,
+          "reason": "shutdown",
+          "exit_code": 0,
+          "stop_acknowledged": true
+        }
+      ],
+      "wall_seconds": 1092.272647327
+    },
+    "shutdown_gpu_state": {
+      "devices": [
+        "0, GPU-014b471f-e821-cbba-da1f-98a607f7aec7, 0",
+        "1, GPU-813f826b-adec-84a0-2c50-350c5737e896, 0"
+      ],
+      "processes": []
+    },
+    "recorded_stage_codes": {
+      "setup": 0,
+      "targeted": 0
+    },
+    "elapsed_source_to_archive_seconds": 1124.29072,
+    "source_manifest_files_verified": 19,
+    "official_kit_files_verified": 11,
+    "evidence_directory": ".local/phase43/cli-evidence/hetero-tiny-v3",
+    "evidence_archives": {
+      "soup-phase4-targeted-20261204T133038.713918Z-setup.zip": {
+        "sha256": "b3e2c897288e92cfd4f4329dd685f3d46d2505dafb072126de0f332584f4e13b",
+        "bytes": 25063
+      },
+      "soup-phase4-targeted-20261204T133038.713918Z-targeted.zip": {
+        "sha256": "c2234733da8b1ece83d7a7a401fe177b6f908107ae22d9ce06b5c52dee00e91c",
+        "bytes": 119195
+      }
+    },
+    "zip_crc_verified": true,
+    "remote_notebook_cell_sources_verified": true,
+    "installed_runtime": {
+      "accelerate": "1.16.0",
+      "fastapi": "0.165.0",
+      "huggingface-hub": "1.31.0",
+      "peft": "0.22.0",
+      "pydantic": "2.13.4",
+      "safetensors": "0.8.0",
+      "soup-cli": "0.78.0",
+      "tokenizers": "0.23.1",
+      "torch": "2.11.0+cu130",
+      "torchao": "0.10.0",
+      "transformers": "5.16.1",
+      "uvicorn": "0.55.0"
+    },
+    "official_aggregate_score": null,
+    "remaining_late_fast_timing": [
+      {
+        "scenario": "hetero",
+        "latency_seconds": 112.59,
+        "window_seconds": 101.7,
+        "training_seconds": 111.33,
+        "queue_before_training_seconds": 1.1,
+        "steps": 112,
+        "physical_participations": 167,
+        "max_encoded_tokens": 843
+      },
+      {
+        "scenario": "hetero",
+        "latency_seconds": 65.15,
+        "window_seconds": 60,
+        "training_seconds": 57.06,
+        "queue_before_training_seconds": 8.01,
+        "steps": 48,
+        "physical_participations": 107,
+        "max_encoded_tokens": 512
+      },
+      {
+        "scenario": "tiny",
+        "latency_seconds": 60.59,
+        "window_seconds": 60,
+        "training_seconds": 46.97,
+        "queue_before_training_seconds": 13.46,
+        "steps": 58,
+        "physical_participations": 58,
+        "max_encoded_tokens": 256
+      }
+    ]
+  },
+  "fast_rows_first": {
+    "status": "local_verified_gpu_pending",
+    "default_enabled": false,
+    "hypothesis": "On fast-led physical ticks, fill the current fast logical step before offering spare capacity; retain owner rotation and ordinary batch-led ticks.",
+    "local_regression": {
+      "passed": 62,
+      "cuda_skipped": 2,
+      "warnings": 1
+    },
+    "initial_identical_token_cpu_failure": {
+      "kind": "local CPU diagnostic; identical-token pathological fixture",
+      "initial_assertion": {
+        "atol": 1e-06,
+        "rtol": 0.0001,
+        "pass": false
+      },
+      "maximum_raw_gradient_absolute_difference": 1.2665987014770508e-07,
+      "maximum_parameter_absolute_difference": 3.5052900784648955e-05,
+      "query_gradient_norm_range": [
+        0.0,
+        2.301047317132543e-07
+      ],
+      "failed_parameters": [
+        {
+          "owner": "batch-b",
+          "tensor": "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight",
+          "max_abs": 3.5052900784648955e-05
+        }
+      ],
+      "note": "Recorded original failure. Diverse-token regression retains the same assertions; registered CUDA thresholds are unchanged."
     }
   }
 }

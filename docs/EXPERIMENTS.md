@@ -90,6 +90,8 @@ Phase 3.1 verified three and four active contexts on one T4 with synthetic input
 | 4.3-B | Gradual aging and cost-aware backlog admission improve Burst queue completion. | Paired 42-job synthetic T4 ×2 queue, 36 batch and 6 fast jobs, 534 steps per policy. | Makespan 201.06 → 197.93 s (+1.56% throughput); max batch queue 172.08 → 156.25 s; fast on-time 5/6 → 6/6; batch on-time stayed 36/36. | Keep opt-in for the targeted official Burst diagnostic. Twelve treatment jobs still waited past 120 s (control: ten), and peak reserved VRAM rose 0.98 GiB. No official score established. |
 | 4.3-C | Gradual backlog admission improves the official Burst deadlines. | Candidate `c0219ead` with `--backlog-admission --profile-progress`, unchanged official Burst subset through CLI version 1. | Makespan 517.7 → 509.9 s; fast 6/6 → 6/6 and batch 32/50 → 39/50 on time; subset ratio 1.1497 → 1.3821. All 56 deliveries, quality and API passed. | Supported on this open-seed subset. Preserve for combined evaluation; the complete official score remains unmeasured for this configuration. |
 
+| 4.3-D | Guarding fast-led width reduces Mixed/Tiny padding and fast latency. | `c0219ead`, unchanged Hetero/Tiny subset through CLI version 3. | Hetero 412.0 → 399.5 s, fast 5/9 → 7/9, ratio 0.8840 → 0.9821. Tiny 316.7 → 304.8 s, fast 10/12 → 11/12, ratio 1.0888 → 1.1506. All 90 deliveries and selected-scenario quality passed. | Supported for further qualification. Two Hetero and one Tiny fast job still miss deadlines; numerical qualification and full-score evaluation remain pending. |
+
 [Phase 4.3 results](PHASE43_OPTIMIZATION.md) · [Experiment data](../benchmarks/phase43-experiments.json)
 
 ## Sequence and evidence
