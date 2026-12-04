@@ -22,8 +22,82 @@ Phase 4.2 verified GPU execution from VS Code on the supported Kaggle Jupyter Se
 1. In a private development notebook, set the required GPU, Internet and competition input. Start one draft session. Open **Run → Kaggle Jupyter Server** and copy the **VS Code Compatible URL** directly into **Select Kernel → Select Another Kernel → Existing Jupyter Server** in the local notebook. Use the connection URL only in the client connection prompt. Keep it out of cells, chat, logs, shell arguments and Git.
 2. Verify the kernel before training. From VS Code run `nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader` in a short Jupyter cell and confirm two Tesla T4s plus write access to `/kaggle/working`. Use a pinned development notebook and check its source manifest, model revision and attached kit. Run the chosen benchmark once.
 3. Reuse the runtime and checked assets for sequential development probes when possible. Use independent source, scratch and output paths. For a complete official evaluation, keep the official wrapper, seed, reference, cold service readiness and fresh output directory. A reused development cache can support comparisons with documented warm assets.
-4. Preserve logs, exit codes and small ZIPs under `/kaggle/working`. Use a separate CPU-only kernel in the same runtime or Kaggle Output for progress monitoring. Download and verify all evidence before stopping the session. For official ZIPs use `uv run --locked python -m scripts.verify_stand_evidence <archive.zip> --candidate <commit>`. The documented Jupyter `/tree` browser is another retrieval option. Keep connection URLs in the client prompts. [Kaggle Jupyter Server connection](https://www.kaggle.com/docs/notebooks)
-5. Stop finished drafts from Kaggle and confirm **Draft Session off** and no duplicate GPU runs. The connection shares the draft's lifetime and quota. Kaggle can shut down an inactive draft, and local notebook execution does not create a Kaggle saved version. [Kaggle session documentation](https://www.kaggle.com/docs/notebooks)
+4. Retrieve evidence from the running server before stopping the draft. Prefer the authenticated Jupyter Contents API. In a local terminal, run the snippet below and paste the **VS Code Compatible URL** into the hidden prompt. The server URL and its authentication token stay out of shell history, command arguments, source, and logs. Jupyter Server accepts `GET /api/contents/{path}?content=1&format=base64` and returns file content encoded as base64. Its optional `hash=1` response can also provide a remote digest. The snippet writes a CRC-checked ZIP atomically into `~/Downloads` and refuses to overwrite a different file with the same name. [Jupyter Server Contents API](https://jupyter-server.readthedocs.io/en/latest/developers/rest-api.html)
+
+```bash
+uv run --locked python - <<'PY'
+import base64
+import hashlib
+import io
+import json
+import os
+import zipfile
+from getpass import getpass
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+server_url = getpass("VS Code Compatible URL (hidden): ")
+remote_path = "soup-phase41-phase43-backlog-20261204T082622.052298Z-admission.zip"
+parts = urlsplit(server_url)
+if parts.scheme != "https" or not parts.hostname:
+    raise SystemExit("Expected the HTTPS URL copied from Kaggle Jupyter Server.")
+if parts.hostname not in ("kaggle.com", "www.kaggle.com") and not parts.hostname.endswith(".kaggle.net"):
+    raise SystemExit("Expected a Kaggle Jupyter Server host.")
+base_path = parts.path.rstrip("/")
+if base_path.endswith(("/tree", "/lab")):
+    base_path = base_path.rsplit("/", 1)[0]
+api_path = base_path + "/api/contents/" + quote(remote_path, safe="/")
+query = parse_qsl(parts.query, keep_blank_values=True)
+query.extend((("content", "1"), ("format", "base64"), ("hash", "1")))
+api_url = urlunsplit(("https", parts.netloc, api_path, urlencode(query), ""))
+try:
+    class SameOriginRedirect(HTTPRedirectHandler):
+        def redirect_request(self, request, file_pointer, code, message, headers, new_url):
+            source = urlsplit(request.full_url)
+            target = urlsplit(new_url)
+            if (source.scheme, source.netloc) != (target.scheme, target.netloc):
+                raise URLError("Cross-origin redirect refused.")
+            return super().redirect_request(request, file_pointer, code, message, headers, new_url)
+
+    opener = build_opener(SameOriginRedirect())
+    with opener.open(Request(api_url, headers={"Accept": "application/json"}), timeout=60) as response:
+        payload = json.load(response)
+except HTTPError as error:
+    raise SystemExit(f"Jupyter Contents API returned HTTP {error.code}.") from None
+except URLError:
+    raise SystemExit("Could not reach the authenticated Jupyter Server.") from None
+data = base64.b64decode(payload["content"], validate=True)
+if payload.get("name") != Path(remote_path).name:
+    raise SystemExit("The Contents API returned a different filename.")
+remote_hash = payload.get("hash")
+algorithm = (payload.get("hash_algorithm") or "").lower().replace("-", "")
+local_hash = hashlib.sha256(data).hexdigest()
+if algorithm == "sha256" and remote_hash != local_hash:
+    raise SystemExit("The Jupyter server and downloaded SHA-256 checksums differ.")
+with zipfile.ZipFile(io.BytesIO(data)) as archive:
+    bad_member = archive.testzip()
+    if bad_member is not None:
+        raise SystemExit("Downloaded evidence failed its ZIP CRC check.")
+destination = Path.home() / "Downloads" / Path(remote_path).name
+if destination.exists():
+    if destination.read_bytes() != data:
+        raise SystemExit("A different file already exists at the destination.")
+    print(json.dumps({"file": str(destination), "bytes": len(data), "sha256": local_hash}))
+    raise SystemExit(0)
+temporary = destination.with_suffix(destination.suffix + ".part")
+temporary.write_bytes(data)
+os.replace(temporary, destination)
+print(json.dumps({"file": str(destination), "bytes": len(data),
+                  "sha256": local_hash}))
+PY
+```
+
+If the remote kernel can read the archive but the Contents API connection cannot be established, reconnect the local notebook to the supported Jupyter Server and use its file browser to download the file. Then fall back to Chrome. Open the notebook using the exact Kaggle notebook ID, refresh **Output → /kaggle/working**, select **More actions → Download** beside the required ZIP, and check the download notification. Do not rely on an old editor tab or notebook title alone.
+
+After any download, check the file exists in `~/Downloads`, compute its SHA-256, test its ZIP CRC, and verify embedded source commit, manifest, stage exit codes, and relevant output. Use `uv run --locked python -m scripts.verify_stand_evidence <archive.zip> --candidate <commit>` for official-stand archives. For synthetic Phase 4.3 admission archives, compare the ZIP's source metadata with the pinned notebook and inspect the archived admission report plus both run results, shutdown ACKs, worker exit codes, absent PIDs, and GPU memory samples. Keep the verified copy under ignored `.local/` paths and commit only small sanitized metrics. Never rerun a finished experiment solely to obtain evidence.
+5. Stop a draft only after its evidence is verified. Confirm **Draft Session off**, the account event is **Cancelled**, and Kaggle reports **0 Active Events**. The connection shares the draft's lifetime and quota. Kaggle can shut down an inactive draft, and local notebook execution does not create a Kaggle saved version. [Kaggle session documentation](https://www.kaggle.com/docs/notebooks)
 
 Generate a full development stand notebook with `uv run --locked python -m scripts.make_phase31_notebook official --phase4 --interactive --candidate <service-commit> --commit <runner-commit> --output .local/official-interactive.ipynb`. The preflight checks both devices, writable storage, fresh solution and output paths, and absence of CUDA compute processes. Run it separately before the source, kit and stand cells. If VS Code cannot attach, use the Kaggle editor in the same interactive draft. Check the completed cells and resume from the first unexecuted stage. Source extraction requires a fresh directory.
 

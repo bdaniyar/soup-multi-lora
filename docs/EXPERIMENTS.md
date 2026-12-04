@@ -87,6 +87,7 @@ Phase 3.1 verified three and four active contexts on one T4 with synthetic input
 | # | Hypothesis | Test | Numeric result | Confirmed/rejected |
 |---|---|---|---|---|
 | 4.3-A | Physical row-prefix look-ahead reduces CUDA passes and improves useful throughput. | Paired short, medium and long workloads on both T4s with the Phase 4.2 routing configuration. | Passes unchanged at 8, 12 and 7. Medium throughput +3.94–4.02% and padded tokens 12,369 → 11,714. Short and long results straddled zero. Matched-layout parity was exact and 48 PEFT reloads passed. | Reject for the release candidate. Changed-layout numerical validation remains open. |
+| 4.3-B | Gradual aging and cost-aware backlog admission improve Burst queue completion. | Paired 42-job synthetic T4 ×2 queue, 36 batch and 6 fast jobs, 534 steps per policy. | Makespan 201.06 → 197.93 s (+1.56% throughput); max batch queue 172.08 → 156.25 s; fast on-time 5/6 → 6/6; batch on-time stayed 36/36. | Keep opt-in for the targeted official Burst diagnostic. Twelve treatment jobs still waited past 120 s (control: ten), and peak reserved VRAM rose 0.98 GiB. No official score established. |
 
 [Phase 4.3 results](PHASE43_OPTIMIZATION.md) · [Experiment data](../benchmarks/phase43-experiments.json)
 
