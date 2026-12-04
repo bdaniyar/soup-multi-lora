@@ -92,6 +92,7 @@ class SharedTrainer:
         grouped_lora: bool = False, split_routing: bool = False, foreach_unscale: bool = False,
         contiguous_lora: bool = False, selective_contiguous: bool = False, lora_compute: str = "fp32",
         fused_residual: bool = False, join_residuals: bool = False, shape_lookahead: bool = False,
+        fast_width_guard: bool = False,
         record_batch: Callable[[dict], None] | None = None,
         observe_step: Callable[[Context, str], None] | None = None,
     ):
@@ -106,6 +107,7 @@ class SharedTrainer:
         self.causal_sdpa = causal_sdpa
         self.limit_padding = limit_padding
         self.shape_lookahead = shape_lookahead
+        self.fast_width_guard = fast_width_guard
         self.prioritize_steps = prioritize_steps
         self.foreach_unscale = foreach_unscale
         self.preferred_step = None
@@ -151,6 +153,10 @@ class SharedTrainer:
         self.turn += 1
         if self.prioritize_steps:
             order = self._step_order(order)
+        first = order[0]
+        fast_width = 0
+        if self.fast_width_guard and first.tier == "fast" and any(c.tier == "batch" for c in order):
+            fast_width = len(first.step.rows[first.step.cursor][1].input_ids)
         groups: dict[str, list[PhysicalRow]] = {context.assignment: [] for context in order}
         count = longest = useful = 0
         for offset in range(max(context.request.train.batch_size for context in order)):
@@ -164,6 +170,8 @@ class SharedTrainer:
                     continue
                 index, example = step.rows[position]
                 length = len(example.input_ids)
+                if fast_width and context.tier == "batch" and 2 * max(length, fast_width) > 3 * min(length, fast_width):
+                    continue
                 padded = (count + 1) * max(longest, length)
                 if count and padded > self.token_budget:
                     continue
@@ -174,7 +182,7 @@ class SharedTrainer:
                 longest = max(longest, length)
                 useful += length
         greedy = tuple(row for group in groups.values() for row in group)
-        if self.shape_lookahead and self.actual_lengths and self.length_aware and len(order) > 1:
+        if self.shape_lookahead and self.actual_lengths and self.length_aware and len(order) > 1 and not fast_width:
             return self._shape_batch(order, greedy, useful, count * longest)
         return greedy
 

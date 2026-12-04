@@ -33,6 +33,7 @@ class SharedOptions:
     fused_residual: bool = False
     join_residuals: bool = False
     shape_lookahead: bool = False
+    fast_width_guard: bool = False
     split_routing: bool = False
     foreach_unscale: bool = False
     profile_progress: bool = False
@@ -246,6 +247,7 @@ def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
                     fused_residual=config.shared_options.fused_residual,
                     join_residuals=config.shared_options.join_residuals,
                     shape_lookahead=config.shared_options.shape_lookahead,
+                    fast_width_guard=config.shared_options.fast_width_guard,
                     split_routing=config.shared_options.split_routing,
                     foreach_unscale=config.shared_options.foreach_unscale,
                     record_batch=(lambda metrics: send(SharedBatch(metrics)))

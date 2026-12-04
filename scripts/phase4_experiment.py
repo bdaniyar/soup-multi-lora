@@ -149,7 +149,7 @@ def time_group(base, jobs, scratch, pad, device, settings, *, profile=False, obs
     try:
         for name, (req, rows) in jobs.items():
             progress = (lambda loss, owner=name: record_commit(owner, loss)) if observe_planner else losses[name].append
-            trainer.admit(name, req, rows, scratch / f"{name}.tar", progress)
+            trainer.admit(name, req, rows, scratch / f"{name}.tar", progress, tier=getattr(req, "tier", "batch"))
         if observe_planner:
             trainer._plan = measured_plan
         if profile:

@@ -377,6 +377,30 @@ def test_fast_step_priority_commits_complete_steps_and_rotates_batch_owners(tmp_
         close(outcomes[1][name], expected, atol=0, rtol=0)
 
 
+def test_fast_width_guard_keeps_rotation_and_logical_step_denominators(tmp_path):
+    def example(size):
+        return EncodedExample((1,) * size, (-100,) * (size - 1) + (1,))
+
+    for enabled in (False, True):
+        trainer = SharedTrainer(tmp_path, CPU, 0, base=tiny_base(), actual_lengths=True,
+                                token_budget=80, fast_width_guard=enabled)
+        request = job(4, {"q_proj", "v_proj"}, batch=2)
+        contexts = {}
+        for name, tier, size in (("fast", "fast", 12), ("batch", "batch", 40), ("compatible", "batch", 14)):
+            contexts[name] = trainer.admit(name, request, (example(size),) * 4,
+                                           tmp_path / f"{name}-{enabled}.tar", lambda _: None, tier=tier)
+        first = trainer._plan()
+        assert first[0].assignment == "fast"
+        owners = {row.assignment for row in first}
+        if enabled:
+            assert owners == {"fast", "compatible"}
+        else:
+            assert "batch" in owners
+        assert trainer._plan()[0].assignment == "batch"
+        assert all(ctx.step.cursor == 0 and ctx.step.denominator == 2 for ctx in contexts.values())
+        assert {done.assignment: done.steps for done in finish(trainer)} == dict.fromkeys(contexts, 2)
+
+
 @pytest.mark.parametrize("third_rank", [4, 8])
 def test_split_and_grouped_routing_keep_independent_gradients_and_updates(tmp_path, third_rank):
     base = tiny_base()

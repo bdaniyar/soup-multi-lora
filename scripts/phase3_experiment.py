@@ -161,7 +161,7 @@ def train_shared(base, snapshot_path, jobs, initial, scratch, tag, pad, device, 
     try:
         for name, (job, rows) in jobs.items():
             paths[name] = scratch / f"{tag}-{name}.tar"
-            ctx = trainer.admit(name, job, rows, paths[name], losses[name].append)
+            ctx = trainer.admit(name, job, rows, paths[name], losses[name].append, tier=getattr(job, "tier", "batch"))
             if initial is not None:
                 ctx.adapter.load_weights(initial[name])
         jobs_done = {}
