@@ -3166,5 +3166,99 @@
     },
     "measurement": null,
     "decision": "Not promoted. GPU A/B and all service gates are required before considering it for a full official stand."
+  },
+  "full_official_v11": {
+    "status": "complete_official_score_below_threshold_graceful_shutdown_failed",
+    "candidate_commit": "583dae369915af5d5dbd0a957d09ccc25127f491",
+    "kaggle_notebook_version": 11,
+    "official_score": 1.174,
+    "pass_threshold": 1.2,
+    "score_gates": {
+      "api": true,
+      "quality": true,
+      "isolation": true,
+      "all_four_scenarios": true
+    },
+    "ratios": {
+      "steady": 1.1389,
+      "burst": 1.3525,
+      "hetero": 1.0125,
+      "tiny": 1.218
+    },
+    "scenario_summary": {
+      "steady": {
+        "jobs": "40/40",
+        "in_sla": "39/40",
+        "fast_on_time": "12/13",
+        "batch_on_time": "27/27",
+        "makespan_seconds": 338.4
+      },
+      "burst": {
+        "jobs": "56/56",
+        "in_sla": "43/56",
+        "fast_on_time": "6/6",
+        "batch_on_time": "37/50",
+        "makespan_seconds": 498.2
+      },
+      "hetero": {
+        "jobs": "30/30",
+        "in_sla": "28/30",
+        "fast_on_time": "7/9",
+        "batch_on_time": "21/21",
+        "makespan_seconds": 387.3
+      },
+      "tiny": {
+        "jobs": "60/60",
+        "in_sla": "60/60",
+        "fast_on_time": "12/12",
+        "batch_on_time": "48/48",
+        "makespan_seconds": 292.9
+      }
+    },
+    "quality_api_isolation": "pass",
+    "total_adapters_delivered": 198,
+    "shutdown": {
+      "stop_acknowledged": [
+        false,
+        false
+      ],
+      "exit_codes": [
+        -15,
+        -15
+      ],
+      "worker_pids_absent_after_wrapper": true,
+      "post_shutdown_memory_mib": [
+        0,
+        0
+      ],
+      "gpu_processes_after": [],
+      "cause": "The service allowed 15 seconds for worker shutdown while unchanged official run_st.sh escalates after 5 seconds."
+    },
+    "evidence": {
+      "official_zip_sha256": "e87d1484700e85c72bae4f9e99d7f82e52c1faa5ca71f48f03537a2e82e2cbec",
+      "setup_zip_sha256": "c02b35c0af6921cad22aeb15f49c500b09c7810f1da51a4faa5bc93270753796",
+      "verified_source_files": 19,
+      "verified_kit_files": 11,
+      "crc_and_local_verifier_passed": true,
+      "directory": ".local/phase43/cli-evidence/phase43-official-per-worker-v11"
+    },
+    "notebook_elapsed_seconds": 2204.282839,
+    "official_wrapper_seconds": 2174.320433138,
+    "gpu_session_approx_two_gpu_hours": 1.2246,
+    "current_branch_candidate": "ce1877692edaeea8b216a6157d8264bc4f9265c1"
+  },
+  "shutdown_budget_fix": {
+    "status": "local_regression_pass_t4_verification_pending",
+    "implementation_commit": "ce1877692edaeea8b216a6157d8264bc4f9265c1",
+    "previous_grace_seconds": 15,
+    "official_harness_sigterm_escalation_seconds": 5,
+    "new_grace_seconds": 3.5,
+    "local_regression": {
+      "passed": 73,
+      "cuda_skipped": 2,
+      "warnings": 1
+    },
+    "specific_shutdown_test": "passed; two fake workers acknowledge Stop and exit 0 in under 5 seconds",
+    "gpu_verification": null
   }
 }

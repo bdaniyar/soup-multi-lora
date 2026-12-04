@@ -304,10 +304,18 @@
     "execution_method": "Kaggle CLI private saved version; interactive Jupyter host unavailable",
     "gpu_resources_released": true,
     "next_candidate": {
-      "local_cpu_qualified_commit": "54a346a",
+      "implementation_commit_fast_slack": "2068644654125cff44ecffd0be6035a4410d086d",
+      "current_branch_commit": "ce1877692edaeea8b216a6157d8264bc4f9265c1",
       "fast_slack_flag": "--fast-slack-admission",
-      "fast_slack_gpu_status": "pending",
-      "shutdown_fix": "uncommitted local dispatcher shutdown_grace=3.5; local regression passes, T4 verification pending"
+      "fast_slack_default_enabled": false,
+      "shutdown_grace_seconds": 3.5,
+      "local_regression": {
+        "passed": 73,
+        "cuda_skipped": 2,
+        "warnings": 1
+      },
+      "gpu_ab_status": "pending",
+      "next_step": "Run a paired Hetero/Burst T4 diagnostic with fast-slack off/on, then a complete official stand only if the treatment is promising."
     }
   },
   "original_cancelled_attempt": {
