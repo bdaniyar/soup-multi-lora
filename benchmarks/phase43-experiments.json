@@ -2334,6 +2334,24 @@
       "Not measured on T4.",
       "No performance or official-score claim.",
       "Must pass unchanged GPU numerical, quality, API, delivery and isolation gates before promotion."
-    ]
+    ],
+    "prepared_diagnostic": {
+      "status": "prepared_locally_not_uploaded",
+      "candidate_commit": "6217f965a57bf99a283435b917a39653bce139b8",
+      "scenarios": [
+        "hetero",
+        "tiny"
+      ],
+      "flags": [
+        "--adaptive-fast-concurrency",
+        "--profile-progress"
+      ],
+      "notebook": ".local/phase43/soup-phase43-adaptive-fast-concurrency-hetero-tiny.ipynb",
+      "notebook_sha256": "d54b9cdb86b234b827e12d25fa44d6f1237d53ef8b41c3c63d68049113bee2e6",
+      "source_bundle_sha256": "f2c5ec1254445165cfc1250d56dedabbe77a0405251c2ad4784890cd3b06daf9",
+      "source_files_verified": 19,
+      "gpu_executed": false,
+      "reason_not_uploaded": "Version 6 grouped-autograd diagnostic remains queued; avoid duplicate GPU runs."
+    }
   }
 }
