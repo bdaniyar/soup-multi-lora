@@ -2415,11 +2415,16 @@
       "max_estimated_live_adapter_state_bytes": 805306368
     },
     "local_regression": {
-      "passed": 69,
+      "passed": 70,
       "cuda_skipped": 2,
       "warnings": 1,
       "warning": "Starlette httpx TestClient deprecation",
-      "extra_coverage": "Shared DualService capacity remains 3 by default and expands to 4 only when the opt-in fast flag is enabled."
+      "coverage": "Opt-in and guard boundaries plus spawned-worker integration dispatching four fast jobs on each GPU worker; stop acknowledgments verified.",
+      "fixture_failures_retained": [
+        "First integration attempt used seed 101, which intentionally crashes the existing fake worker; the same test initially checked Stop events before TestClient shutdown.",
+        "Second attempt used seed 202, which intentionally emits an invalid archive in the existing fake worker."
+      ],
+      "fixture_correction": "Use seeds 500–507 and assert Stop acknowledgments after TestClient exits. Production logic and assertions were unchanged."
     },
     "gpu_measurement": null,
     "scenario_result": null,
@@ -2452,7 +2457,7 @@
       "uploaded": true,
       "kaggle_notebook_version": 7,
       "pushed_at_utc": "2026-12-04T21:00:07Z",
-      "last_status_check_utc": "2026-12-04T21:01:19Z",
+      "last_status_check_utc": "2026-12-04T21:05:38Z",
       "execution_status": "KernelWorkerStatus.RUNNING"
     }
   }

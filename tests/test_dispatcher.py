@@ -401,3 +401,36 @@ def test_adaptive_fast_concurrency_expands_shared_worker_capacity_only_when_enab
     candidate = service(SharedOptions(capacity=3, adaptive_fast_concurrency=True))
     assert control.capacity == 3
     assert candidate.capacity == 4
+
+
+def test_adaptive_fast_concurrency_dispatches_four_fast_jobs_per_worker(tmp_path, payload, caplog):
+    caplog.set_level(logging.INFO, logger="soup_lora.events")
+    (tmp_path / "hold_ready").touch()
+    (tmp_path / "ready_0").touch()
+    (tmp_path / "ready_1").touch()
+    (tmp_path / "hold_delivery").touch()
+    model = tmp_path / "model"
+    model.mkdir()
+    (model / "config.json").write_text(json.dumps({
+        "hidden_size": 8, "intermediate_size": 16, "num_attention_heads": 2,
+        "head_dim": 4, "num_key_value_heads": 1, "num_hidden_layers": 2,
+    }))
+    options = SharedOptions(capacity=3, adaptive_fast_concurrency=True, adaptive_concurrency=False)
+    service = DualService(prepare, tmp_path / "artifacts", model, 0, ("0", "1"), shared=True,
+                          shared_options=options, worker_target=fake_worker)
+    with TestClient(create_service_app(service)) as client:
+        jobs = []
+        try:
+            until(lambda: client.get("/v1/stats").status_code == 200)
+            fast_payload = {**payload, "tier": "fast"}
+            jobs = [post(client, fast_payload, seed=500 + i) for i in range(8)]
+            until(lambda: len(events(caplog, "job_assigned")) == 8)
+            assigned = events(caplog, "job_assigned")
+            assert {slot: sum(row["worker"] == slot for row in assigned) for slot in (0, 1)} == {0: 4, 1: 4}
+            assert all(row["tier"] == "fast" for row in assigned)
+            assert all(status(client, job)["status"] in {"queued", "running"} for job in jobs)
+        finally:
+            (tmp_path / "release").touch()
+
+        until(lambda: all(status(client, job)["status"] == "done" for job in jobs))
+    until(lambda: len(events(caplog, "worker_stopped")) == 2)
