@@ -19,6 +19,18 @@ The Phase 4.1 connection check ran in a separate CPU draft while the saved T4 ×
 
 Phase 4.2 verified GPU execution from VS Code on the supported Kaggle Jupyter Server. The local notebook ran the Steady/Burst subset on two T4s. A second CPU-only kernel on the same server read the shared output directory and `nvidia-smi`. The ZIP was downloaded via Kaggle Output and verified before stopping the draft. [Phase 4.2 evidence](PHASE42_OPTIMIZATION.md#targeted-official-steady-and-burst-over-kaggle-jupyter)
 
+## Local notebook import
+
+Import workspace notebooks through Kaggle's native file picker. **Cmd+Shift+G** is unreliable here; do not use it and do not paste an absolute path.
+
+1. Open the correct private Kaggle notebook.
+2. Select **File → Import Notebook → Browse Files**.
+3. In the macOS file picker, select **Documents** in the sidebar. Open these folders one at a time, waiting for each directory listing before opening the next: `code_materials` → `events` → `intern_tasks` → `soup_multilora` → `soup-multi-lora` → `.local` → the phase folder.
+4. Select the notebook file and click **Open**. Complete the import in Kaggle.
+5. Verify the notebook title, embedded source commit, scenario selection, and service flags against the prepared experiment before starting a session. Then check the required accelerator, Internet setting, and official kit input.
+
+For the Phase 4.3 Burst diagnostic, the directory is `phase43` and the file is `soup-phase43-burst-backlog.ipynb`. If `.local` is not visible, press **Cmd+Shift+.** in the file picker to reveal hidden files and directories, then continue with individual folder clicks. For future phases, follow the same folder-by-folder navigation and change only the phase directory and notebook filename.
+
 1. In a private development notebook, set the required GPU, Internet and competition input. Start one draft session. Open **Run → Kaggle Jupyter Server** and copy the **VS Code Compatible URL** directly into **Select Kernel → Select Another Kernel → Existing Jupyter Server** in the local notebook. Use the connection URL only in the client connection prompt. Keep it out of cells, chat, logs, shell arguments and Git.
 2. Verify the kernel before training. From VS Code run `nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader` in a short Jupyter cell and confirm two Tesla T4s plus write access to `/kaggle/working`. Use a pinned development notebook and check its source manifest, model revision and attached kit. Run the chosen benchmark once.
 3. Reuse the runtime and checked assets for sequential development probes when possible. Use independent source, scratch and output paths. For a complete official evaluation, keep the official wrapper, seed, reference, cold service readiness and fresh output directory. A reused development cache can support comparisons with documented warm assets.
