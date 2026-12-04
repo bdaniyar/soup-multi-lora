@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from soup_lora.archive import ADAPTER_FILES, publish_archive
 from soup_lora.data import EncodedExample
-from soup_lora.dispatcher import DualService, Task, WaitingJobs, training_cost
+from soup_lora.dispatcher import DualService, Task, WaitingJobs, _adaptive_fourth_context_fits, training_cost
 from soup_lora.schema import JobRequest, JobStatus
 from soup_lora.service import Job, Work, create_service_app
 from soup_lora.worker import Assign, BootFailed, Completed, Ready, Started, Step, Stop, Stopping, WorkerEvent
@@ -343,3 +343,43 @@ def test_cost_estimate_includes_optimizer_steps_activation_width_and_adapter_sha
     assert training_cost([192] * 32, 8, 1, 8, 2, 2048)[0] > control[0]
     assert training_cost(lengths, 8, 1, 32, 7, 2048)[0] > control[0]
     assert training_cost(lengths, 8, 2, 8, 2, 2048) == (2 * control[0], control[1])
+
+
+def test_adaptive_fourth_fast_context_is_opt_in_shape_and_memory_guarded(payload):
+    def task(name, tier="fast", rank=8, longest=128, typical=96, size=64 * 2**20):
+        request = JobRequest.model_validate({
+            **payload, "job_id": name, "tier": tier,
+            "lora": {**payload["lora"], "r": rank, "alpha": 2 * rank},
+        })
+        state = JobStatus(status="queued", done_steps=0, total_steps=4, loss=None, done_at=None)
+        work = Work(Job(name, b"token", Path("staged"), state), request, ())
+        return Task(work, adapter_bytes=size, typical_length=typical, longest_row=longest)
+
+    residents = [task(f"fast-{i}") for i in range(3)]
+    candidate = task("fast-3")
+    bytes_in_use = sum(item.adapter_bytes for item in residents)
+    assert not _adaptive_fourth_context_fits(residents, candidate, bytes_in_use,
+                                             allow_batch=False, allow_fast=False)
+    assert _adaptive_fourth_context_fits(residents, candidate, bytes_in_use,
+                                         allow_batch=False, allow_fast=True)
+
+    for invalid in (task("batch", tier="batch"), task("wide", rank=32),
+                    task("long", longest=257), task("typical-long", typical=129)):
+        assert not _adaptive_fourth_context_fits([*residents[:2], invalid], candidate,
+                                                 bytes_in_use, allow_batch=False, allow_fast=True)
+    assert not _adaptive_fourth_context_fits(residents, task("oversize", size=64 * 2**20),
+                                             768 * 2**20, allow_batch=False, allow_fast=True)
+
+
+def test_adaptive_fourth_batch_guard_is_unchanged(payload):
+    def task(name):
+        request = JobRequest.model_validate({**payload, "job_id": name, "tier": "batch"})
+        state = JobStatus(status="queued", done_steps=0, total_steps=4, loss=None, done_at=None)
+        return Task(Work(Job(name, b"token", Path("staged"), state), request, ()),
+                    adapter_bytes=32 * 2**20, typical_length=96, longest_row=128)
+
+    residents = [task(f"batch-{i}") for i in range(3)]
+    candidate = task("batch-3")
+    bytes_in_use = sum(item.adapter_bytes for item in residents)
+    assert _adaptive_fourth_context_fits(residents, candidate, bytes_in_use,
+                                         allow_batch=True, allow_fast=False)

@@ -36,6 +36,23 @@ class Task:
     longest_row: int = 0
 
 
+def _adaptive_fourth_context_fits(
+    residents: list[Task], task: Task, bytes_in_use: int, *, allow_batch: bool, allow_fast: bool,
+) -> bool:
+    """Keep fourth-context admission narrow and within the measured small-state budget."""
+    if bytes_in_use + task.adapter_bytes > 768 * 2**20:
+        return False
+    contexts = (*residents, task)
+
+    def short_low_rank(context: Task, tier: str) -> bool:
+        request = context.work.request
+        return (request.tier == tier and request.lora.r <= 16
+                and context.longest_row <= 256 and context.typical_length <= 128)
+
+    return ((allow_batch and all(short_low_rank(context, "batch") for context in contexts))
+            or (allow_fast and all(short_low_rank(context, "fast") for context in contexts)))
+
+
 def training_cost(lengths: list[int], batch: int, epochs: int, rank: int, targets: int, token_budget: int):
     typical = lengths[3 * (len(lengths) - 1) // 4]
     padded = max(sum(lengths), typical * len(lengths))
@@ -151,7 +168,7 @@ class DualService(RegistryService):
         self.pad_id = pad_id
         self.audit = audit
         self.capacity = shared_options.capacity if shared else 1
-        if shared and shared_options.adaptive_concurrency:
+        if shared and (shared_options.adaptive_concurrency or shared_options.adaptive_fast_concurrency):
             self.capacity = max(4, self.capacity)
         self.shared_options = shared_options
         self.estimate_work = shared_options.cost_admission or shared_options.backlog_admission
@@ -186,7 +203,8 @@ class DualService(RegistryService):
         )
         units = sum(len(row.input_ids) for row in work.rows) * work.request.train.epochs
         task = Task(work, tokens=units, adapter_bytes=adapter_bytes)
-        if self.estimate_work or self.shared_options.adaptive_concurrency:
+        if (self.estimate_work or self.shared_options.adaptive_concurrency
+                or self.shared_options.adaptive_fast_concurrency):
             lengths = sorted(len(row.input_ids) for row in work.rows)
             train, lora = work.request.train, work.request.lora
             task.estimated_cost, task.typical_length = training_cost(
@@ -337,7 +355,8 @@ class DualService(RegistryService):
         if all(slot.process is None and slot.generation >= self.max_generations for slot in self.slots):
             self._fail_waiting("no GPU worker available")
         if (self.shared_options.balanced_admission or self.estimate_work
-                or self.shared_options.adaptive_concurrency) and self.capacity > 1:
+                or self.shared_options.adaptive_concurrency or self.shared_options.adaptive_fast_concurrency) \
+                and self.capacity > 1:
             self._dispatch_balanced()
             return
         for slot in self.slots:
@@ -359,11 +378,14 @@ class DualService(RegistryService):
 
         def fits(task):
             # FP32 weights, gradients and both AdamW moments.
-            if self.shared_options.adaptive_concurrency and len(residents) >= 3:
-                return (task.work.request.tier == "batch"
-                        and all(r.work.request.tier == "batch" and r.work.request.lora.r <= 16
-                                and r.longest_row <= 256 and r.typical_length <= 128 for r in (*residents, task))
-                        and bytes_in_use + task.adapter_bytes <= 768 * 2**20)
+            if len(residents) >= 3 and (
+                self.shared_options.adaptive_concurrency or self.shared_options.adaptive_fast_concurrency
+            ):
+                return _adaptive_fourth_context_fits(
+                    residents, task, bytes_in_use,
+                    allow_batch=self.shared_options.adaptive_concurrency,
+                    allow_fast=self.shared_options.adaptive_fast_concurrency,
+                )
             return not slot.active or bytes_in_use + task.adapter_bytes <= 1536 * 2**20
 
         def key(task):

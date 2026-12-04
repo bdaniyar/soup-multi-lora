@@ -47,6 +47,8 @@ def parse_arguments(argv=None):
                            help="prefer compatible batch work with gradual queue aging")
     parser.add_argument("--adaptive-concurrency", action=argparse.BooleanOptionalAction, default=True,
                         help="permit four short, low-rank batch contexts on a worker within the adapter memory bound")
+    parser.add_argument("--adaptive-fast-concurrency", action="store_true",
+                        help="permit a fourth context only when all four are short, low-rank fast jobs")
     parser.add_argument("--prioritize-steps", action="store_true", help="favor fast logical steps with bounded batch aging")
     parser.add_argument("--grouped-lora", action=argparse.BooleanOptionalAction, default=True,
                         help="batch equal-rank and equal-row-count adapter projections")
@@ -111,6 +113,7 @@ def main() -> None:
             balanced_admission=args.balanced_admission, prioritize_steps=args.prioritize_steps,
             cost_admission=args.cost_admission, backlog_admission=args.backlog_admission,
             adaptive_concurrency=args.adaptive_concurrency,
+            adaptive_fast_concurrency=args.adaptive_fast_concurrency,
             grouped_lora=args.grouped_lora, foreach_unscale=args.foreach_unscale,
             grouped_autograd=args.grouped_autograd,
             contiguous_lora=args.contiguous_lora,

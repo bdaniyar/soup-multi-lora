@@ -25,6 +25,7 @@ class SharedOptions:
     cost_admission: bool = False
     backlog_admission: bool = False
     adaptive_concurrency: bool = False
+    adaptive_fast_concurrency: bool = False
     prioritize_steps: bool = False
     grouped_lora: bool = False
     contiguous_lora: bool = False

@@ -2300,8 +2300,40 @@
       "reason_not_started": "Version 5 was CANCEL_ACKNOWLEDGED before the version 6 push; no concurrent run was created",
       "kaggle_notebook_version": 6,
       "pushed_at_utc": "2026-12-04T15:15:10Z",
-      "execution_status": "KernelWorkerStatus.QUEUED"
+      "execution_status": "KernelWorkerStatus.QUEUED",
+      "kernel_slug": "dnaiyarbbb/notebookcbbadef08a",
+      "last_status_check_utc": "2026-12-04T15:33:22Z",
+      "queue_age_seconds_at_last_check": 1092
     },
     "docs": "https://docs.pytorch.org/docs/2.11/notes/extending.html"
+  },
+  "adaptive_fast_concurrency": {
+    "status": "local_cpu_verified_pending_gpu",
+    "based_on_commit": "1a812067eac23985ed37e86c2cfea1aaf647b76f",
+    "cli_flag": "--adaptive-fast-concurrency",
+    "default_enabled": false,
+    "hypothesis": "Allow a fourth concurrent context only for homogeneous short low-rank fast-tier work, reducing Hetero/Tiny fast latency without changing training math.",
+    "admission_bounds": {
+      "all_contexts_tier": "fast",
+      "context_count": 4,
+      "max_rank": 16,
+      "max_longest_row_tokens": 256,
+      "max_typical_length_tokens": 128,
+      "max_estimated_live_adapter_state_bytes": 805306368
+    },
+    "local_regression": {
+      "passed": 68,
+      "cuda_skipped": 2,
+      "warnings": 1,
+      "warning": "Starlette httpx TestClient deprecation"
+    },
+    "gpu_measurement": null,
+    "scenario_result": null,
+    "official_score": null,
+    "limitations": [
+      "Not measured on T4.",
+      "No performance or official-score claim.",
+      "Must pass unchanged GPU numerical, quality, API, delivery and isolation gates before promotion."
+    ]
   }
 }
