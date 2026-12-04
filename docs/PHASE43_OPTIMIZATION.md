@@ -121,7 +121,7 @@ The full CPU regression suite passed 69 tests, with two CUDA-only skips and one 
 
 A follow-up Hetero/Tiny diagnostic is prepared locally at `.local/phase43/soup-phase43-adaptive-fast-concurrency-hetero-tiny.ipynb`. It pins candidate `6217f965a57bf99a283435b917a39653bce139b8`, embeds a 19-file source ZIP with SHA-256 `f2c5ec1254445165cfc1250d56dedabbe77a0405251c2ad4784890cd3b06daf9`, and has notebook SHA-256 `d54b9cdb86b234b827e12d25fa44d6f1237d53ef8b41c3c63d68049113bee2e6`. All embedded files were verified against Git and the notebook selects `hetero,tiny` with `--adaptive-fast-concurrency --profile-progress`. It is intentionally not uploaded or run while version 6 is queued.
 
-For CLI staging, the prepared notebook is also copied into `.local/kaggle-cli/phase43-adaptive-fast-concurrency/` with private visibility, GPU, Internet and the competition input configured in `kernel-metadata.json`. The staged notebook matches the prepared notebook SHA. This directory has not been pushed; upload only after v6 is terminal and its evidence is saved.
+For CLI staging, the prepared notebook was copied into `.local/kaggle-cli/phase43-adaptive-fast-concurrency/` with private visibility, GPU, Internet and the competition input configured in `kernel-metadata.json`. After version 6 completed and its evidence was saved, this notebook was pushed as private version 7. It was `RUNNING` at 2026-12-05 02:01 Almaty time; results remain pending. The source commit, source-bundle and notebook hashes are recorded in the experiment JSON.
 
 ### Grouped-autograd T4 result (private notebook version 6)
 

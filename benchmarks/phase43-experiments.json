@@ -2302,7 +2302,7 @@
       "pushed_at_utc": "2026-12-04T15:15:10Z",
       "execution_status": "KernelWorkerStatus.COMPLETE",
       "kernel_slug": "dnaiyarbbb/notebookcbbadef08a",
-      "last_status_check_utc": "2026-12-04T15:41:43Z",
+      "last_status_check_utc": "2026-12-04T20:55:24Z",
       "queue_age_seconds_at_last_check": 1593,
       "started_utc": "2026-12-04T17:14:11.726328Z",
       "completed_utc": "2026-12-04T17:18:09.932593Z",
@@ -2430,7 +2430,7 @@
       "Must pass unchanged GPU numerical, quality, API, delivery and isolation gates before promotion."
     ],
     "prepared_diagnostic": {
-      "status": "prepared_locally_not_uploaded",
+      "status": "uploaded_version_7_running",
       "candidate_commit": "6217f965a57bf99a283435b917a39653bce139b8",
       "scenarios": [
         "hetero",
@@ -2449,7 +2449,11 @@
       "cli_directory": ".local/kaggle-cli/phase43-adaptive-fast-concurrency",
       "kernel_metadata_path": ".local/kaggle-cli/phase43-adaptive-fast-concurrency/kernel-metadata.json",
       "kernel_metadata_sha256": "66256518fe6b797899fa2c726b4d7f5f6beaa8c66887c859780b68672941e297",
-      "uploaded": false
+      "uploaded": true,
+      "kaggle_notebook_version": 7,
+      "pushed_at_utc": "2026-12-04T21:00:07Z",
+      "last_status_check_utc": "2026-12-04T21:01:19Z",
+      "execution_status": "KernelWorkerStatus.RUNNING"
     }
   }
 }
