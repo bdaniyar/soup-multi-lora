@@ -2421,10 +2421,11 @@
       "warning": "Starlette httpx TestClient deprecation",
       "coverage": "Opt-in and guard boundaries plus spawned-worker integration dispatching four fast jobs on each GPU worker; stop acknowledgments verified.",
       "fixture_failures_retained": [
-        "First integration attempt used seed 101, which intentionally crashes the existing fake worker; the same test initially checked Stop events before TestClient shutdown.",
-        "Second attempt used seed 202, which intentionally emits an invalid archive in the existing fake worker."
+        "First integration attempt used seed 101, which intentionally crashes the existing fake worker; it also initially checked Stop events before TestClient shutdown.",
+        "Second attempt used seed 202, which intentionally emits an invalid archive in the existing fake worker.",
+        "A later predicate attempt referenced its local result before assignment; replaced the expression with a helper function."
       ],
-      "fixture_correction": "Use seeds 500–507 and assert Stop acknowledgments after TestClient exits. Production logic and assertions were unchanged."
+      "fixture_correction": "Use neutral seeds 500–507 and assert both Stop acknowledgments and exit_code 0 after TestClient exits. Production logic and all assertions remain intact."
     },
     "gpu_measurement": null,
     "scenario_result": null,
@@ -2457,7 +2458,7 @@
       "uploaded": true,
       "kaggle_notebook_version": 7,
       "pushed_at_utc": "2026-12-04T21:00:07Z",
-      "last_status_check_utc": "2026-12-04T21:05:38Z",
+      "last_status_check_utc": "2026-12-04T21:07:03Z",
       "execution_status": "KernelWorkerStatus.RUNNING"
     }
   }

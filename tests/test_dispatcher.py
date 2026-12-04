@@ -433,4 +433,9 @@ def test_adaptive_fast_concurrency_dispatches_four_fast_jobs_per_worker(tmp_path
             (tmp_path / "release").touch()
 
         until(lambda: all(status(client, job)["status"] == "done" for job in jobs))
-    until(lambda: len(events(caplog, "worker_stopped")) == 2)
+    def stopped_workers():
+        rows = events(caplog, "worker_stopped")
+        return rows if len(rows) == 2 else None
+
+    stopped = until(stopped_workers)
+    assert all(row["exit_code"] == 0 and row["stop_acknowledged"] for row in stopped)
