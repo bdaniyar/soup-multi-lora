@@ -19,6 +19,8 @@ uv run --locked pytest -q
 
 On Kaggle, start the shared-training backend with `bash run.sh`. It downloads the pinned base once and serves on `127.0.0.1:8000`. Readiness requires both GPU workers. Use `bash run.sh --sequential-workers` for the dual-GPU sequential control or `bash run.sh --device cuda:0` for the single-device PEFT reference.
 
+The Phase 4.3 candidate enables gradual backlog admission; `--no-backlog-admission` restores the prior admission control. `--cost-admission` selects the separate cost policy. Width guard and fast rows first remain disabled because their CUDA cross-layout numerical checks failed. The highest fully evaluated official score remains 1.0506. [Phase 4.3 evidence](docs/PHASE43_OPTIMIZATION.md)
+
 ## Kaggle development experiments
 
 1. Run `uv run --locked python -m scripts.make_phase3_notebook --commit HEAD` from the repo root. The notebook verifies the source ZIP and each individual file SHA-256.

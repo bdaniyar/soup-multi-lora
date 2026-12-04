@@ -89,7 +89,7 @@ def run(snapshot, output, scratch, *, backlog=False):
     report = {"arrivals_seconds": arrivals, "runs": []}
     variants = ("control", "backlog") if backlog else ("control", "cost", "cost", "control")
     for index, variant in enumerate(variants):
-        flags = () if variant == "control" else (f"--{variant}-admission",)
+        flags = ("--no-backlog-admission",) if variant == "control" else (f"--{variant}-admission",)
         run_output, run_scratch = output / f"{index}-{variant}", scratch / str(index)
         run_output.mkdir()
         run_scratch.mkdir()

@@ -14,7 +14,7 @@ from .service import create_app, create_service_app
 from .telemetry import event
 
 
-def main() -> None:
+def parse_arguments(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-path", type=Path, required=True)
     parser.add_argument("--artifacts", type=Path, default=Path(".local/adapters"))
@@ -43,7 +43,7 @@ def main() -> None:
     admission = parser.add_mutually_exclusive_group()
     admission.add_argument("--cost-admission", action="store_true",
                            help="estimate remaining work from submitted shapes and observed worker speed")
-    admission.add_argument("--backlog-admission", action="store_true",
+    admission.add_argument("--backlog-admission", action=argparse.BooleanOptionalAction, default=None,
                            help="prefer compatible batch work with gradual queue aging")
     parser.add_argument("--adaptive-concurrency", action=argparse.BooleanOptionalAction, default=True,
                         help="permit four short, low-rank batch contexts on a worker within the adapter memory bound")
@@ -70,7 +70,14 @@ def main() -> None:
     parser.add_argument("--profile-batches", action="store_true", help="emit shared batch telemetry without frozen-weight hashing")
     parser.add_argument("--profile-progress", action="store_true", help="emit per-step timing for deadline diagnostics")
     parser.add_argument("--audit", action="store_true", help="measure timing and frozen weight digests")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.backlog_admission is None:
+        args.backlog_admission = not args.cost_admission
+    return args
+
+
+def main() -> None:
+    args = parse_arguments()
     logging.basicConfig(level=logging.INFO)
 
     start = perf_counter()

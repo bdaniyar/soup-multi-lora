@@ -87,6 +87,16 @@ The local suite passed 62 tests with two CUDA-only skips and one existing Starle
 
 ## Official evaluation
 
+### CUDA qualification failure retained
+
+The paired experiment at `de47b9042e4529f2a494e96ea026ae77d313a255` completed on both T4s, with both worker exit codes 0 and 78 finite standard PEFT reloads. On the long fast fixture, fast rows first reduced last-fast-commit time from 7.22/7.24 s to 4.80/4.82 s, while total useful throughput changed by +1.46%/−0.56%. On the short fixture, width guard reached 4.65/4.73 s against 5.95/6.28 s; adding fast rows first reached 4.76/4.79 s. These timing gains do not qualify either feature for release.
+
+Both width guard and fast rows first failed the unchanged cross-layout numerical limits on both GPUs. Maximum raw/clipped gradient relative errors were 34.57%/35.06%, maximum weight difference 0.001288 and maximum AdamW moment relative error 15.91%. Same-seed repeats and same-layout neighbor interventions were exact. The fixture labelled matched-layout also changed physical layout and therefore failed its layout assertion; no tolerance was changed to accept it. Further work must correct that fixture and independently resolve or reject the cross-layout discrepancy.
+
+The final compute archive SHA-256 is `7e69c6a9294a5dd2c3ca8bfdb1c217f8df09c1369ef262ce0aacf30e45bafe2b`. A separate release-only cell checked the existing child PIDs and GPUs after the experiment: both children exited 0, their PIDs were absent, GPU compute-process lists were empty, and both devices used 0 MiB. Its archive SHA-256 is `78877e05bc6c8e491d8a546dacfb40fdb85250e230d8945e1eab23cf078a0a11`. Both archives passed CRC; all 28 source manifest entries matched Git. Evidence is saved in `~/Downloads` and `.local/phase43/cli-evidence/fast-rows-interactive`. Setup/compute/release stage codes were 0; the numerical qualification flags were false. The draft was stopped after evidence verification: Draft Session off, interactive event Cancelled, 0 Active Events, 16 minutes displayed uptime. Remaining quota was 15.29 h.
+
+The next full-stand candidate selects the measured backlog admission and retains the previous computation path. Width guard, fast rows first and shape look-ahead remain disabled. A CLI regression checks default policy selection, the prior control override, mutually exclusive cost admission and the disabled unqualified options. The local suite passed 63 tests with two CUDA-only skips and one existing warning before the full run.
+
 Select a candidate after the paired GPU test, the long-backlog comparison and the official scenario subsets. [Experiment record](../benchmarks/phase43-experiments.json) · [Full official result record](../benchmarks/phase43-official.json)
 
 Use the participant's updated December 5 deadline at 21:00 Almaty time. The Phase 4.2 wrapper took just over 38 minutes. Leave GPU quota for the clean final Save & Run All and a possible rerun, plus calendar time for the queue, output verification and the Writeup. Preserve the highest verified candidate while iterating on targeted measurements.

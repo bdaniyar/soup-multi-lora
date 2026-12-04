@@ -1,0 +1,20 @@
+from pathlib import Path
+
+import pytest
+
+from soup_lora.__main__ import parse_arguments
+
+
+def test_candidate_admission_defaults_and_control_overrides():
+    required = ["--model-path", "unused-local-model"]
+    default = parse_arguments(required)
+    assert default.model_path == Path("unused-local-model")
+    assert default.backlog_admission and not default.cost_admission
+    assert not default.fast_width_guard and not default.fast_rows_first
+    assert not default.shape_lookahead
+    control = parse_arguments([*required, "--no-backlog-admission"])
+    assert not control.backlog_admission and not control.cost_admission
+    cost = parse_arguments([*required, "--cost-admission"])
+    assert cost.cost_admission and not cost.backlog_admission
+    with pytest.raises(SystemExit):
+        parse_arguments([*required, "--cost-admission", "--backlog-admission"])
