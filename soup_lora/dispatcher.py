@@ -566,6 +566,7 @@ class DualService(RegistryService):
         process = slot.process
         slot.is_ready = False
         if process.is_alive():
+            # CUDA workers ignore SIGTERM (defer_group_termination); SIGKILL follows.
             process.terminate()
             process.join(0.25)
             if process.is_alive():

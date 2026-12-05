@@ -1,5 +1,6 @@
 import json
 import os
+import signal
 import traceback
 from dataclasses import asdict, dataclass, field
 from multiprocessing.connection import Connection
@@ -201,7 +202,20 @@ def shared_loop(trainer, pipe, send, digest, capacity):
                 send(Failed(result.assignment, result.reason))
 
 
+def defer_group_termination() -> None:
+    """Leave a process-group SIGTERM to the coordinator's acknowledged Stop.
+
+    The official wrapper starts `run.sh` with setsid, sends SIGTERM to the whole
+    process group and sends SIGKILL to the group 5 s later. Workers share that
+    group, so the default SIGTERM action killed them before the coordinator could
+    send Stop. The coordinator still stops them within its grace period. A closed
+    pipe or the group SIGKILL ends a worker if the coordinator cannot.
+    """
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+
+
 def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
+    defer_group_termination()
     entered = perf_counter()
     os.environ["CUDA_VISIBLE_DEVICES"] = config.visible
     os.environ["HF_HUB_OFFLINE"] = "1"

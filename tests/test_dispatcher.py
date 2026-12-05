@@ -2,12 +2,19 @@ import hashlib
 import json
 import logging
 import os
+import signal
+import socket
+import subprocess
+import sys
 import tarfile
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 from time import perf_counter, sleep
+from urllib.request import urlopen
 
+import pytest
+import torch
 from fastapi.testclient import TestClient
 
 from soup_lora.archive import ADAPTER_FILES, publish_archive
@@ -17,7 +24,10 @@ from soup_lora.dispatcher import (
 )
 from soup_lora.schema import JobRequest, JobStatus
 from soup_lora.service import Job, Work, create_service_app
-from soup_lora.worker import Assign, BootFailed, Completed, Ready, SharedOptions, Started, Step, Stop, Stopping, WorkerEvent
+from soup_lora.worker import (
+    Assign, BootFailed, Completed, Ready, SharedOptions, Started, Step, Stop, Stopping, WorkerConfig, WorkerEvent,
+    cuda_worker,
+)
 
 
 def fake_worker(config, pipe):
@@ -266,6 +276,91 @@ def test_slow_acknowledged_shutdown_exits_without_signals(tmp_path, caplog):
     stopped = events(caplog, "worker_stopped")
     assert len(stopped) == 2
     assert all(item["stop_acknowledged"] and item["exit_code"] == 0 for item in stopped)
+
+
+def stop_like_official_wrapper(tmp_path, *, defer):
+    """Start the fixture service with setsid and stop it like run_stand.sh does."""
+    if defer:
+        (tmp_path / "defer_sigterm").touch()
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(root), os.environ.get("PYTHONPATH", "")])}
+    log = tmp_path / "service.log"
+    with log.open("w") as output:
+        process = subprocess.Popen(
+            [sys.executable, str(Path(__file__).with_name("group_shutdown_service.py")), str(tmp_path), str(port)],
+            stdout=output, stderr=subprocess.STDOUT, env=env, start_new_session=True,
+        )
+    try:
+        def ready():
+            try:
+                with urlopen(f"http://127.0.0.1:{port}/v1/stats", timeout=1) as response:
+                    return response.status == 200
+            except OSError:
+                return False
+
+        until(ready, seconds=60)
+        signalled = perf_counter()
+        os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        exited = perf_counter() - signalled
+    finally:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
+    stopped = [json.loads(line.split("SOUP_EVENT ", 1)[1]) for line in log.read_text().splitlines()
+               if "SOUP_EVENT " in line]
+    # Uvicorn re-raises SIGTERM after its graceful shutdown, so the coordinator's own
+    # return code is -15 either way; the wrapper does not inspect it.
+    return [row for row in stopped if row["event"] == "worker_stopped"], exited
+
+
+def test_group_sigterm_keeps_acknowledged_worker_shutdown(tmp_path):
+    stopped, exited = stop_like_official_wrapper(tmp_path, defer=True)
+    assert exited < 5.0
+    assert [(row["index"], row["generation"]) for row in sorted(stopped, key=lambda r: r["index"])] == [(0, 1), (1, 1)]
+    assert all(row["stop_acknowledged"] and row["exit_code"] == 0 for row in stopped)
+
+
+def test_group_sigterm_without_deferral_kills_workers_before_stop(tmp_path):
+    # Negative control matching official v11: the original workers exited -15 without
+    # acknowledgment. The coordinator may replace them before its own shutdown starts.
+    stopped, _ = stop_like_official_wrapper(tmp_path, defer=False)
+    originals = [row for row in stopped if row["generation"] == 1]
+    assert len(originals) == 2
+    assert {row["exit_code"] for row in originals} == {-signal.SIGTERM}
+    assert not any(row["stop_acknowledged"] for row in originals)
+
+
+def test_cuda_worker_ignores_sigterm_before_loading(monkeypatch):
+    if torch.cuda.is_available():
+        pytest.skip("checks the CPU-only boot failure path")
+    sent = []
+
+    class Pipe:
+        def send(self, message):
+            sent.append(message)
+
+        def close(self):
+            pass
+
+    for name in ("CUDA_VISIBLE_DEVICES", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"):
+        monkeypatch.setenv(name, os.environ.get(name, ""))
+    previous = signal.getsignal(signal.SIGTERM)
+    try:
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        cuda_worker(WorkerConfig(0, 1, "0", Path("."), 0, False, 1, SharedOptions()), Pipe())
+        assert signal.getsignal(signal.SIGTERM) is signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+    assert isinstance(sent[0].payload, BootFailed)
 
 
 def test_fast_priority_bounded_with_fifo_per_tier(payload):

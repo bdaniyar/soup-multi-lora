@@ -310,7 +310,7 @@
       "fast_slack_default_enabled": false,
       "shutdown_grace_seconds": 3.5,
       "local_regression": {
-        "passed": 77,
+        "passed": 80,
         "cuda_skipped": 2,
         "warnings": 1
       },
@@ -349,13 +349,34 @@
         "pushed_utc": "2026-12-05T08:38:35Z",
         "purpose": "Verify the 3.5 s shutdown grace under the official 5 s SIGKILL and re-measure the default candidate",
         "status": "pushed"
-      }
+      },
+      "v15_expected_shutdown": "434dd9d lacks the SIGTERM deferral; group SIGTERM is expected to kill workers before Stop again unless the T4 run shows otherwise"
     },
     "kernel_renamed_to": {
       "kernel_ref": "dnaiyarbbb/phase43-prioritize-steps-pair-v13",
       "version": 11,
       "status_after_rename": "KernelWorkerStatus.COMPLETE",
       "reason": "The v13 push supplied a new title for dnaiyarbbb/notebookcbbadef08a; Kaggle renamed the kernel slug. The original notebook_url no longer resolves through the CLI."
+    },
+    "shutdown_root_cause_correction": {
+      "date": "2026-12-05",
+      "withdrawn": "Outer SIGKILL after 5 s arrived before the 15 s dispatcher grace finished",
+      "evidence": "Both workers exited -15 (SIGTERM), not -9 (SIGKILL); stop events at 2050.425 and 2050.527 s. run_stand.sh uses setsid and kill -TERM -- -$SVC, so the group SIGTERM reached the spawned CUDA workers directly and their default action killed them before Stop.",
+      "grace_3_5_s_addresses_root_cause": false,
+      "targeted_runner_limitation": "terminate() signals only the run.sh leader, so v12-v14 did not exercise group SIGTERM",
+      "fix": "CUDA workers ignore SIGTERM at entry (defer_group_termination); coordinator Stop/ack, closed pipe and group SIGKILL remain",
+      "local_verification": {
+        "test": "tests/test_dispatcher.py::test_group_sigterm_keeps_acknowledged_worker_shutdown",
+        "negative_control": "tests/test_dispatcher.py::test_group_sigterm_without_deferral_kills_workers_before_stop",
+        "with_fix": "both original workers stop_acknowledged true, exit 0, about 0.4 s after group SIGTERM",
+        "without_fix": "both original workers exit -15 without acknowledgment",
+        "regression": {
+          "passed": 80,
+          "cuda_skipped": 2,
+          "warnings": 1
+        }
+      },
+      "t4_official_wrapper_verified": false
     }
   },
   "original_cancelled_attempt": {
