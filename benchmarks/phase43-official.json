@@ -455,7 +455,7 @@
     "rule": "Brief §5.2: the jury takes the latest notebook version saved before the deadline and scores its /kaggle/working/solution on a hidden seed.",
     "v11_saved_version": {
       "kernel_ref": "dnaiyarbbb/phase43-prioritize-steps-pair-v13/11",
-      "url": "https://www.kaggle.com/code/dnaiyarbbb/phase43-prioritize-steps-pair-v13",
+      "url": "https://www.kaggle.com/code/dnaiyarbbb/phase43-prioritize-steps-pair-v13?scriptVersionId=378256229",
       "status": "KernelWorkerStatus.COMPLETE",
       "solution_output_present": true,
       "stand_out_output_present": true,
@@ -468,7 +468,9 @@
       "bundle_includes_license": true,
       "is_private": true,
       "score": 1.174,
-      "score_passed": false
+      "score_passed": false,
+      "script_version_id": 378256229,
+      "script_version_id_source": "output path prefix from kernels files; the same method gives 377240820 for the recorded Phase 4.1 URL, and the v11 path holds run 20261204T225100.282535Z"
     },
     "v11_attachable_as_evaluated_version": false,
     "blocker": "The kernel's latest saved version is 13, a paired diagnostic. Versions are append-only, and neither CLI 2.2.5 nor its kagglesdk exposes version pinning. kernels push creates and runs a new version. Visibility can be changed only in the Kaggle UI, and that would not change which version is evaluated.",

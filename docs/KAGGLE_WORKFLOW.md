@@ -13,7 +13,7 @@ The participant's updated submission deadline is **2026-12-05 at 21:00 Almaty ti
 
 **Submission readiness, checked 2026-12-05 16:30 Almaty.**
 
-- **The scored v11 run is not the latest version.** The 1.174 run is version 11 of `dnaiyarbbb/phase43-prioritize-steps-pair-v13`, and it is COMPLETE.
+- **The scored v11 run is not the latest version.** The 1.174 run is [version 11](https://www.kaggle.com/code/dnaiyarbbb/phase43-prioritize-steps-pair-v13?scriptVersionId=378256229) of `dnaiyarbbb/phase43-prioritize-steps-pair-v13`, and it is COMPLETE.
   - Its outputs hold `solution/` and `stand-out/`. Its `score.md` and `score.json` match the verified evidence archive byte for byte.
   - Its saved code embeds the 19-file `583dae3` bundle `6d9dde6c…`, including `LICENSE`.
   - The kernel's latest saved version is 13, a paired Hetero/Burst diagnostic. Its `solution/` is `2d36206` and it has no `/kaggle/working/stand-out`.
