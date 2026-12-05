@@ -519,18 +519,28 @@
     },
     "writeup_draft": "docs/WRITEUP_DRAFT.md",
     "published": false,
-    "submitted": false,
+    "submitted": true,
     "kaggle_writeup_draft": {
       "url": "https://www.kaggle.com/competitions/soup-backend-multi-lora/writeups/new-writeup-1796475215993",
-      "checked_almaty": "2026-12-05 18:32",
-      "status": "Draft (In Progress), saved, not submitted",
+      "checked_almaty": "2026-12-05 18:36",
+      "status": "Submitted by the participant; editable until 2026-12-05 21:00 GMT+5",
       "title": "Soup Multi-LoRA: shared-batch multi-tenant LoRA training on two T4s",
       "subtitle": "Independent LoRA adapters trained in shared batches on one frozen Qwen3-0.6B per T4; open-seed score 1.0394 (threshold 1.20).",
       "body": "docs/WRITEUP_PHASE41_DRAFT.md without the top comment; Development process section left for the organizer's answer",
-      "project_link": "dnaiyarbbb/notebookb2e9336ce9 (private; Kaggle states submission makes it public when the competition ends)",
+      "project_link": "dnaiyarbbb/notebookb2e9336ce9 (private; Kaggle states it becomes public when the competition ends)",
       "card_image": ".local/submission/writeup-card-560x280.png",
-      "checklist": "4/5; Submission Tracks not selected (options: Main Track, Backend)",
-      "kaggle_deadline": "2026-12-05 21:00 GMT+5"
+      "checklist": "complete",
+      "kaggle_deadline": "2026-12-05 21:00 GMT+5",
+      "track": "Backend",
+      "writeup_license": "CC BY 4.0 (Kaggle writeup setting)",
+      "development_process_section": "empty"
+    },
+    "submitted_notebook": {
+      "kernel_ref": "dnaiyarbbb/notebookb2e9336ce9/1",
+      "latest_version_after_submit": 1,
+      "status": "KernelWorkerStatus.COMPLETE",
+      "score": 1.0394,
+      "score_passed": false
     }
   }
 }
