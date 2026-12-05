@@ -18,6 +18,8 @@ def parse_arguments(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-path", type=Path, required=True)
     parser.add_argument("--artifacts", type=Path, default=Path(".local/adapters"))
+    parser.add_argument("--prepare-workers", type=int, choices=(1, 2, 4), default=1,
+                        help="synchronously prepare request examples with private tokenizer copies")
     parser.add_argument("--device", help="use the Phase 1 single-device reference")
     parser.add_argument("--sequential-workers", action="store_true", help="use the Phase 2 dual-GPU reference")
     parser.add_argument("--supervised-head", action=argparse.BooleanOptionalAction, default=True,
@@ -92,8 +94,9 @@ def main() -> None:
     start = perf_counter()
     tokenizer = AutoTokenizer.from_pretrained(args.model_path, local_files_only=True)
     pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
-    prepare = PrepareExamples(tokenizer)
-    event("tokenizer_ready", seconds=perf_counter() - start, pid=os.getpid())
+    prepare = PrepareExamples(tokenizer, workers=args.prepare_workers)
+    event("tokenizer_ready", seconds=perf_counter() - start, pid=os.getpid(),
+          prepare_workers=args.prepare_workers, tokenizer_class=type(tokenizer).__name__)
 
     if args.device is None:
         from .dispatcher import DualService

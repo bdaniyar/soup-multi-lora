@@ -1,12 +1,13 @@
 import re
+from copy import deepcopy
 
 import pytest
 import torch
 from soup_cli.data.formats import format_to_messages
 from soup_cli.data.loss_mask import build_assistant_only_labels
 
-from soup_lora.data import InvalidExample, collate, encode_example
-from soup_lora.schema import Example
+from soup_lora.data import InvalidExample, PrepareExamples, collate, encode_example
+from soup_lora.schema import Example, JobRequest
 
 
 def test_pinned_qwen3_mask_includes_template_and_unicode(tokenizer):
@@ -49,3 +50,31 @@ def test_truncation_and_zero_targets(tokenizer):
     assert 0 < short.supervised_tokens < long.supervised_tokens
     with pytest.raises(InvalidExample):
         encode_example(tokenizer, Example(instruction=" long" * 300, output="Far away"), 128)
+
+
+def test_parallel_preparation_preserves_row_order_and_exact_tokens(tokenizer, payload):
+    job = JobRequest.model_validate(payload)
+    sequential = PrepareExamples(tokenizer, workers=1)
+    parallel = PrepareExamples(tokenizer, workers=4)
+    try:
+        expected = sequential(job)
+        actual = parallel(job)
+        assert actual == expected
+        assert len(actual) == len(job.examples)
+        assert [row.supervised_tokens for row in actual] == [row.supervised_tokens for row in expected]
+    finally:
+        parallel.close()
+
+
+def test_parallel_preparation_rejects_zero_targets_before_acceptance(tokenizer, payload):
+    body = deepcopy(payload)
+    body["train"]["max_len"] = 128
+    body["examples"] = [{"instruction": " long" * 300, "output": "Far away"}]
+    job = JobRequest.model_validate(body)
+    for workers in (1, 4):
+        prepare = PrepareExamples(tokenizer, workers=workers)
+        try:
+            with pytest.raises(InvalidExample):
+                prepare(job)
+        finally:
+            prepare.close()

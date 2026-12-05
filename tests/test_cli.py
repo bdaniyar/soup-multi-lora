@@ -9,6 +9,7 @@ def test_candidate_admission_defaults_and_control_overrides():
     required = ["--model-path", "unused-local-model"]
     default = parse_arguments(required)
     assert default.model_path == Path("unused-local-model")
+    assert default.prepare_workers == 1
     assert default.backlog_admission and not default.cost_admission
     assert not default.fast_width_guard and not default.fast_rows_first
     assert not default.grouped_autograd
@@ -18,6 +19,8 @@ def test_candidate_admission_defaults_and_control_overrides():
     assert not default.fast_slack_admission
     fast_capacity = parse_arguments([*required, "--adaptive-fast-concurrency"])
     assert fast_capacity.adaptive_fast_concurrency
+    parallel_prepare = parse_arguments([*required, "--prepare-workers", "4"])
+    assert parallel_prepare.prepare_workers == 4
     per_worker_reserve = parse_arguments([*required, "--per-worker-fast-reserve"])
     assert per_worker_reserve.per_worker_fast_reserve
     fast_slack = parse_arguments([*required, "--fast-slack-admission"])

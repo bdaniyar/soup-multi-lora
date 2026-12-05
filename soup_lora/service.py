@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from queue import Queue
 from threading import Lock, Thread
-from time import time
+from time import perf_counter, time
 from typing import Annotated
 
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from .data import EncodedExample, InvalidExample
 from .schema import AcceptedJob, JobRequest, JobStatus
+from .telemetry import event
 
 logger = logging.getLogger(__name__)
 Rows = tuple[EncodedExample, ...]
@@ -40,6 +41,7 @@ class Work:
     job: Job
     request: JobRequest
     rows: Rows
+    queued_at: float | None = None
 
 
 def _digest(token: str) -> bytes:
@@ -54,7 +56,14 @@ class RegistryService:
         self.lock = Lock()
 
     def submit(self, request: JobRequest) -> AcceptedJob:
-        rows = self.prepare(request)
+        prepare_started = perf_counter()
+        try:
+            rows = self.prepare(request)
+        except InvalidExample:
+            event("prepare_rejected", seconds=perf_counter() - prepare_started,
+                  examples=len(request.examples))
+            raise
+        prepare_seconds = perf_counter() - prepare_started
         if len(rows) != len(request.examples):
             raise RuntimeError("preparation lost submitted examples")
         token = secrets.token_urlsafe(32)
@@ -70,9 +79,12 @@ class RegistryService:
                 JobStatus(status="queued", done_steps=0, total_steps=total, loss=None, done_at=None),
             )
             self.jobs[job_id] = job
-            self.enqueue(Work(job, request, rows))
+            self.enqueue(Work(job, request, rows, perf_counter()))
         window = self.fast_window(request, rows) if request.tier == "fast" else 360
-        return AcceptedJob(job_id=job_id, token=token, tier=request.tier, deadline=time() + window)
+        deadline = time() + window
+        event("prepare_complete", job_id=job_id, seconds=prepare_seconds,
+              examples=len(rows), supervised_tokens=sum(row.supervised_tokens for row in rows))
+        return AcceptedJob(job_id=job_id, token=token, tier=request.tier, deadline=deadline)
 
     def fast_window(self, request: JobRequest, rows: Rows) -> float:
         return 60
@@ -154,7 +166,12 @@ def create_service_app(service: RegistryService) -> FastAPI:
         try:
             yield
         finally:
-            await asyncio.to_thread(service.stop)
+            try:
+                await asyncio.to_thread(service.stop)
+            finally:
+                close = getattr(service.prepare, "close", None)
+                if callable(close):
+                    await asyncio.to_thread(close)
 
     app = FastAPI(lifespan=lifespan)
 
@@ -164,10 +181,16 @@ def create_service_app(service: RegistryService) -> FastAPI:
 
     @app.post("/v1/jobs")
     def submit(request: JobRequest) -> AcceptedJob:
+        started = perf_counter()
         try:
-            return service.submit(request)
+            accepted = service.submit(request)
         except InvalidExample as exc:
+            event("api_post_timing", status_code=400, seconds=perf_counter() - started,
+                  examples=len(request.examples))
             raise HTTPException(400, "invalid job") from exc
+        event("api_post_timing", status_code=200, job_id=accepted.job_id,
+              seconds=perf_counter() - started, examples=len(request.examples))
+        return accepted
 
     @app.get("/v1/jobs/{job_id}")
     def status(job_id: str, authorization: Authorization = None) -> JobStatus:

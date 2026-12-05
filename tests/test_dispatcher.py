@@ -183,6 +183,10 @@ def test_spawned_workers_readiness_parallel_delivery_and_isolation(tmp_path, pay
         assert {a["worker"], b["worker"]} == {0, 1}
         assert max(a["training"]["started"], b["training"]["started"]) < min(a["training"]["finished"], b["training"]["finished"])
         assert all(event["steps"] == 4 and event["model_load_count"] == 1 for event in completed)
+        starts = events(caplog, "job_started")
+        assert len(starts) == 3
+        assert all(isinstance(row["queue_wait_seconds"], (int, float))
+                   and row["queue_wait_seconds"] >= 0 for row in starts)
 
     assert not service.supervisor.is_alive()
     stopped = events(caplog, "worker_stopped")

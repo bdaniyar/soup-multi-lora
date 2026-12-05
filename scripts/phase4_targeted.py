@@ -6,6 +6,7 @@ import os
 import signal
 import subprocess
 import sys
+from math import ceil
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
@@ -16,6 +17,17 @@ from urllib.request import urlopen
 from runner import events, sample_gpu
 from phase4_shutdown import shutdown_result
 import psutil
+
+
+def timing_summary(values):
+    if not values:
+        return {"count": 0, "p50_s": None, "p95_s": None, "max_s": None, "sum_s": 0.0}
+    ordered = sorted(values)
+    return {
+        "count": len(ordered), "p50_s": median(ordered),
+        "p95_s": ordered[max(0, ceil(0.95 * len(ordered)) - 1)],
+        "max_s": ordered[-1], "sum_s": sum(ordered),
+    }
 
 
 def wait_ready(proc):
@@ -78,17 +90,31 @@ def run(kit, solution, out, evidence, flags, scenarios):
     stopped = [event for event in record if event["event"] == "worker_stopped"]
     shutdown = shutdown_result(stopped, after, psutil.pid_exists)
     completion = {event["job_id"]: event["training"] for event in record if event["event"] == "job_completed"}
+    api_posts = {event["job_id"]: event for event in record
+                 if event["event"] == "api_post_timing" and event.get("status_code") == 200}
+    preparations = {event["job_id"]: event for event in record if event["event"] == "prepare_complete"}
+    starts = {event["job_id"]: event for event in record if event["event"] == "job_started"}
     ref = json.loads(reference.read_text())
     config = json.loads((kit / "contest.json").read_text())
     data = {}
     for scenario, selection in drive["scenarios"].items():
         data[scenario] = {"metrics": selection["metrics"], "quality": quality["by_scenario"][scenario]}
         timing = data[scenario]["tiers"] = {}
+        post_timing = data[scenario]["post_timing"] = {}
         for tier in ("fast", "batch"):
-            times, training, delays = [], [], []
+            times, training, delays, client_posts, handlers, preparations_s, queue_waits, acceptance_delays = (
+                [], [], [], [], [], [], [], [],
+            )
             on_time = 0
             selected = {key: job for key, job in selection["jobs"].items() if job["tier"] == tier}
             for key, job in selected.items():
+                if job.get("id") in api_posts:
+                    client_posts.append(job["post_s"])
+                    handlers.append(api_posts[job["id"]]["seconds"])
+                    preparations_s.append(preparations[job["id"]]["seconds"])
+                    acceptance_delays.append(job["submit_t"] + job["post_s"] - job["arrival_s"])
+                    if job["id"] in starts and starts[job["id"]].get("queue_wait_seconds") is not None:
+                        queue_waits.append(starts[job["id"]]["queue_wait_seconds"])
                 if job["finish_s"] is None:
                     continue
                 latency = job["finish_s"] - job["arrival_s"]
@@ -102,9 +128,16 @@ def run(kit, solution, out, evidence, flags, scenarios):
                 delays.append(latency-training[-1])
             timing[tier] = {
                 "total": len(selected), "delivered": len(times), "on_time": on_time,
-                "median_end_to_end_s": median(times) if times else None,
-                "median_training_window_s": median(training) if training else None,
-                "median_outside_training_s": median(delays) if delays else None,
+                "end_to_end": timing_summary(times),
+                "training_window": timing_summary(training),
+                "outside_training_window": timing_summary(delays),
+            }
+            post_timing[tier] = {
+                "client_post": timing_summary(client_posts),
+                "service_handler": timing_summary(handlers),
+                "self_prepare": timing_summary(preparations_s),
+                "queue_to_worker_start": timing_summary(queue_waits),
+                "arrival_to_post_ack": timing_summary(acceptance_delays),
             }
         training = [completion[job["id"]] for job in selection["jobs"].values() if job.get("id") in completion]
         data[scenario].update(
@@ -118,6 +151,11 @@ def run(kit, solution, out, evidence, flags, scenarios):
     summary = {
         "kind": "official scenario subset; no official aggregate score",
         "options": flags, "ready_seconds": ready, "scenarios": data, "api": drive["api_checks"],
+        "service_timing_event_counts": {
+            "successful_posts": len(api_posts), "completed_preparations": len(preparations),
+            "worker_start_acks": len(starts),
+            "rejected_preparations": sum(event["event"] == "prepare_rejected" for event in record),
+        },
         "workers_stopped": stopped, "shutdown": shutdown,
         "wall_seconds": monotonic()-started,
     }

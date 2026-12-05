@@ -1,7 +1,7 @@
 import json
 import os
 import traceback
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from multiprocessing.connection import Connection
 from pathlib import Path
 from threading import Event, Lock, Thread
@@ -98,6 +98,7 @@ class BootFailed:
 @dataclass(frozen=True)
 class Started:
     assignment: str
+    started_at: float = field(default_factory=perf_counter)
 
 
 @dataclass(frozen=True)

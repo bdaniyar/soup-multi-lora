@@ -354,8 +354,10 @@ class DualService(RegistryService):
         job = active.task.work.job
         if isinstance(payload, Started) and job.status.status == "queued":
             self._status(active.task, status="running")
+            queue_wait = (payload.started_at - active.task.work.queued_at
+                          if active.task.work.queued_at is not None else None)
             event("job_started", job_id=job.job_id, worker=slot.index, generation=slot.generation,
-                  assignment=active.command.assignment)
+                  assignment=active.command.assignment, queue_wait_seconds=queue_wait)
         if isinstance(payload, Step) and job.status.status == "running":
             if payload.number == job.status.done_steps + 1 <= job.status.total_steps and isfinite(payload.loss):
                 self._status(active.task, done_steps=payload.number, loss=payload.loss)

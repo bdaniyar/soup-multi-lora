@@ -96,8 +96,25 @@ for scenario in SCENARIOS.split(','):
             'makespan_seconds': tm['makespan_s'] - cm['makespan_s'],
             'in_sla': tm['in_sla'] - cm['in_sla'],
             'fast_on_time': treatment['tiers']['fast']['on_time'] - control['tiers']['fast']['on_time'],
-            'fast_median_end_to_end_seconds': (treatment['tiers']['fast']['median_end_to_end_s']
-                - control['tiers']['fast']['median_end_to_end_s']),
+            'batch_on_time': treatment['tiers']['batch']['on_time'] - control['tiers']['batch']['on_time'],
+            'fast_end_to_end_p50_seconds': (treatment['tiers']['fast']['end_to_end']['p50_s']
+                - control['tiers']['fast']['end_to_end']['p50_s']),
+            'fast_end_to_end_p95_seconds': (treatment['tiers']['fast']['end_to_end']['p95_s']
+                - control['tiers']['fast']['end_to_end']['p95_s']),
+            'batch_end_to_end_p95_seconds': (treatment['tiers']['batch']['end_to_end']['p95_s']
+                - control['tiers']['batch']['end_to_end']['p95_s']),
+            'client_post_p50_seconds': (treatment['post_timing']['batch']['client_post']['p50_s']
+                - control['post_timing']['batch']['client_post']['p50_s']),
+            'client_post_p95_seconds': (treatment['post_timing']['batch']['client_post']['p95_s']
+                - control['post_timing']['batch']['client_post']['p95_s']),
+            'self_prepare_p50_seconds': (treatment['post_timing']['batch']['self_prepare']['p50_s']
+                - control['post_timing']['batch']['self_prepare']['p50_s']),
+            'self_prepare_p95_seconds': (treatment['post_timing']['batch']['self_prepare']['p95_s']
+                - control['post_timing']['batch']['self_prepare']['p95_s']),
+            'batch_post_ack_span_seconds': (treatment['post_timing']['batch']['arrival_to_post_ack']['max_s']
+                - control['post_timing']['batch']['arrival_to_post_ack']['max_s']),
+            'batch_queue_wait_p95_seconds': (treatment['post_timing']['batch']['queue_to_worker_start']['p95_s']
+                - control['post_timing']['batch']['queue_to_worker_start']['p95_s']),
             'fast_slowdown_p95': tm['fast_slowdown_p95'] - cm['fast_slowdown_p95'],
             'batch_max_wait_seconds': tm['batch_max_wait_s'] - cm['batch_max_wait_s'],
         }},
