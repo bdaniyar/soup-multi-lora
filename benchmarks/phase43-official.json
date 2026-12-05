@@ -348,9 +348,40 @@
         "notebook_sha256": "8a869ecb6c374dc51475b9febad8560689c8c08981246e9098808facc15e812c",
         "pushed_utc": "2026-12-05T08:38:35Z",
         "purpose": "Verify the 3.5 s shutdown grace under the official 5 s SIGKILL and re-measure the default candidate",
-        "status": "pushed"
+        "status": "queued",
+        "queue_reassessments": [
+          {
+            "almaty": "2026-12-05 13:49",
+            "status": "KernelWorkerStatus.QUEUED",
+            "age_minutes": 11
+          },
+          {
+            "almaty": "2026-12-05 14:24",
+            "status": "KernelWorkerStatus.QUEUED",
+            "age_minutes": 46,
+            "other_account_batch_kernels_active": false,
+            "gpu_quota_remaining_hours": 28.62
+          },
+          {
+            "almaty": "2026-12-05 14:35",
+            "status": "KernelWorkerStatus.QUEUED",
+            "age_minutes": 56
+          }
+        ],
+        "cancellation_route": "Unavailable in this session: CLI 2.2.5 has no cancel command, SDK cancel previously returned HTTP 403, and no browser control is available. Kept as the only active experiment per project rules.",
+        "shutdown_fix_included": false
       },
-      "v15_expected_shutdown": "434dd9d lacks the SIGTERM deferral; group SIGTERM is expected to kill workers before Stop again unless the T4 run shows otherwise"
+      "v15_expected_shutdown": "434dd9d lacks the SIGTERM deferral; group SIGTERM is expected to kill workers before Stop again unless the T4 run shows otherwise",
+      "full_stand_v16_prepared": {
+        "kernel_ref": "dnaiyarbbb/phase43-full-official-v16",
+        "candidate_commit": "7d8ee04bd55f598e97377f0493cae26d9d0da87a",
+        "source_bundle_sha256": "9cef5ce62e1bbd7b52a40703bf360698642dcac9ea6d9e869b346a3343300647",
+        "source_files": 19,
+        "notebook": ".local/kaggle-cli/phase43-full-official-v16/soup-phase43-full-official-v16.ipynb",
+        "notebook_sha256": "3da70d1cdf6e8e17e70fc17f8979e94263101e5b7c656d8288c42510c9a5dec5",
+        "shutdown_fix_included": true,
+        "status": "prepared_not_uploaded_while_v15_active"
+      }
     },
     "kernel_renamed_to": {
       "kernel_ref": "dnaiyarbbb/phase43-prioritize-steps-pair-v13",
