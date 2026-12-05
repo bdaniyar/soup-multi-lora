@@ -366,6 +366,14 @@
             "almaty": "2026-12-05 14:35",
             "status": "KernelWorkerStatus.QUEUED",
             "age_minutes": 56
+          },
+          {
+            "almaty": "2026-12-05 16:30",
+            "status": "KernelWorkerStatus.QUEUED",
+            "age_minutes": 172,
+            "other_account_batch_kernels_active": false,
+            "gpu_quota_remaining_hours": 28.62,
+            "decision": "v16 not pushed; v15 cannot be cancelled through a supported route in this session; submission preparation switched to the saved candidates"
           }
         ],
         "cancellation_route": "Unavailable in this session: CLI 2.2.5 has no cancel command, SDK cancel previously returned HTTP 403, and no browser control is available. Kept as the only active experiment per project rules.",
@@ -441,5 +449,53 @@
       "replacement_started": true,
       "replacement": "Targeted grouped-autograd diagnostic is Kaggle version 6; tracked separately in phase43-experiments.json"
     }
+  },
+  "submission_readiness": {
+    "checked_almaty": "2026-12-05 16:30",
+    "rule": "Brief §5.2: the jury takes the latest notebook version saved before the deadline and scores its /kaggle/working/solution on a hidden seed.",
+    "v11_saved_version": {
+      "kernel_ref": "dnaiyarbbb/phase43-prioritize-steps-pair-v13/11",
+      "url": "https://www.kaggle.com/code/dnaiyarbbb/phase43-prioritize-steps-pair-v13",
+      "status": "KernelWorkerStatus.COMPLETE",
+      "solution_output_present": true,
+      "stand_out_output_present": true,
+      "stand_out_score_md_sha256": "5f5518851a0f8b0410e14ccc77d95521ff2a1473184cdab81f13efe4f33a075e",
+      "stand_out_score_json_sha256": "d6e0d2f6af2b75f29c292e26d53e24bc6a9842cbc95926bc294552195fd433b8",
+      "score_files_match_verified_evidence_archive": true,
+      "solution_run_sh_matches_git_583dae3": true,
+      "saved_code_bundle_sha256": "6d9dde6c02b3ab20a96cbc296b162e8fd9497fd2a6da6450e6edef310adc74e6",
+      "saved_code_files_match_git_583dae3": 19,
+      "bundle_includes_license": true,
+      "is_private": true,
+      "score": 1.174,
+      "score_passed": false
+    },
+    "v11_attachable_as_evaluated_version": false,
+    "blocker": "The kernel's latest saved version is 13, a paired diagnostic. Versions are append-only, and neither CLI 2.2.5 nor its kagglesdk exposes version pinning. kernels push creates and runs a new version. Visibility can be changed only in the Kaggle UI, and that would not change which version is evaluated.",
+    "latest_version_13": {
+      "solution_candidate": "2d36206",
+      "solution_files_checked_against_git": 7,
+      "solution_default_behavior": "583dae3 plus opt-in --fast-slack-admission (off) and 3.5 s shutdown grace",
+      "stand_out_output_present": false,
+      "harness_runs": "paired official Hetero/Burst subsets under phase43-targeted-pair-evidence, not the full open-seed stand"
+    },
+    "complete_latest_version_fallbacks": [
+      {
+        "kernel_ref": "dnaiyarbbb/notebookb2e9336ce9",
+        "status": "KernelWorkerStatus.COMPLETE",
+        "score": 1.039,
+        "gates_passed": true,
+        "solution_output_present": true,
+        "stand_out_output_present": true,
+        "service": "Phase 4.1"
+      }
+    ],
+    "pending_full_runs": {
+      "v15": "dnaiyarbbb/phase43-full-official-v15/1 queued; full stand of 434dd9d (583dae3 default behavior, no SIGTERM fix)",
+      "v16": "prepared, not pushed while v15 is active"
+    },
+    "writeup_draft": "docs/WRITEUP_DRAFT.md",
+    "published": false,
+    "submitted": false
   }
 }

@@ -11,6 +11,19 @@ The participant's updated submission deadline is **2026-12-05 at 21:00 Almaty ti
 5. Monitor storage before running. Retain official stand output and the runnable solution directory. Use other scratch space for retrievable service archives during the run. Keep small sanitized summaries, config, experiment results and manifests trackable under `benchmarks/`. Avoid committing adapters or raw job logs. Plan enough account quota and runtime for a clean Save & Run All, a failed run, and a rerun. [Kaggle notebook environment](https://www.kaggle.com/docs/notebooks)
 6. Use **Save & Run All** for the final submission notebook in a clean environment and inspect the saved solution and stand output. Submit **one Writeup** with that notebook attached. Include service behavior, actual configuration and measurements, the hypothesis table with numeric results and supported/rejected conclusions, all links/licenses for third-party code, and known limitations. Verify the correct notebook version is visible to reviewers before the deadline.
 
+**Submission readiness, checked 2026-12-05 16:30 Almaty.**
+
+- **The scored v11 run is not the latest version.** The 1.174 run is version 11 of `dnaiyarbbb/phase43-prioritize-steps-pair-v13`, and it is COMPLETE.
+  - Its outputs hold `solution/` and `stand-out/`. Its `score.md` and `score.json` match the verified evidence archive byte for byte.
+  - Its saved code embeds the 19-file `583dae3` bundle `6d9dde6c…`, including `LICENSE`.
+  - The kernel's latest saved version is 13, a paired Hetero/Burst diagnostic. Its `solution/` is `2d36206` and it has no `/kaggle/working/stand-out`.
+- **The jury evaluates the latest version** (brief §5.2). Attaching this kernel therefore submits version 13, not version 11.
+- **No supported way to pin version 11.** CLI 2.2.5 and its `kagglesdk` cannot pin an older version, and `kernels push` always creates and runs a new one. Visibility can be changed only in the Kaggle UI, and that does not change which version is evaluated.
+- **Usable alternatives.** A kernel whose latest version is a complete official run can be attached as it is:
+  - The existing one is `dnaiyarbbb/notebookb2e9336ce9` (Phase 4.1, 1.039, all gates).
+  - `phase43-full-official-v15` will be another once its queued run completes.
+- **Writeup draft.** The draft is [WRITEUP_DRAFT.md](WRITEUP_DRAFT.md). Its results section must match the notebook that is finally attached.
+
 ## Interactive experiments through Kaggle Jupyter Server
 
 The participant's latest workflow uses the authenticated official CLI first for private development uploads, configuration, execution, monitoring and downloads. A private interactive draft with the supported Jupyter Server connection is the fallback when CLI execution is unavailable or saved-run queues stall. With Jupyter, the local `.ipynb` stays in the workspace while its cells execute on Kaggle. Reserve **Save & Run All** for the final submission notebook. Reassess a queued development run after 10 minutes. Before starting a replacement, confirm that the queued version has not begun and that Kaggle reports its cancellation. [Kaggle Notebooks](https://www.kaggle.com/docs/notebooks) · [VS Code remote kernels](https://code.visualstudio.com/docs/datascience/jupyter-kernel-management#_existing-jupyter-server)
