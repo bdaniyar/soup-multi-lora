@@ -77,7 +77,11 @@ for label, flags in VARIANTS.items():
     RESULTS[label] = json.loads((variant_evidence / 'targeted.json').read_text())
     print(f'{{label}} runner exit code: {{code}}; full log is in its evidence archive.', flush=True)
     if label == 'targeted-control':
+        # The control archive is already published. Keep its measurements in
+        # RESULTS, but exclude its multi-gigabyte adapters from the later
+        # treatment archive to avoid downloading duplicate evidence.
         preserve(label, code)
+        shutil.rmtree(variant_evidence)
 
 comparison = {{}}
 for scenario in SCENARIOS.split(','):
