@@ -11,7 +11,7 @@ from scripts.make_phase1_notebook import cell, source_cell
 from scripts.make_phase31_notebook import SERVICE_PATHS, official_notebook
 
 
-def build(candidate, tools_commit, kit, scenarios):
+def build(candidate, tools_commit, kit, scenarios, treatment_flags=("--fast-slack-admission",)):
     root = Path(__file__).resolve().parents[1]
     revision = subprocess.check_output(
         ["git", "rev-parse", "--verify", candidate + "^{commit}"], cwd=root, text=True,
@@ -21,10 +21,11 @@ def build(candidate, tools_commit, kit, scenarios):
     ).strip()
     notebook = official_notebook(revision, tooling, kit, phase4=True, interactive=True)
     notebook["cells"][0] = cell(
-        "# Soup Multi-LoRA Phase 4.3 paired fast-slack diagnostic\n\n"
+        "# Soup Multi-LoRA Phase 4.3 paired scheduling diagnostic\n\n"
         f"Scenarios: `{scenarios}`. Run once in a private T4 ×2 notebook with Internet and the official kit. "
-        "This compares the same pinned candidate with fast-slack admission off and on. "
-        "Both runs retain per-worker fast reservation and profile progress. Each run saves its own output, "
+        "This compares the same pinned candidate under the control policy and a treatment policy. "
+        f"Treatment flags: `{', '.join(treatment_flags)}`. Both runs retain per-worker fast reservation "
+        "and profile progress. Each run saves its own output, "
         "checks API, quality, delivery and graceful worker/GPU shutdown, then the notebook records deltas. "
         "This is a targeted diagnostic without an aggregate official score.\n",
         markdown=True,
@@ -51,9 +52,10 @@ TARGET_SHA = {targeted_sha!r}
 assert hashlib.sha256(TARGET_BYTES).hexdigest() == TARGET_SHA
 TARGET.write_bytes(TARGET_BYTES)
 SCENARIOS = {scenarios!r}
+TREATMENT_FLAGS = {tuple(treatment_flags)!r}
 VARIANTS = {{
     'targeted-control': ['--per-worker-fast-reserve', '--profile-progress'],
-    'targeted-treatment': ['--per-worker-fast-reserve', '--fast-slack-admission', '--profile-progress'],
+    'targeted-treatment': ['--per-worker-fast-reserve', *TREATMENT_FLAGS, '--profile-progress'],
 }}
 RESULTS = {{}}
 for label, flags in VARIANTS.items():
@@ -109,9 +111,11 @@ if __name__ == "__main__":
     parser.add_argument("--tools-commit", required=True)
     parser.add_argument("--kit", type=Path, default=Path(".local/harness/soup-backend-multi-lora"))
     parser.add_argument("--scenarios", default="hetero,burst")
+    parser.add_argument("--treatment-flag", action="append", default=None)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    notebook = build(args.candidate, args.tools_commit, args.kit, args.scenarios)
+    treatment_flags = tuple(args.treatment_flag or ("--fast-slack-admission",))
+    notebook = build(args.candidate, args.tools_commit, args.kit, args.scenarios, treatment_flags)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(notebook, indent=1) + "\n")
     print(args.output.resolve())
