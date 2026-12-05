@@ -119,7 +119,10 @@ def run(kit, solution, out, evidence, flags, scenarios, model_cache=None):
     api_posts = {event["job_id"]: event for event in record
                  if event["event"] == "api_post_timing" and event.get("status_code") == 200}
     preparations = {event["job_id"]: event for event in record if event["event"] == "prepare_complete"}
-    starts = {event["job_id"]: event for event in record if event["event"] == "job_started"}
+    starts = {}
+    for row in record:
+        if row["event"] == "job_started":
+            starts.setdefault(row["job_id"], row)
     ref = json.loads(reference.read_text())
     config = json.loads((kit / "contest.json").read_text())
     data = {}
