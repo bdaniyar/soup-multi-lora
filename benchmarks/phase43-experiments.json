@@ -3591,7 +3591,7 @@
       "pair_archive_sha256": "94c234f160816fd20bbe15828c6b107abb98926c6bcd58558f1f5666eb15006e",
       "pair_crc_verified": false,
       "downloads_directory": "~/Downloads/phase43-fast-slack-pair-v12",
-      "downloads_copies_verified": false,
+      "downloads_copies_verified": true,
       "evidence_directory": ".local/phase43/cli-evidence/phase43-fast-slack-pair-v12",
       "full_log": "notebookcbbadef08a.log",
       "compact_summary": "phase43-fast-slack-pair-summary.json",
@@ -3603,7 +3603,8 @@
       "valid_archives_copied_to_downloads": true,
       "downloads_directory_verified": "~/Downloads/phase43-fast-slack-pair-v12",
       "copies_sha256_match": true,
-      "retrieved_archive_crc_and_provenance": "setup/control/treatment pass; control and treatment each validate 20 pinned source files and 11 official kit checksums"
+      "retrieved_archive_crc_and_provenance": "setup/control/treatment pass; control and treatment each validate 20 pinned source files and 11 official kit checksums",
+      "local_cleanup_2026_12_05": "Downloads copies of the control, treatment and pair ZIPs matched the .local SHA-256 values and were deleted to free disk space; the duplicate pair ZIP in phase43-fast-slack-pair-v12-pair-retry was deleted too. The .local copies are canonical; control/treatment/setup pass CRC, and the pair ZIP remains the documented malformed download."
     },
     "gpu_resources_released": true,
     "next_step": "Completed: v13 --prioritize-steps pair recorded under prioritize_steps_pair_v13.",
@@ -4185,7 +4186,8 @@
           "targeted-control",
           "targeted-treatment"
         ],
-        "downloads_copies_identical": true
+        "downloads_copies_identical": true,
+        "local_cleanup_2026_12_05": "The Downloads treatment ZIP, an APFS clone of the .local copy with the same SHA-256, was deleted; the .local copy passes CRC and is canonical."
       }
     },
     "promotion": "Not promoted.",
