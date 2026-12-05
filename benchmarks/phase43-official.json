@@ -305,34 +305,43 @@
     "gpu_resources_released": true,
     "next_candidate": {
       "implementation_commit_fast_slack": "2068644654125cff44ecffd0be6035a4410d086d",
-      "current_branch_commit": "aa7fd71a8a47ef9c87bf541c2fb38828a5062ecb",
+      "current_branch_commit": "ad59916a9eae30b778f3182f6328a3da40127d1c",
       "fast_slack_flag": "--fast-slack-admission",
       "fast_slack_default_enabled": false,
       "shutdown_grace_seconds": 3.5,
       "local_regression": {
-        "passed": 75,
+        "passed": 77,
         "cuda_skipped": 2,
         "warnings": 1
       },
       "gpu_ab_status": "completed_rejected_fast_slack_treatment",
-      "next_step": "Monitor the sole private v13 run; verify two T4 preflight and source/kit hashes before counting measurements.",
+      "next_step": "v13 complete and verified (prioritize-steps inconclusive, not promoted). Burst-only prepare-workers A/B is private kernel dnaiyarbbb/phase43-prepare-workers-burst-pair-v14/1.",
       "fast_slack_status": "rejected_after_paired_t4_scenario_regression",
       "notebook_version": 13,
-      "notebook_execution_status": "ERROR_during_nbconvert_after_gpu_stages_completed",
+      "notebook_execution_status": "v12 ERROR was disk full (ENOSPC) during notebook save after GPU stages completed",
       "next_treatment_flag": "--prioritize-steps",
       "next_pair_notebook_prepared": ".local/kaggle-cli/phase43-prioritize-steps-pair-v13/soup-phase43-prioritize-steps-pair-v13.ipynb",
       "next_pair_notebook_sha256": "0c0c82c121b4b50ad81b3ec756489d707f1370395bc8f8cdb8184b0345159906",
       "next_pair_source_files": 21,
       "next_pair_notebook_bytes": 123106,
       "next_pair_tooling_commit": "83cfab5df106f222b4c980cb1b6cb0c0ae245d2c",
-      "next_pair_notebook_status": "prepared_not_uploaded",
-      "notebook_status": "private_v13_running_before_gpu_preflight_confirmation",
+      "next_pair_notebook_status": "uploaded_and_complete_as_v13",
+      "notebook_status": "private_v13_complete_evidence_verified",
       "kaggle_kernel_ref": "dnaiyarbbb/phase43-prioritize-steps-pair-v13",
       "remote_notebook_sha256": "c9a080e6bb68554de9849a391588c47cb616627056dcae566429e9cd8529c876",
       "remote_cells_match_prepared_notebook": true,
       "remote_source_bundle_sha256": "3f7e5476070523fe7b16075ce3842b1e70d77fe0201286b62d7ca51fba0de40b",
       "remote_source_files_verified_locally": 21,
-      "gpu_preflight_confirmed": false
+      "gpu_preflight_confirmed": true,
+      "v13_result": "benchmarks/phase43-experiments.json#prioritize_steps_pair_v13",
+      "default_service_behavior_at_head": "583dae3 behavior plus 3.5 s shutdown grace and request timing telemetry; --fast-slack-admission, --prioritize-steps and --prepare-workers>1 are opt-in and not selected by run.sh",
+      "shutdown_fix_official_wrapper_verified": false
+    },
+    "kernel_renamed_to": {
+      "kernel_ref": "dnaiyarbbb/phase43-prioritize-steps-pair-v13",
+      "version": 11,
+      "status_after_rename": "KernelWorkerStatus.COMPLETE",
+      "reason": "The v13 push supplied a new title for dnaiyarbbb/notebookcbbadef08a; Kaggle renamed the kernel slug. The original notebook_url no longer resolves through the CLI."
     }
   },
   "original_cancelled_attempt": {

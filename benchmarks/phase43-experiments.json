@@ -3538,12 +3538,15 @@
     "internet": true,
     "official_input": "soup-backend-multi-lora",
     "shutdown_gate": "stop acknowledgments, exit code 0, absent worker PIDs, zero GPU memory and no processes",
-    "notebook_execution_status": "KernelWorkerStatus.ERROR_during_nbconvert_after_gpu_stages_completed",
+    "notebook_execution_status": "KernelWorkerStatus.ERROR_after_gpu_stages_completed_disk_full_during_notebook_save",
     "notebook_post_execution_failure": {
-      "stage": "Kaggle nbconvert notebook finalization after both targeted runs completed",
-      "error": "Notebook does not appear to be JSON; persisted __notebook__.ipynb ended at character 131071",
+      "stage": "Kaggle papermill notebook save after both targeted runs completed",
+      "root_cause": "OSError: [Errno 28] No space left on device in /kaggle/working at 2984.5 s",
+      "consequence": "Truncated __notebook__.ipynb made nbconvert fail at JSON character 131071; the pair ZIP was also left truncated",
+      "withdrawn_explanation": "Notebook above a 128 KiB limit. Versions 1, 6, 7, 9, 10 and 11 persisted executed notebooks of 139436-174463 bytes without error.",
+      "zip_bytes_written": 8711719177,
+      "fix": "83cfab5 excludes already archived control adapters from the treatment ZIP; v13 completed",
       "notebook_source_bytes": 137374,
-      "notebook_json_boundary_bytes": 131072,
       "targeted_control_exit_code": 0,
       "targeted_treatment_exit_code": 0,
       "evidence_archives_created": true,
@@ -3603,7 +3606,7 @@
       "retrieved_archive_crc_and_provenance": "setup/control/treatment pass; control and treatment each validate 20 pinned source files and 11 official kit checksums"
     },
     "gpu_resources_released": true,
-    "next_step": "Verify downloaded archives and publish the prepared private Hetero/Burst --prioritize-steps diagnostic; do not promote any candidate without a complete official stand.",
+    "next_step": "Completed: v13 --prioritize-steps pair recorded under prioritize_steps_pair_v13.",
     "v13_next_pair": {
       "notebook_file": ".local/kaggle-cli/phase43-prioritize-steps-pair-v13/soup-phase43-prioritize-steps-pair-v13.ipynb",
       "notebook_sha256": "0c0c82c121b4b50ad81b3ec756489d707f1370395bc8f8cdb8184b0345159906",
@@ -3624,7 +3627,7 @@
       "treatment_archive_excludes_previously_archived_control_adapters": true,
       "kaggle_kernel_ref": "dnaiyarbbb/phase43-prioritize-steps-pair-v13",
       "kaggle_version": 13,
-      "kaggle_status": "KernelWorkerStatus.RUNNING",
+      "kaggle_status": "KernelWorkerStatus.COMPLETE",
       "uploaded": true,
       "remote_metadata_id": "dnaiyarbbb/phase43-prioritize-steps-pair-v13",
       "remote_id_no": 149537230,
@@ -3633,18 +3636,20 @@
       "remote_notebook_sha256": "c9a080e6bb68554de9849a391588c47cb616627056dcae566429e9cd8529c876",
       "remote_cell_sources_match_local": true,
       "source_bundle_sha256": "3f7e5476070523fe7b16075ce3842b1e70d77fe0201286b62d7ca51fba0de40b",
-      "gpu_preflight_confirmed": false,
+      "gpu_preflight_confirmed": true,
       "initial_kaggle_log_empty_while_running": true,
       "cli_title_slug_warning": "Kaggle resolved the title to a new private kernel slug; remote pull confirms correct source and configuration. Version 13 is running only there.",
-      "created_utc": "not yet confirmed from runtime log",
+      "created_utc": "2026-12-05T06:43:50.518052+00:00",
       "remote_source_bundle_verified_locally": {
         "candidate_commit": "2d36206c5ee45ed0c94272a3fb8e56606c25d479",
         "bundle_sha256": "3f7e5476070523fe7b16075ce3842b1e70d77fe0201286b62d7ca51fba0de40b",
         "source_files_verified": 21,
         "official_runner_bytes_verified": true,
         "targeted_runner_bytes_verified": true,
-        "remote_runtime_preflight_verified": false
-      }
+        "remote_runtime_preflight_verified": true
+      },
+      "remote_runtime_preflight_verified": true,
+      "results": "prioritize_steps_pair_v13"
     },
     "targeted_scenario_geomeans": {
       "control": 1.17702,
@@ -3751,7 +3756,7 @@
     "shutdown_grace_seconds": 3.5
   },
   "post_admission_preparation": {
-    "status": "v11_post_window_measured_internal_prepare_unmeasured_v14_prepared_waiting_for_v13_gpu_run",
+    "status": "v11_post_window_measured_internal_prepare_pending_v14_running",
     "baseline_archive": ".local/phase43/cli-evidence/phase43-official-per-worker-v11/soup-phase4-official-20261204T225100.282535Z-official.zip",
     "baseline_archive_sha256": "e87d1484700e85c72bae4f9e99d7f82e52c1faa5ca71f48f03537a2e82e2cbec",
     "candidate_commit": "e086196dd90778d81b4d7efd9b5aa0155f77d206",
@@ -3834,7 +3839,7 @@
       }
     },
     "burst_ab": {
-      "status": "prepared_not_uploaded_while_v13_gpu_run_active",
+      "status": "uploaded_running",
       "notebook": ".local/kaggle-cli/phase43-prepare-workers-burst-pair-v14/soup-phase43-prepare-workers-burst-pair-v14.ipynb",
       "notebook_sha256": "6324b66302586d7298d1a7c3814cc1b2f57bb36686ac9ec7d679936999c86f63",
       "source_bundle_sha256": "d4f33b35c527c62f8b6f9a98eb88552cdd836ca3858ba3c8ac62f1ae90a9826e",
@@ -3842,8 +3847,19 @@
       "candidate_and_tools_commit": "e086196dd90778d81b4d7efd9b5aa0155f77d206",
       "scenarios": "burst",
       "treatment_only_change": "--prepare-workers=4",
-      "active_kernel": "dnaiyarbbb/phase43-prioritize-steps-pair-v13/13",
-      "source_files": 21
+      "active_kernel": "dnaiyarbbb/phase43-prepare-workers-burst-pair-v14/1",
+      "source_files": 21,
+      "kaggle_kernel_ref": "dnaiyarbbb/phase43-prepare-workers-burst-pair-v14",
+      "kaggle_version": 1,
+      "remote_id_no": 149740986,
+      "pushed_utc": "2026-12-05T07:50:43Z",
+      "metadata_sha256": "25ec85380fccc3fcb28a64a3a12e12a9163980f388e6355eab9798058d18cfff",
+      "remote_notebook_sha256": "4d42aa09ba5a29b3a9027fd546585b515525366821eeb0acbe0dbdcd3e30dcab",
+      "remote_metadata_sha256": "64926b591f1470289a940ec680ad4cd78035f08a943726c1874451ca7f449b6f",
+      "remote_cell_sources_match_local": true,
+      "remote_source_bundle_verified_against_git": true,
+      "remote_private_gpu_internet_competition_input": true,
+      "pushed_after_v13_evidence_verified": true
     },
     "promotion": "Requires paired Burst T4 results; no default or candidate promotion until the full four-scenario stand and all quality/isolation/API/delivery/shutdown gates pass.",
     "implementation_commits": {
@@ -3851,6 +3867,203 @@
       "request_acceptance_and_queue_summary": "0ee6a55161fc9fc8448f83d853a363450a5e6a2a",
       "shared_model_cache": "9aa6a78835a8cf7353172de991eec9b143642758",
       "first_worker_start_on_retry": "899db892ca6a9ef8a018afe702e1680d2db3d5cc"
+    }
+  },
+  "prioritize_steps_pair_v13": {
+    "status": "paired_t4_complete_inconclusive_within_run_to_run_spread_not_promoted",
+    "hypothesis": "Favor fast logical steps with bounded batch aging (--prioritize-steps).",
+    "separate_from": "post_admission_preparation; do not combine with the request-preparation A/B",
+    "kaggle_kernel_ref": "dnaiyarbbb/phase43-prioritize-steps-pair-v13/13",
+    "kernel_rename": "Pushing a new title to dnaiyarbbb/notebookcbbadef08a renamed it to dnaiyarbbb/phase43-prioritize-steps-pair-v13; versions 11 COMPLETE, 12 ERROR, 13 COMPLETE are under the new slug.",
+    "kaggle_status": "KernelWorkerStatus.COMPLETE",
+    "candidate_commit": "2d36206c5ee45ed0c94272a3fb8e56606c25d479",
+    "tooling_commit": "83cfab5df106f222b4c980cb1b6cb0c0ae245d2c",
+    "source_bundle_sha256": "3f7e5476070523fe7b16075ce3842b1e70d77fe0201286b62d7ca51fba0de40b",
+    "source_files_verified": 21,
+    "official_kit_files_verified": 11,
+    "kit_mount": "/kaggle/input/soup-backend-multi-lora",
+    "gpu": [
+      "0, Tesla T4, 15360 MiB, driver 580.178.04",
+      "1, Tesla T4, 15360 MiB, driver 580.178.04"
+    ],
+    "internet_and_competition_input": "metadata and remote pull; kit mount verified at runtime",
+    "scenarios": [
+      "hetero",
+      "burst"
+    ],
+    "control_flags": [
+      "--per-worker-fast-reserve",
+      "--profile-progress"
+    ],
+    "treatment_flags": [
+      "--per-worker-fast-reserve",
+      "--prioritize-steps",
+      "--profile-progress"
+    ],
+    "stage_codes": {
+      "setup": 0,
+      "targeted-control": 0,
+      "targeted-treatment": 0
+    },
+    "setup_seconds": 28.2,
+    "ready_seconds": {
+      "control": 75.01,
+      "treatment": 56.97
+    },
+    "runner_wall_seconds": {
+      "control": 1316.1,
+      "treatment": 1294.6
+    },
+    "notebook_log_seconds": 2937.5,
+    "approximate_two_gpu_hours": 1.63,
+    "api_pass": {
+      "control": true,
+      "treatment": true
+    },
+    "oom_retries": 0,
+    "overflow_retries": 0,
+    "shutdown": {
+      "control": {
+        "stop_acknowledged": [
+          true,
+          true
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "pids_absent": true,
+        "gpu_memory_mib_after": [
+          0,
+          0
+        ],
+        "gpu_processes_after": 0,
+        "pass": true
+      },
+      "treatment": {
+        "stop_acknowledged": [
+          true,
+          true
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "pids_absent": true,
+        "gpu_memory_mib_after": [
+          0,
+          0
+        ],
+        "gpu_processes_after": 0,
+        "pass": true
+      }
+    },
+    "results": {
+      "hetero": {
+        "control": {
+          "ratio": 0.937,
+          "makespan_s": 403.8,
+          "in_sla": "27/30",
+          "delivered": "30/30",
+          "fast_on_time": "6/9",
+          "batch_on_time": "21/21",
+          "fast_slowdown_p95": 7.2175,
+          "quality_mean_delta": -8.7e-05,
+          "quality_max_delta": 0.047989,
+          "quality_pass": true,
+          "peak_allocated_gib": 7.85,
+          "peak_reserved_gib": 14.31
+        },
+        "treatment": {
+          "ratio": 0.9463,
+          "makespan_s": 414.5,
+          "in_sla": "28/30",
+          "delivered": "30/30",
+          "fast_on_time": "7/9",
+          "batch_on_time": "21/21",
+          "fast_slowdown_p95": 6.8741,
+          "quality_mean_delta": -0.00027,
+          "quality_max_delta": 0.048553,
+          "quality_pass": true,
+          "peak_allocated_gib": 8.78,
+          "peak_reserved_gib": 14.32
+        },
+        "delta_ratio": 0.0093,
+        "delta_makespan_s": 10.7
+      },
+      "burst": {
+        "control": {
+          "ratio": 1.2419,
+          "makespan_s": 517.2,
+          "in_sla": "41/56",
+          "delivered": "56/56",
+          "fast_on_time": "5/6",
+          "batch_on_time": "36/50",
+          "fast_slowdown_p95": 4.0419,
+          "batch_outside_training_median_s": 175.87,
+          "quality_mean_delta": 5e-05,
+          "quality_max_delta": 0.014731,
+          "quality_pass": true,
+          "peak_allocated_gib": 9.49,
+          "peak_reserved_gib": 14.31
+        },
+        "treatment": {
+          "ratio": 1.3168,
+          "makespan_s": 511.7,
+          "in_sla": "43/56",
+          "delivered": "56/56",
+          "fast_on_time": "6/6",
+          "batch_on_time": "37/50",
+          "fast_slowdown_p95": 3.7311,
+          "batch_outside_training_median_s": 189.2,
+          "quality_mean_delta": 3.3e-05,
+          "quality_max_delta": 0.014737,
+          "quality_pass": true,
+          "peak_allocated_gib": 9.66,
+          "peak_reserved_gib": 14.32
+        },
+        "delta_ratio": 0.0749,
+        "delta_makespan_s": -5.5
+      }
+    },
+    "run_to_run_spread_same_default_configuration": {
+      "burst_ratio": {
+        "v11_official": 1.3525,
+        "v12_control": 1.3908,
+        "v13_control": 1.2419,
+        "range": 0.1489
+      },
+      "hetero_ratio": {
+        "v11_official": 1.0125,
+        "v12_control": 0.9961,
+        "v13_control": 0.937,
+        "range": 0.0755
+      }
+    },
+    "decision": "Keep --prioritize-steps disabled. Both deltas are below the observed run-to-run range of the unchanged configuration, so one pair does not establish a gain; promotion would need repeated pairs and then the full official stand.",
+    "evidence": {
+      "evidence_directory": ".local/phase43/cli-evidence/phase43-prioritize-steps-pair-v13",
+      "downloads_directory": "~/Downloads/phase43-prioritize-steps-pair-v13",
+      "setup_archive": "soup-phase4-official-20261205T064350.518052Z-setup.zip",
+      "setup_archive_sha256": "a388c795c9f1e16a822f0fea7172129f249892f470f557492ce25944adfaa99a",
+      "control_archive": "soup-phase4-official-20261205T064350.518052Z-targeted-control.zip",
+      "control_archive_sha256": "e0294c204f9ea1d7bcb7ad05366ddf8c384ee06c7697fcc741baa9743449ccf8",
+      "control_archive_bytes": 2816781206,
+      "treatment_archive": "soup-phase4-official-20261205T064350.518052Z-targeted-treatment.zip",
+      "treatment_archive_sha256": "3c74350f8b748b2195d40eb7494b9f3acfd1bd7a54aa195738d441218fee4238",
+      "treatment_archive_bytes": 2816781688,
+      "pair_comparison": "soup-phase43-pair-20261205T064350.518052Z.json",
+      "pair_comparison_sha256": "1669af18d802d675bba94e70cde1066304a9dc5f2abceade443423be556c2ea4",
+      "kaggle_log": "kaggle-logs.json",
+      "kaggle_log_sha256": "afb1d85d71ed4d7b4c862780818c296de2972672945fdd1f5572e66501546d0a",
+      "crc_verified": true,
+      "verify_stand_evidence_passed": [
+        "setup",
+        "targeted-control",
+        "targeted-treatment"
+      ],
+      "downloads_copies_identical_sha256": true,
+      "executed_notebook_bytes_written_by_nbconvert": 128202
     }
   }
 }
