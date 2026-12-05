@@ -103,6 +103,16 @@ for scenario in SCENARIOS.split(','):
                 - control['tiers']['fast']['end_to_end']['p95_s']),
             'batch_end_to_end_p95_seconds': (treatment['tiers']['batch']['end_to_end']['p95_s']
                 - control['tiers']['batch']['end_to_end']['p95_s']),
+            'all_client_post_p50_seconds': (treatment['post_timing']['all']['client_post']['p50_s']
+                - control['post_timing']['all']['client_post']['p50_s']),
+            'all_client_post_p95_seconds': (treatment['post_timing']['all']['client_post']['p95_s']
+                - control['post_timing']['all']['client_post']['p95_s']),
+            'all_self_prepare_p50_seconds': (treatment['post_timing']['all']['self_prepare']['p50_s']
+                - control['post_timing']['all']['self_prepare']['p50_s']),
+            'all_self_prepare_p95_seconds': (treatment['post_timing']['all']['self_prepare']['p95_s']
+                - control['post_timing']['all']['self_prepare']['p95_s']),
+            'all_post_ack_span_seconds': (treatment['post_timing']['all']['arrival_to_post_ack']['max_s']
+                - control['post_timing']['all']['arrival_to_post_ack']['max_s']),
             'client_post_p50_seconds': (treatment['post_timing']['batch']['client_post']['p50_s']
                 - control['post_timing']['batch']['client_post']['p50_s']),
             'client_post_p95_seconds': (treatment['post_timing']['batch']['client_post']['p95_s']

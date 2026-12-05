@@ -23,10 +23,34 @@ def timing_summary(values):
     if not values:
         return {"count": 0, "p50_s": None, "p95_s": None, "max_s": None, "sum_s": 0.0}
     ordered = sorted(values)
+    position = (len(ordered) - 1) * 0.95
+    lower, upper = int(position), ceil(position)
+    p95 = ordered[lower] + (ordered[upper] - ordered[lower]) * (position - lower)
     return {
         "count": len(ordered), "p50_s": median(ordered),
-        "p95_s": ordered[max(0, ceil(0.95 * len(ordered)) - 1)],
+        "p95_s": p95,
         "max_s": ordered[-1], "sum_s": sum(ordered),
+    }
+
+
+def request_timing_summary(selected, api_posts, preparations, starts):
+    client_posts, handlers, preparations_s, queue_waits, acceptance_delays = [], [], [], [], []
+    for job in selected:
+        job_id = job.get("id")
+        if job_id not in api_posts:
+            continue
+        client_posts.append(job["post_s"])
+        handlers.append(api_posts[job_id]["seconds"])
+        preparations_s.append(preparations[job_id]["seconds"])
+        acceptance_delays.append(job["submit_t"] + job["post_s"] - job["arrival_s"])
+        if job_id in starts and starts[job_id].get("queue_wait_seconds") is not None:
+            queue_waits.append(starts[job_id]["queue_wait_seconds"])
+    return {
+        "client_post": timing_summary(client_posts),
+        "service_handler": timing_summary(handlers),
+        "self_prepare": timing_summary(preparations_s),
+        "queue_to_worker_start": timing_summary(queue_waits),
+        "arrival_to_post_ack": timing_summary(acceptance_delays),
     }
 
 
@@ -100,21 +124,15 @@ def run(kit, solution, out, evidence, flags, scenarios):
     for scenario, selection in drive["scenarios"].items():
         data[scenario] = {"metrics": selection["metrics"], "quality": quality["by_scenario"][scenario]}
         timing = data[scenario]["tiers"] = {}
-        post_timing = data[scenario]["post_timing"] = {}
+        selected_all = list(selection["jobs"].values())
+        post_timing = data[scenario]["post_timing"] = {
+            "all": request_timing_summary(selected_all, api_posts, preparations, starts),
+        }
         for tier in ("fast", "batch"):
-            times, training, delays, client_posts, handlers, preparations_s, queue_waits, acceptance_delays = (
-                [], [], [], [], [], [], [], [],
-            )
+            times, training, delays = [], [], []
             on_time = 0
             selected = {key: job for key, job in selection["jobs"].items() if job["tier"] == tier}
             for key, job in selected.items():
-                if job.get("id") in api_posts:
-                    client_posts.append(job["post_s"])
-                    handlers.append(api_posts[job["id"]]["seconds"])
-                    preparations_s.append(preparations[job["id"]]["seconds"])
-                    acceptance_delays.append(job["submit_t"] + job["post_s"] - job["arrival_s"])
-                    if job["id"] in starts and starts[job["id"]].get("queue_wait_seconds") is not None:
-                        queue_waits.append(starts[job["id"]]["queue_wait_seconds"])
                 if job["finish_s"] is None:
                     continue
                 latency = job["finish_s"] - job["arrival_s"]
@@ -132,13 +150,9 @@ def run(kit, solution, out, evidence, flags, scenarios):
                 "training_window": timing_summary(training),
                 "outside_training_window": timing_summary(delays),
             }
-            post_timing[tier] = {
-                "client_post": timing_summary(client_posts),
-                "service_handler": timing_summary(handlers),
-                "self_prepare": timing_summary(preparations_s),
-                "queue_to_worker_start": timing_summary(queue_waits),
-                "arrival_to_post_ack": timing_summary(acceptance_delays),
-            }
+            post_timing[tier] = request_timing_summary(
+                list(selected.values()), api_posts, preparations, starts,
+            )
         training = [completion[job["id"]] for job in selection["jobs"].values() if job.get("id") in completion]
         data[scenario].update(
             physical_batch_participations=sum(tr["physical_batches"] for tr in training),
