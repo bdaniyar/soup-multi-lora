@@ -483,13 +483,34 @@
     },
     "complete_latest_version_fallbacks": [
       {
-        "kernel_ref": "dnaiyarbbb/notebookb2e9336ce9",
+        "kernel_ref": "dnaiyarbbb/notebookb2e9336ce9/1",
+        "url": "https://www.kaggle.com/code/dnaiyarbbb/notebookb2e9336ce9?scriptVersionId=377240820",
+        "checked_almaty": "2026-12-05 17:43",
         "status": "KernelWorkerStatus.COMPLETE",
-        "score": 1.039,
-        "gates_passed": true,
+        "latest_version": 1,
+        "later_versions_found": false,
         "solution_output_present": true,
         "stand_out_output_present": true,
-        "service": "Phase 4.1"
+        "stand_out_score_md_matches_evidence_archive": true,
+        "evidence_archive_sha256": "f7e98c3ecb7fc8ee884188f132c1cd87ac92d12c7a05f6d6494e21f7a040c8e2",
+        "solution_run_sh_matches_git_88a5c4d": true,
+        "saved_code_bundle_sha256": "7f93021a590d48f9ed7bc117fe829d836da8fcfa373ab100b6d47b2b65762c27",
+        "saved_code_files_match_git_88a5c4d": 19,
+        "bundle_includes_license": true,
+        "metadata": {
+          "is_private": true,
+          "enable_gpu": true,
+          "enable_internet": true,
+          "competition_sources": [
+            "soup-backend-multi-lora"
+          ],
+          "machine_shape": "NvidiaTeslaT4"
+        },
+        "score": 1.0394,
+        "gates_passed": true,
+        "score_passed": false,
+        "service": "Phase 4.1 commit 88a5c4d",
+        "writeup_draft": "docs/WRITEUP_PHASE41_DRAFT.md"
       }
     ],
     "pending_full_runs": {
