@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import subprocess
+import zlib
 from pathlib import Path
 
 from .make_phase1_notebook import cell, source_cell
@@ -40,13 +41,14 @@ Create a private Kaggle notebook with GPU T4 ×2 and Internet. Attach the offici
     setup = f"""# Verify the mounted kit and install only the stand's protected dependency overlay.
 import importlib.util
 import shutil
+import zlib
 from tempfile import mkdtemp
 
 RUNNER_COMMIT = {revision!r}
 RUNNER_SHA = {hashlib.sha256(runner).hexdigest()!r}
 KIT_HASHES = {kit_hashes!r}
 runner_file = RUN / 'runner.py'
-runner_bytes = base64.b64decode({base64.b64encode(runner).decode()!r}, validate=True)
+runner_bytes = zlib.decompress(base64.b64decode({base64.b64encode(zlib.compress(runner)).decode()!r}, validate=True))
 assert hashlib.sha256(runner_bytes).hexdigest() == RUNNER_SHA
 runner_file.write_bytes(runner_bytes)
 spec = importlib.util.spec_from_file_location('official_runner', runner_file)

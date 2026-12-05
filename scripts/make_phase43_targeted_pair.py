@@ -1,7 +1,6 @@
 """Build a pinned private Kaggle notebook for paired Phase 4.3 service scenarios."""
 
 import argparse
-import base64
 import hashlib
 import json
 import subprocess
@@ -30,7 +29,7 @@ def build(candidate, tools_commit, kit, scenarios, treatment_flags=("--fast-slac
         "This is a targeted diagnostic without an aggregate official score.\n",
         markdown=True,
     )
-    paths = (*SERVICE_PATHS, "scripts/phase4_shutdown.py")
+    paths = (*SERVICE_PATHS, "scripts/phase4_shutdown.py", "scripts/phase4_targeted.py")
     snapshot = source_cell(revision, paths, "/kaggle/working/phase43-targeted-pair-evidence")
     for index, line in enumerate(snapshot["source"]):
         if line == "ROOT.mkdir(parents=True, exist_ok=True)\n":
@@ -44,13 +43,10 @@ def build(candidate, tools_commit, kit, scenarios, treatment_flags=("--fast-slac
         ["git", "show", f"{revision}:scripts/phase4_targeted.py"], cwd=root,
     )
     targeted_sha = hashlib.sha256(targeted).hexdigest()
-    encoded = base64.b64encode(targeted).decode("ascii")
     run = f"""# Preserve a control ZIP before the treatment starts, then save the pair comparison.
-TARGET = RUN / 'targeted.py'
-TARGET_BYTES = base64.b64decode({encoded!r}, validate=True)
+TARGET = ROOT / 'scripts' / 'phase4_targeted.py'
 TARGET_SHA = {targeted_sha!r}
-assert hashlib.sha256(TARGET_BYTES).hexdigest() == TARGET_SHA
-TARGET.write_bytes(TARGET_BYTES)
+assert hashlib.sha256(TARGET.read_bytes()).hexdigest() == TARGET_SHA
 SCENARIOS = {scenarios!r}
 TREATMENT_FLAGS = {tuple(treatment_flags)!r}
 VARIANTS = {{
@@ -67,13 +63,21 @@ for label, flags in VARIANTS.items():
     command = [str(PYTHON), str(TARGET), '--kit', str(kit_path), '--solution', str(ROOT),
                '--out', str(variant_out), '--evidence', str(variant_evidence),
                '--flags', json.dumps(flags), '--scenarios', SCENARIOS]
-    code = subprocess.call(command, env=env, cwd='/kaggle/working')
+    runner_log = variant_evidence / 'runner.log'
+    with runner_log.open('w') as log:
+        result = subprocess.run(command, env=env, cwd='/kaggle/working',
+                                stdout=log, stderr=subprocess.STDOUT)
+    code = result.returncode
     if variant_out.exists():
         shutil.copytree(variant_out, variant_evidence / 'stand-output', dirs_exist_ok=True)
-    preserve(label, code)
     if code:
+        preserve(label, code)
+        print(runner_log.read_text(errors='replace')[-5000:], flush=True)
         raise RuntimeError(f'{{label}} failed; its evidence ZIP has been saved.')
     RESULTS[label] = json.loads((variant_evidence / 'targeted.json').read_text())
+    print(f'{{label}} runner exit code: {{code}}; full log is in its evidence archive.', flush=True)
+    if label == 'targeted-control':
+        preserve(label, code)
 
 comparison = {{}}
 for scenario in SCENARIOS.split(','):
@@ -94,12 +98,26 @@ for scenario in SCENARIOS.split(','):
             'batch_max_wait_seconds': tm['batch_max_wait_s'] - cm['batch_max_wait_s'],
         }},
     }}
-(RUN / 'comparison.json').write_text(json.dumps({{
+comparison_path = RUN / 'comparison.json'
+comparison_path.write_text(json.dumps({{
     'candidate_commit': COMMIT, 'targeted_runner_sha256': TARGET_SHA, 'scenarios': SCENARIOS,
     'variants': VARIANTS, 'comparison': comparison,
 }}, indent=2) + '\\n')
-print(json.dumps(comparison, indent=2), flush=True)
-preserve('targeted-pair', 0)
+published_comparison = Path('/kaggle/working') / ('soup-phase43-pair-' + RUN.name + '.json')
+shutil.copyfile(comparison_path, published_comparison)
+summary = {{}}
+for scenario, row in comparison.items():
+    summary[scenario] = {{
+        'control_ratio': row['control']['metrics']['ratio_vs_reference'],
+        'treatment_ratio': row['treatment']['metrics']['ratio_vs_reference'],
+        'control_makespan_s': row['control']['metrics']['makespan_s'],
+        'treatment_makespan_s': row['treatment']['metrics']['makespan_s'],
+        'control_in_sla': row['control']['metrics']['in_sla'],
+        'treatment_in_sla': row['treatment']['metrics']['in_sla'],
+        'delta': row['delta'],
+    }}
+print('Compact paired summary:', json.dumps(summary, sort_keys=True), flush=True)
+preserve('targeted-treatment', 0)
 """
     notebook["cells"][4] = cell(run)
     return notebook
