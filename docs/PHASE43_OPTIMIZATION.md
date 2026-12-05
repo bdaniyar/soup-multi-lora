@@ -251,3 +251,48 @@ As a CPU-only check, a local synthetic set of 48 rows using the pinned tokenizer
 Commit `22297d1` adds opt-in synchronous row preparation on two or four private tokenizer copies, per-request preparation and API-handler timing, and a queue-to-worker-start timestamp. The default remains one worker. Every example still uses Soup 0.78.0's official formatter and assistant-only labels; the request waits for all futures, retains original row order, and is rejected before enqueue if any row has no supervised tokens after truncation. The exact input IDs and labels match the sequential path in CPU regression tests. Commit `0ee6a55` adds per-tier/all-request POST, prepare, queue, acceptance, training and end-to-end percentile summaries. Commit `9aa6a78` reuses the same pinned model snapshot across A/B variants and removes that cache afterward, so a second full model download is avoided. Commit `899db89` records the first worker-start acknowledgment for queue time even if a job is later retried.
 
 Local regression is 77 passed, 2 CUDA tests skipped, with the existing Starlette `TestClient` warning. A Burst-only paired T4 notebook is prepared at `.local/kaggle-cli/phase43-prepare-workers-burst-pair-v14` from branch HEAD `e086196dd90778d81b4d7efd9b5aa0155f77d206` (source ZIP SHA-256 `d4f33b35c527c62f8b6f9a98eb88552cdd836ca3858ba3c8ac62f1ae90a9826e`; notebook SHA-256 `6324b66302586d7298d1a7c3814cc1b2f57bb36686ac9ec7d679936999c86f63`, 128,324 bytes). The control and treatment use the same source snapshot and differ only by `--prepare-workers=4`. It reports client POST p50/p95, internal preparation and handler time, arrival-to-ack spread, queue-to-worker-start, fast/batch SLA, makespan, ratio, quality, delivery and acknowledged shutdown. After v13's evidence was verified, Kaggle CLI uploaded it as private kernel `dnaiyarbbb/phase43-prepare-workers-burst-pair-v14`, version 1, at 2026-12-05 07:50:43 UTC. The remote pull shows GPU, Internet and the official competition input enabled. All five cell sources match the prepared notebook, and the decoded source bundle and runners match Git `e086196`. It was the only active GPU run. No API or default training behavior is promoted based on the local CPU measurement.
+
+### Burst preparation T4 pair: private Kaggle version 14
+
+Kaggle CLI reported `COMPLETE` for `dnaiyarbbb/phase43-prepare-workers-burst-pair-v14/1`. The runtime preflight found two Tesla T4 GPUs (15,360 MiB, driver 580.178.04) with no compute processes. This new kernel mounted the official kit at `/kaggle/input/competitions/soup-backend-multi-lora`, a different path from earlier kernels; the runner found it and verified all 11 pinned files. Runtime was Python 3.13.16, PyTorch 2.11.0+cu130, Transformers 5.16.1, tokenizers 0.23.1, PEFT 0.22.0 and soup-cli 0.78.0, with model revision `c1899de289a04d12100db370d81485cdf75e47ca`. Setup took 29.8 s, including a 5.75 s dependency plan and a 20.94 s install. Readiness was 91.22 s for control, which downloaded the model, and 56.39 s for treatment, which reused the same snapshot. Runner wall times were 907.9 s and 869.3 s, and the notebook ran for 2,043 s in total (34.1 min, about 1.14 two-GPU hours). Both variants logged `prepare_workers` 1 and 4 respectively, and each recorded 57 successful POST, preparation and worker-start events, including the API probe. Each delivered 56/56 Burst adapters and passed API and quality, with no OOM or overflow retries. Both passed strict shutdown: two Stop acknowledgments, exit codes `[0, 0]`, no worker PIDs, 0 MiB on both GPUs and no GPU processes. The executed notebook saved normally at 133,686 bytes.
+
+Request path, all 56 Burst jobs unless stated (seconds; p95 by inclusive linear interpolation):
+
+| Measure | Control, 1 worker | Treatment, 4 workers |
+|---|---:|---:|
+| Client POST p50 / p95 / max | 0.5325 / 1.1490 / 1.6150 | 0.3760 / 0.7030 / 0.9630 |
+| API handler p50 / p95 | 0.5274 / 1.1422 | 0.3716 / 0.6952 |
+| `self.prepare` p50 / p95 / max | 0.5252 / 1.1376 / 1.5965 | 0.3693 / 0.6900 / 0.9497 |
+| `self.prepare` share of summed client POST | 98.6% (32.812 / 33.275 s) | 97.9% (22.462 / 22.954 s) |
+| Client time outside the handler, sum of 56 | 0.312 s | 0.320 s |
+| Preparation per example, p50 | 3.475 ms | 2.553 ms |
+| Batch POST sum / last batch acknowledgment | 30.496 / 30.495 s | 20.908 / 20.907 s |
+| Batch arrival-to-ack p50 / p95 | 13.387 / 28.605 | 9.880 / 19.836 |
+| Fast arrival-to-ack p95 / max | 4.517 / 5.751 | 0.514 / 0.540 |
+| All acknowledgments, from scenario start | 0.333–275.191 | 0.302–275.153 |
+
+Queue, training and outcome:
+
+| Measure | Control, 1 worker | Treatment, 4 workers |
+|---|---:|---:|
+| Batch queue-to-worker-start p50 / p95 / max | 153.5 / 399.0 / 415.1 s | 172.7 / 405.4 / 430.9 s |
+| Batch training window p50 / p95 | 54.13 / 85.05 s | 52.52 / 85.91 s |
+| Batch time outside training p50 / p95 | 172.5 / 422.5 s | 181.2 / 422.3 s |
+| Batch end-to-end p50 / p95 | 234.0 / 495.9 s | 225.9 / 489.7 s |
+| Fast queue-to-worker-start p50 / p95 | 4.48 / 12.06 s | 5.50 / 13.76 s |
+| Fast / batch on time | 5/6 / 37/50 | 6/6 / 36/50 |
+| In SLA / delivered | 42/56 / 56/56 | 42/56 / 56/56 |
+| Makespan / ratio | 525.2 s / 1.2524 | 523.3 s / 1.2576 |
+| Fast p95 slowdown | 3.329 | 4.587 |
+| Batch misses / total lateness | 13 / 1,164.9 s | 14 / 1,132.8 s |
+| Quality mean / max Δ | 0.000063 / 0.014733 | 0.000064 / 0.014715 |
+| Peak allocated / reserved | 9.69 / 14.23 GiB | 10.08 / 14.34 GiB |
+| Tokenizer setup at startup | 0.67 s | 4.07 s |
+
+Synchronous preparation accounts for nearly all of POST time. In control, `self.prepare` was 98.6% of summed client POST time. HTTP transfer, JSON parsing, Pydantic validation and client overhead together took 0.31 s across all 56 requests. On Kaggle, preparation took 3.5 ms per example, versus 0.32 ms on the earlier macOS fixture. Four private tokenizer copies sped up preparation per example by 1.36×, not 4×, and cut the batch acknowledgment window from 30.5 s to 20.9 s. Soup's Python chat-template formatting runs under the GIL; parallel threads overlap only part of the work.
+
+Faster acknowledgment did not translate into Burst SLA. In-SLA stayed at 42/56. Batch on-time fell by one and fast on-time rose by one. The ratio changed by +0.0052, far inside the 0.149 run-to-run Burst range of the unchanged configuration. Requests reached the queue earlier and then waited longer: batch queue-to-worker-start p50 rose from 153.5 s to 172.7 s. The late batch jobs waited 270–431 s in the queue, compared with 4–31 s for acknowledgment. Only two control misses, `bu-49` (9.9 s late, acknowledged at 30.5 s) and `bu-39` (20.1 s late, acknowledged at 23.9 s), were late by less than their whole acknowledgment delay. In v13 control the corresponding two were `bu-30` and `bu-49`. Instant POSTs could therefore rescue at most two batch jobs, and only if every saved second became an earlier completion. In treatment, `bu-49` finished 8.7 s earlier but still missed by 1.2 s, `bu-39` met its deadline, and `bu-10` and `bu-13` became misses. Admission reordered work on already saturated GPUs. The extra fast job is not attributable to preparation: `bf-03` was acknowledged 0.32 s sooner, but its queue time fell from 13.2 s to 2.4 s. Training windows did not slow under the four CPU threads (batch p50 54.1 → 52.5 s). Tokenizer copies added about 3.4 s to startup.
+
+The diagnosis confirms that the external POST delay comes from synchronous tokenization, but it rejects the hypothesis that this delay costs material Burst score. Keep `--prepare-workers=1` as the default. The flag stays opt-in and is not selected by `run.sh`. The measured Burst bottleneck is GPU throughput: 50 batch jobs arrive at time zero, and each late job spent at least 9 times longer in the queue than in acknowledgment (minimum 281.5 s versus 30.5 s for control `bu-49`). Early HTTP 200 without validation would not address this and remains excluded because invalid jobs must receive 400 before acceptance.
+
+Evidence is in `.local/phase43/cli-evidence/phase43-prepare-workers-burst-pair-v14` and `~/Downloads/phase43-prepare-workers-burst-pair-v14`, with identical copies. The setup, control and treatment ZIPs passed CRC checks and `verify_stand_evidence` (21 source files and 11 kit files). Their SHA-256 values are `73894008b4765808cdff71fbf28a1b4cd4d7778554d4656dc89fbffb9c57f800`, `2f2a9442a96111b261e8122e1c21682654dc7a38356f4012c28fbbb4304292f0` and `97a0f25d1d199eeffd994b9e072815787c124ffdebcf08cbe87be1ff5c077788`. The per-job table rebuilt from both archives' `drive.json` and service logs is saved beside them as `burst-per-job-analysis.json`.

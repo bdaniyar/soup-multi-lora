@@ -315,7 +315,7 @@
         "warnings": 1
       },
       "gpu_ab_status": "completed_rejected_fast_slack_treatment",
-      "next_step": "v13 complete and verified (prioritize-steps inconclusive, not promoted). Burst-only prepare-workers A/B is private kernel dnaiyarbbb/phase43-prepare-workers-burst-pair-v14/1.",
+      "next_step": "Full unchanged official stand of the default HEAD service (candidate 434dd9d, prepare_workers=1) is private kernel dnaiyarbbb/phase43-full-official-v15/1.",
       "fast_slack_status": "rejected_after_paired_t4_scenario_regression",
       "notebook_version": 13,
       "notebook_execution_status": "v12 ERROR was disk full (ENOSPC) during notebook save after GPU stages completed",
@@ -335,7 +335,21 @@
       "gpu_preflight_confirmed": true,
       "v13_result": "benchmarks/phase43-experiments.json#prioritize_steps_pair_v13",
       "default_service_behavior_at_head": "583dae3 behavior plus 3.5 s shutdown grace and request timing telemetry; --fast-slack-admission, --prioritize-steps and --prepare-workers>1 are opt-in and not selected by run.sh",
-      "shutdown_fix_official_wrapper_verified": false
+      "shutdown_fix_official_wrapper_verified": false,
+      "v14_result": "benchmarks/phase43-experiments.json#post_admission_preparation: tokenization confirmed as the POST cost; --prepare-workers=4 not promoted",
+      "full_stand_v15": {
+        "kernel_ref": "dnaiyarbbb/phase43-full-official-v15/1",
+        "candidate_commit": "434dd9dd7f6f2de6e943dbd4e2cf538aa4dfd7d3",
+        "service_code_identical_to": [
+          "e086196dd90778d81b4d7efd9b5aa0155f77d206"
+        ],
+        "source_bundle_sha256": "adb5cb1431f74ea381882c667096f69f403b4bc1d73497ce8189aeb225312492",
+        "source_files": 19,
+        "notebook_sha256": "8a869ecb6c374dc51475b9febad8560689c8c08981246e9098808facc15e812c",
+        "pushed_utc": "2026-12-05T08:38:35Z",
+        "purpose": "Verify the 3.5 s shutdown grace under the official 5 s SIGKILL and re-measure the default candidate",
+        "status": "pushed"
+      }
     },
     "kernel_renamed_to": {
       "kernel_ref": "dnaiyarbbb/phase43-prioritize-steps-pair-v13",
