@@ -3636,7 +3636,15 @@
       "gpu_preflight_confirmed": false,
       "initial_kaggle_log_empty_while_running": true,
       "cli_title_slug_warning": "Kaggle resolved the title to a new private kernel slug; remote pull confirms correct source and configuration. Version 13 is running only there.",
-      "created_utc": "not yet confirmed from runtime log"
+      "created_utc": "not yet confirmed from runtime log",
+      "remote_source_bundle_verified_locally": {
+        "candidate_commit": "2d36206c5ee45ed0c94272a3fb8e56606c25d479",
+        "bundle_sha256": "3f7e5476070523fe7b16075ce3842b1e70d77fe0201286b62d7ca51fba0de40b",
+        "source_files_verified": 21,
+        "official_runner_bytes_verified": true,
+        "targeted_runner_bytes_verified": true,
+        "remote_runtime_preflight_verified": false
+      }
     },
     "targeted_scenario_geomeans": {
       "control": 1.17702,

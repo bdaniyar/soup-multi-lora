@@ -305,7 +305,7 @@
     "gpu_resources_released": true,
     "next_candidate": {
       "implementation_commit_fast_slack": "2068644654125cff44ecffd0be6035a4410d086d",
-      "current_branch_commit": "83cfab5df106f222b4c980cb1b6cb0c0ae245d2c",
+      "current_branch_commit": "aa7fd71a8a47ef9c87bf541c2fb38828a5062ecb",
       "fast_slack_flag": "--fast-slack-admission",
       "fast_slack_default_enabled": false,
       "shutdown_grace_seconds": 3.5,
@@ -329,7 +329,10 @@
       "notebook_status": "private_v13_running_before_gpu_preflight_confirmation",
       "kaggle_kernel_ref": "dnaiyarbbb/phase43-prioritize-steps-pair-v13",
       "remote_notebook_sha256": "c9a080e6bb68554de9849a391588c47cb616627056dcae566429e9cd8529c876",
-      "remote_cells_match_prepared_notebook": true
+      "remote_cells_match_prepared_notebook": true,
+      "remote_source_bundle_sha256": "3f7e5476070523fe7b16075ce3842b1e70d77fe0201286b62d7ca51fba0de40b",
+      "remote_source_files_verified_locally": 21,
+      "gpu_preflight_confirmed": false
     }
   },
   "original_cancelled_attempt": {
