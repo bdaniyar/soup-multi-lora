@@ -3749,5 +3749,108 @@
     "verification_notebook_version": 12,
     "candidate_commit": "2d36206c5ee45ed0c94272a3fb8e56606c25d479",
     "shutdown_grace_seconds": 3.5
+  },
+  "post_admission_preparation": {
+    "status": "v11_post_window_measured_internal_prepare_unmeasured_v14_prepared_waiting_for_v13_gpu_run",
+    "baseline_archive": ".local/phase43/cli-evidence/phase43-official-per-worker-v11/soup-phase4-official-20261204T225100.282535Z-official.zip",
+    "baseline_archive_sha256": "e87d1484700e85c72bae4f9e99d7f82e52c1faa5ca71f48f03537a2e82e2cbec",
+    "candidate_commit": "899db892ca6a9ef8a018afe702e1680d2db3d5cc",
+    "p95_method": "inclusive linear interpolation",
+    "burst_v11": {
+      "jobs": 56,
+      "delivered": "56/56",
+      "in_sla": "43/56",
+      "fast_in_sla": "6/6",
+      "batch_in_sla": "37/50",
+      "makespan_seconds": 498.2,
+      "ratio": 1.3525,
+      "all_post_seconds": {
+        "p50": 0.5445,
+        "p95": 1.13525,
+        "max": 1.767,
+        "sum": 34.207
+      },
+      "batch_post_seconds": {
+        "p50": 0.5445,
+        "p95": 1.15835,
+        "max": 1.767,
+        "sum": 31.27
+      },
+      "batch_submit_start_span_seconds": 30.479,
+      "batch_last_post_ack_seconds_from_scenario_start": 31.267,
+      "batch_arrival_to_post_ack_seconds": {
+        "p50": 14.441,
+        "p95": 29.51625,
+        "max": 31.267
+      },
+      "fast_post_seconds": {
+        "p50": 0.446,
+        "p95": 0.82975,
+        "max": 0.896
+      },
+      "all_last_post_ack_seconds_from_scenario_start": 275.2,
+      "fast_arrival_span_seconds": [
+        25.0,
+        275.0
+      ],
+      "batch_misses": 13,
+      "batch_total_lateness_seconds": 989.759,
+      "batch_end_to_end_median_seconds": 220.7715,
+      "batch_training_median_seconds": 54.2743692285,
+      "batch_outside_training_median_seconds": 166.8694467975,
+      "internal_prepare_timing_available": false,
+      "interpretation": "POST intake is a measurable window and may affect borderline jobs; archived data do not attribute it to tokenization, while long queue/outside-training time dominates the broad SLA tail.",
+      "all_post_ack_range_seconds_from_scenario_start": [
+        0.377,
+        275.2
+      ],
+      "all_post_ack_span_seconds": 274.823
+    },
+    "local_cpu_microbenchmark": {
+      "status": "synthetic macOS ARM64 only; not T4 evidence",
+      "fixture_rows": 48,
+      "pinned_tokenizer": true,
+      "median_prepare_seconds": {
+        "workers_1": 0.0155,
+        "workers_2": 0.0114,
+        "workers_4": 0.0114
+      }
+    },
+    "implementation": {
+      "preparation_default_workers": 1,
+      "allowed_workers": [
+        1,
+        2,
+        4
+      ],
+      "candidate_flag": "--prepare-workers=4",
+      "http_400_before_enqueue_for_zero_supervision": true,
+      "same_order_and_exact_input_ids_labels_cpu_checked": true,
+      "same_pinned_model_cache_reused_across_pair": true,
+      "local_regression": {
+        "passed": 77,
+        "skipped_cuda": 2,
+        "warnings": 1
+      }
+    },
+    "burst_ab": {
+      "status": "prepared_not_uploaded_while_v13_gpu_run_active",
+      "notebook": ".local/kaggle-cli/phase43-prepare-workers-burst-pair-v14/soup-phase43-prepare-workers-burst-pair-v14.ipynb",
+      "notebook_sha256": "b9dd3943dff8d25feb828393c4e2f77ba19125ca0817770f5e9f03a95fe1b0ac",
+      "source_bundle_sha256": "bf0a4a5c442e7df3831ff796e190a74259f04220d99a0cbc08191ab5977da9d7",
+      "notebook_bytes": 128324,
+      "candidate_and_tools_commit": "899db892ca6a9ef8a018afe702e1680d2db3d5cc",
+      "scenarios": "burst",
+      "treatment_only_change": "--prepare-workers=4",
+      "active_kernel": "dnaiyarbbb/phase43-prioritize-steps-pair-v13/13",
+      "source_files": 21
+    },
+    "promotion": "Requires paired Burst T4 results; no default or candidate promotion until the full four-scenario stand and all quality/isolation/API/delivery/shutdown gates pass.",
+    "implementation_commits": {
+      "synchronous_tokenizer_copies_and_request_timing": "22297d1dee3d96e5feb8a18eb75e69a2ace4d103",
+      "request_acceptance_and_queue_summary": "0ee6a55161fc9fc8448f83d853a363450a5e6a2a",
+      "shared_model_cache": "9aa6a78835a8cf7353172de991eec9b143642758",
+      "first_worker_start_on_retry": "899db892ca6a9ef8a018afe702e1680d2db3d5cc"
+    }
   }
 }
