@@ -3754,7 +3754,7 @@
     "status": "v11_post_window_measured_internal_prepare_unmeasured_v14_prepared_waiting_for_v13_gpu_run",
     "baseline_archive": ".local/phase43/cli-evidence/phase43-official-per-worker-v11/soup-phase4-official-20261204T225100.282535Z-official.zip",
     "baseline_archive_sha256": "e87d1484700e85c72bae4f9e99d7f82e52c1faa5ca71f48f03537a2e82e2cbec",
-    "candidate_commit": "899db892ca6a9ef8a018afe702e1680d2db3d5cc",
+    "candidate_commit": "1d0288070262ac7059d1f9ad26e99b7ca76bed44",
     "p95_method": "inclusive linear interpolation",
     "burst_v11": {
       "jobs": 56,
@@ -3836,10 +3836,10 @@
     "burst_ab": {
       "status": "prepared_not_uploaded_while_v13_gpu_run_active",
       "notebook": ".local/kaggle-cli/phase43-prepare-workers-burst-pair-v14/soup-phase43-prepare-workers-burst-pair-v14.ipynb",
-      "notebook_sha256": "b9dd3943dff8d25feb828393c4e2f77ba19125ca0817770f5e9f03a95fe1b0ac",
-      "source_bundle_sha256": "bf0a4a5c442e7df3831ff796e190a74259f04220d99a0cbc08191ab5977da9d7",
+      "notebook_sha256": "b639595cffe92d168c7faec0c727da193db5fb2150f5e17034a7ae0e44169ab7",
+      "source_bundle_sha256": "981e5973d567a514e1c1c77737d8b4264d3e91caddac7844acd5c95f3ded5480",
       "notebook_bytes": 128324,
-      "candidate_and_tools_commit": "899db892ca6a9ef8a018afe702e1680d2db3d5cc",
+      "candidate_and_tools_commit": "1d0288070262ac7059d1f9ad26e99b7ca76bed44",
       "scenarios": "burst",
       "treatment_only_change": "--prepare-workers=4",
       "active_kernel": "dnaiyarbbb/phase43-prioritize-steps-pair-v13/13",
