@@ -522,7 +522,7 @@
     "submitted": false,
     "kaggle_writeup_draft": {
       "url": "https://www.kaggle.com/competitions/soup-backend-multi-lora/writeups/new-writeup-1796475215993",
-      "checked_almaty": "2026-12-05 18:35",
+      "checked_almaty": "2026-12-05 18:32",
       "status": "Draft (In Progress), saved, not submitted",
       "title": "Soup Multi-LoRA: shared-batch multi-tenant LoRA training on two T4s",
       "subtitle": "Independent LoRA adapters trained in shared batches on one frozen Qwen3-0.6B per T4; open-seed score 1.0394 (threshold 1.20).",
