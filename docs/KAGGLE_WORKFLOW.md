@@ -24,6 +24,13 @@ The participant's updated submission deadline is **2026-12-05 at 21:00 Almaty ti
   - `phase43-full-official-v15` will be another once its queued run completes.
 - **Writeup draft.** The draft is [WRITEUP_DRAFT.md](WRITEUP_DRAFT.md). Its results section must match the notebook that is finally attached.
 
+**Update, 2026-12-05 19:34 Almaty.** The batch queue did not start v15 in 5 hours, so the last full run used an interactive draft instead.
+
+- **Run.** The v16 notebook (`7d8ee04`) ran once with Run All in `dnaiyarbbb/notebook504ee3b1e2` on T4 ×2. It scored 1.119 with all gates and both worker Stop acknowledgments.
+- **Saved version with output.** **Save Version → Quick Save → Advanced Settings → Save Output → Save output for this version when creating a Quick Save** created version 1 (scriptVersionId 378532359). That version is COMPLETE and keeps `/kaggle/working`, including `solution/` and `stand-out/`. A Quick Save with the default *Never save output* keeps no files.
+- **Writeup.** With the participant's approval, the submitted Writeup now attaches this notebook, uses [WRITEUP_V16_DRAFT.md](WRITEUP_V16_DRAFT.md) and reports 1.119.
+- **Deviation.** This is not a Save & Run All batch commit. The saved outputs come from one top-to-bottom Run All in a fresh session.
+
 ## Interactive experiments through Kaggle Jupyter Server
 
 The participant's latest workflow uses the authenticated official CLI first for private development uploads, configuration, execution, monitoring and downloads. A private interactive draft with the supported Jupyter Server connection is the fallback when CLI execution is unavailable or saved-run queues stall. With Jupyter, the local `.ipynb` stays in the workspace while its cells execute on Kaggle. Reserve **Save & Run All** for the final submission notebook. Reassess a queued development run after 10 minutes. Before starting a replacement, confirm that the queued version has not begun and that Kaggle reports its cancellation. [Kaggle Notebooks](https://www.kaggle.com/docs/notebooks) · [VS Code remote kernels](https://code.visualstudio.com/docs/datascience/jupyter-kernel-management#_existing-jupyter-server)

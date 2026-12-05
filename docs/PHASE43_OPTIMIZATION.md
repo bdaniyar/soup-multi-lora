@@ -298,3 +298,24 @@ Faster acknowledgment did not translate into Burst SLA. In-SLA stayed at 42/56. 
 The diagnosis confirms that the external POST delay comes from synchronous tokenization, but it rejects the hypothesis that this delay costs material Burst score. Keep `--prepare-workers=1` as the default. The flag stays opt-in and is not selected by `run.sh`. The measured Burst bottleneck is GPU throughput: 50 batch jobs arrive at time zero, and each late job spent at least 9 times longer in the queue than in acknowledgment (minimum 281.5 s versus 30.5 s for control `bu-49`). Early HTTP 200 without validation would not address this and remains excluded because invalid jobs must receive 400 before acceptance.
 
 Evidence is in `.local/phase43/cli-evidence/phase43-prepare-workers-burst-pair-v14` and `~/Downloads/phase43-prepare-workers-burst-pair-v14`, with identical copies. The setup, control and treatment ZIPs passed CRC checks and `verify_stand_evidence` (21 source files and 11 kit files). Their SHA-256 values are `73894008b4765808cdff71fbf28a1b4cd4d7778554d4656dc89fbffb9c57f800`, `2f2a9442a96111b261e8122e1c21682654dc7a38356f4012c28fbbb4304292f0` and `97a0f25d1d199eeffd994b9e072815787c124ffdebcf08cbe87be1ff5c077788`. The per-job table rebuilt from both archives' `drive.json` and service logs is saved beside them as `burst-per-job-analysis.json`.
+
+## Full official evaluation: interactive v16 with the group-SIGTERM fix
+
+The v16 notebook embeds candidate and tooling commit `7d8ee04bd55f598e97377f0493cae26d9d0da87a` (bundle `9cef5ce62e1bbd7b52a40703bf360698642dcac9ea6d9e869b346a3343300647`). It was imported into the private interactive draft `dnaiyarbbb/notebook504ee3b1e2` and run once with Run All on GPU T4 ×2 with Internet on. The service code differs from `583dae3` by the worker SIGTERM fix, the 3.5 s shutdown grace and request-timing telemetry. The opt-in fast-slack and parallel-preparation flags stay off, and `run.sh` is unchanged.
+
+Preflight reported two Tesla T4 GPUs (15,360 MiB each, driver 580.178.04). Readiness took 86 s; the official wrapper took 2,260.57 s; the notebook recorded 2,292.24 s. Peak allocated/reserved memory was 10.90/15.42 GB. There were no service requeues, OOM retries or overflow retries.
+
+| Scenario | Ratio | Makespan | In SLA | Delivered | Fast on time | Batch on time | Fast p95 slowdown | Quality mean/max Δ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Steady | 1.0807 | 356.6 s | 39/40 | 40/40 | 12/13 | 27/27 | 4.733 | −0.0022 / 0.0141 |
+| Burst | 1.2689 | 518.4 s | 42/56 | 56/56 | 6/6 | 36/50 | 5.30 | 0.0000 / 0.0147 |
+| Hetero | 0.9518 | 412.0 s | 28/30 | 30/30 | 7/9 | 21/21 | 5.948 | −0.0003 / 0.0498 |
+| Tiny | 1.2028 | 296.5 s | 60/60 | 60/60 | 12/12 | 48/48 | 3.47 | 0.0015 / 0.0646 |
+
+The official score was **1.119** (1.1194) against the 1.20 threshold. API, quality, isolation and all-four-scenario gates passed. All 186 scenario adapters and both isolation rounds (6/6 and 5/5) were delivered. Canary neighbour deltas were at most 0.0015, A learned 7.314 → 1.083, and the garbage-neighbour delta was 0.0002. The tie-break mean fast p95 was 4.862.
+
+**Graceful shutdown passed on T4.** Both workers recorded `reason=shutdown`, `exit_code=0` and `stop_acknowledged=true`, 0.0002 s apart. No service worker PID remained after the wrapper, and both GPUs reported 0 MiB with no processes before the quality phase. This confirms the group-SIGTERM diagnosis and the `7d8ee04` fix through the unchanged official wrapper.
+
+The score is 0.055 below the `583dae3` full run with the same scheduling configuration. The ratio differences are Steady −0.058, Burst −0.084, Hetero −0.061 and Tiny −0.015. The Burst (1.2689) and Hetero (0.9518) ratios fall inside the ranges already measured for the unchanged configuration (1.2419–1.3908 and 0.9370–1.0125). Steady and Tiny have no repeated measurements, so their spread is unknown. The differences are not attributed to the shutdown change, which acts only after the drive and isolation phases.
+
+After the run, a **Quick Save** with *Save output for this version* created version 1 (scriptVersionId 378532359, status COMPLETE). Its output contains `solution/` and `stand-out/`; `solution/run.sh` matches `7d8ee04`, and `stand-out/score.md` matches the evidence archive byte for byte. The draft session was then stopped. With the participant's approval, the Writeup was updated before the deadline to attach this notebook instead of `notebookb2e9336ce9` and to report 1.119. Evidence is in `~/Downloads/phase43-official-v16-interactive`. The official archive SHA-256 is `2a9ac197c23bfb8afa456151002fa5de55d95bc3f62bf4784cf2c2a809a6958a`, and the setup archive SHA-256 is `07ea269fd42f45bbacf9059aea8ef69b3bd4b29485aca6ab047ca2606ddd68bb`. Both passed CRC checks and `verify_stand_evidence` (19 source files and 11 kit files).

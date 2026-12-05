@@ -522,25 +522,164 @@
     "submitted": true,
     "kaggle_writeup_draft": {
       "url": "https://www.kaggle.com/competitions/soup-backend-multi-lora/writeups/new-writeup-1796475215993",
-      "checked_almaty": "2026-12-05 18:36",
-      "status": "Submitted by the participant; editable until 2026-12-05 21:00 GMT+5",
+      "checked_almaty": "2026-12-05 19:34",
+      "status": "Submitted; updated by Update Submission with the participant's approval; editable until 2026-12-05 21:00 GMT+5",
       "title": "Soup Multi-LoRA: shared-batch multi-tenant LoRA training on two T4s",
-      "subtitle": "Independent LoRA adapters trained in shared batches on one frozen Qwen3-0.6B per T4; open-seed score 1.0394 (threshold 1.20).",
-      "body": "docs/WRITEUP_PHASE41_DRAFT.md without the top comment; Development process section left for the organizer's answer",
-      "project_link": "dnaiyarbbb/notebookb2e9336ce9 (private; Kaggle states it becomes public when the competition ends)",
-      "card_image": ".local/submission/writeup-card-560x280.png",
+      "subtitle": "Independent LoRA adapters trained in shared batches on one frozen Qwen3-0.6B per T4; open-seed score 1.119 (threshold 1.20).",
+      "body": "docs/WRITEUP_V16_DRAFT.md without the top comment; Development process section left for the organizer's answer",
+      "project_link": "dnaiyarbbb/notebook504ee3b1e2 (private; Kaggle states it becomes public when the competition ends); notebookb2e9336ce9 link removed",
+      "card_image": ".local/submission/writeup-card-v16-560x280.png",
       "checklist": "complete",
       "kaggle_deadline": "2026-12-05 21:00 GMT+5",
       "track": "Backend",
       "writeup_license": "CC BY 4.0 (Kaggle writeup setting)",
       "development_process_section": "empty"
     },
-    "submitted_notebook": {
+    "previous_submitted_notebook": {
       "kernel_ref": "dnaiyarbbb/notebookb2e9336ce9/1",
       "latest_version_after_submit": 1,
       "status": "KernelWorkerStatus.COMPLETE",
       "score": 1.0394,
       "score_passed": false
+    },
+    "submitted_notebook": {
+      "kernel_ref": "dnaiyarbbb/notebook504ee3b1e2/1",
+      "script_version_id": 378532359,
+      "latest_version_after_update": 1,
+      "status": "KernelWorkerStatus.COMPLETE",
+      "score": 1.1194,
+      "score_passed": false,
+      "note": "Quick Save version that keeps the outputs of the interactive Run All; not a Save & Run All batch commit"
     }
+  },
+  "v16_interactive_full_run": {
+    "status": "complete",
+    "kernel_ref": "dnaiyarbbb/notebook504ee3b1e2/1",
+    "url": "https://www.kaggle.com/code/dnaiyarbbb/notebook504ee3b1e2",
+    "script_version_id": 378532359,
+    "execution": "interactive draft Run All on GPU T4 x2, Internet on; version 1 created by Quick Save with 'Save output for this version'",
+    "kaggle_status": "KernelWorkerStatus.COMPLETE",
+    "candidate_commit": "7d8ee04bd55f598e97377f0493cae26d9d0da87a",
+    "source_bundle_sha256": "9cef5ce62e1bbd7b52a40703bf360698642dcac9ea6d9e869b346a3343300647",
+    "source_files_verified": 19,
+    "official_kit_files_verified": 11,
+    "started_utc": "2026-12-05T13:48:18.323452+00:00",
+    "notebook_elapsed_seconds": 2292.242971,
+    "official_wrapper_seconds": 2260.573302748,
+    "cold_readiness_seconds": 86,
+    "gpus": [
+      "Tesla T4 15360 MiB",
+      "Tesla T4 15360 MiB"
+    ],
+    "peak_allocated_bytes": 10904282112,
+    "peak_reserved_bytes": 15424552960,
+    "official_score": {
+      "score": 1.1194,
+      "displayed": 1.119,
+      "passed": false,
+      "pass_threshold": 1.2,
+      "ratios": {
+        "steady": 1.0807,
+        "burst": 1.2689,
+        "hetero": 0.9518,
+        "tiny": 1.2028
+      },
+      "gates": {
+        "api": true,
+        "quality": true,
+        "isolation": true,
+        "all_four_scenarios": true
+      },
+      "tiebreak_fast_p95": 4.862
+    },
+    "scenarios": {
+      "steady": {
+        "in_sla": 39,
+        "jobs": 40,
+        "delivered": 40,
+        "makespan_s": 356.6,
+        "gpu_hours": 0.1981,
+        "fast_on_time": "12/13",
+        "batch_on_time": "27/27"
+      },
+      "burst": {
+        "in_sla": 42,
+        "jobs": 56,
+        "delivered": 56,
+        "makespan_s": 518.4,
+        "gpu_hours": 0.288,
+        "fast_on_time": "6/6",
+        "batch_on_time": "36/50"
+      },
+      "hetero": {
+        "in_sla": 28,
+        "jobs": 30,
+        "delivered": 30,
+        "makespan_s": 412.0,
+        "gpu_hours": 0.2289,
+        "fast_on_time": "7/9",
+        "batch_on_time": "21/21"
+      },
+      "tiny": {
+        "in_sla": 60,
+        "jobs": 60,
+        "delivered": 60,
+        "makespan_s": 296.5,
+        "gpu_hours": 0.1647,
+        "fast_on_time": "12/12",
+        "batch_on_time": "48/48"
+      }
+    },
+    "isolation": {
+      "pass": true,
+      "max_canary_neighbour_delta": 0.0015,
+      "canary_A_loss": [
+        7.3138,
+        1.0829
+      ],
+      "garbage_delta": 0.0002,
+      "deliveries": {
+        "round1": "6/6",
+        "round2": "5/5"
+      }
+    },
+    "total_adapters_delivered": 197,
+    "service_requeues": 0,
+    "oom_retries": 0,
+    "overflow_retries": 0,
+    "shutdown": {
+      "workers": [
+        {
+          "index": 0,
+          "reason": "shutdown",
+          "exit_code": 0,
+          "stop_acknowledged": true
+        },
+        {
+          "index": 1,
+          "reason": "shutdown",
+          "exit_code": 0,
+          "stop_acknowledged": true
+        }
+      ],
+      "service_worker_pids_absent_after_wrapper": true,
+      "gpus_free_before_quality": true,
+      "group_sigterm_fix_verified_on_t4": true
+    },
+    "outputs": {
+      "solution_present": true,
+      "stand_out_present": true,
+      "solution_run_sh_matches_git_7d8ee04": true,
+      "stand_out_score_md_matches_evidence_archive": true,
+      "stand_out_score_md_sha256": "b83eda16bef7e85c6b5a8b7fc648dc1e2aa6fbfddd2e4b819110479874132953",
+      "stand_out_score_json_sha256": "a9fc296c69ae4ad43fdcbc2786d86d497fba830c746082bfffae125accc5b216"
+    },
+    "evidence": {
+      "directory": "~/Downloads/phase43-official-v16-interactive",
+      "official_zip_sha256": "2a9ac197c23bfb8afa456151002fa5de55d95bc3f62bf4784cf2c2a809a6958a",
+      "setup_zip_sha256": "07ea269fd42f45bbacf9059aea8ef69b3bd4b29485aca6ab047ca2606ddd68bb",
+      "crc_and_verify_stand_evidence": "passed"
+    },
+    "draft_session": "stopped after evidence retrieval; no active events"
   }
 }
