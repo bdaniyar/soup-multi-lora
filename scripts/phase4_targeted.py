@@ -71,7 +71,7 @@ def run_logged(command, log, env):
         subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, env=env, check=True)
 
 
-def run(kit, solution, out, evidence, flags, scenarios):
+def run(kit, solution, out, evidence, flags, scenarios, model_cache=None):
     reference = kit / "reference.json"
     paths = out / "drive"
     paths.mkdir(parents=True, exist_ok=False)
@@ -81,7 +81,9 @@ def run(kit, solution, out, evidence, flags, scenarios):
         offline = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
         for key in offline:
             env.pop(key, None)
-        env.update(SOUP_KAGGLE_ENV=str(scratch / "venv"), SOUP_HF_CACHE=str(scratch / "service-model"),
+        cache = Path(model_cache) if model_cache is not None else scratch / "service-model"
+        cache.mkdir(parents=True, exist_ok=True)
+        env.update(SOUP_KAGGLE_ENV=str(scratch / "venv"), SOUP_HF_CACHE=str(cache),
                    HF_HOME=str(scratch / "stand-model"), HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
         before = sample_gpu()
         started = monotonic()
@@ -170,6 +172,8 @@ def run(kit, solution, out, evidence, flags, scenarios):
             "worker_start_acks": len(starts),
             "rejected_preparations": sum(event["event"] == "prepare_rejected" for event in record),
         },
+        "model_acquisition": [event for event in record if event["event"] == "model_acquisition"],
+        "preparation_configuration": [event for event in record if event["event"] == "tokenizer_ready"],
         "workers_stopped": stopped, "shutdown": shutdown,
         "wall_seconds": monotonic()-started,
     }
@@ -191,5 +195,8 @@ if __name__ == "__main__":
     cli.add_argument("--evidence", type=Path, required=True)
     cli.add_argument("--flags", required=True)
     cli.add_argument("--scenarios", default="burst,tiny")
+    cli.add_argument("--model-cache", type=Path,
+                     help="reuse a pinned local model snapshot across paired runs")
     args = cli.parse_args()
-    run(args.kit, args.solution, args.out, args.evidence, json.loads(args.flags), args.scenarios)
+    run(args.kit, args.solution, args.out, args.evidence, json.loads(args.flags), args.scenarios,
+        args.model_cache)

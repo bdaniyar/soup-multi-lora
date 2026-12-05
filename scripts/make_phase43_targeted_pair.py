@@ -49,6 +49,7 @@ TARGET_SHA = {targeted_sha!r}
 assert hashlib.sha256(TARGET.read_bytes()).hexdigest() == TARGET_SHA
 SCENARIOS = {scenarios!r}
 TREATMENT_FLAGS = {tuple(treatment_flags)!r}
+SHARED_MODEL_CACHE = Path('/kaggle/working') / ('.soup-phase43-model-cache-' + RUN.name)
 VARIANTS = {{
     'targeted-control': ['--per-worker-fast-reserve', '--profile-progress'],
     'targeted-treatment': ['--per-worker-fast-reserve', *TREATMENT_FLAGS, '--profile-progress'],
@@ -62,7 +63,8 @@ for label, flags in VARIANTS.items():
     env['PYTHONPATH'] = str(ROOT / 'scripts') + os.pathsep + str(RUN) + os.pathsep + env.get('PYTHONPATH', '')
     command = [str(PYTHON), str(TARGET), '--kit', str(kit_path), '--solution', str(ROOT),
                '--out', str(variant_out), '--evidence', str(variant_evidence),
-               '--flags', json.dumps(flags), '--scenarios', SCENARIOS]
+               '--flags', json.dumps(flags), '--scenarios', SCENARIOS,
+               '--model-cache', str(SHARED_MODEL_CACHE)]
     runner_log = variant_evidence / 'runner.log'
     with runner_log.open('w') as log:
         result = subprocess.run(command, env=env, cwd='/kaggle/working',
@@ -72,6 +74,7 @@ for label, flags in VARIANTS.items():
         shutil.copytree(variant_out, variant_evidence / 'stand-output', dirs_exist_ok=True)
     if code:
         preserve(label, code)
+        shutil.rmtree(SHARED_MODEL_CACHE, ignore_errors=True)
         print(runner_log.read_text(errors='replace')[-5000:], flush=True)
         raise RuntimeError(f'{{label}} failed; its evidence ZIP has been saved.')
     RESULTS[label] = json.loads((variant_evidence / 'targeted.json').read_text())
@@ -149,6 +152,7 @@ for scenario, row in comparison.items():
     }}
 print('Compact paired summary:', json.dumps(summary, sort_keys=True), flush=True)
 preserve('targeted-treatment', 0)
+shutil.rmtree(SHARED_MODEL_CACHE, ignore_errors=True)
 """
     notebook["cells"][4] = cell(run)
     return notebook
