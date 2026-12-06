@@ -2,19 +2,32 @@ import hashlib
 import json
 import logging
 import os
+import signal
+import socket
+import subprocess
+import sys
 import tarfile
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 from time import perf_counter, sleep
+from urllib.request import urlopen
 
+import pytest
+import torch
 from fastapi.testclient import TestClient
 
 from soup_lora.archive import ADAPTER_FILES, publish_archive
 from soup_lora.data import EncodedExample
-from soup_lora.dispatcher import DualService, Task, WaitingJobs
+from soup_lora.dispatcher import (
+    DualService, Task, WaitingJobs, _adaptive_fourth_context_fits, _needs_fast_reservation, training_cost,
+)
 from soup_lora.schema import JobRequest, JobStatus
 from soup_lora.service import Job, Work, create_service_app
-from soup_lora.worker import Assign, BootFailed, Completed, Ready, Started, Step, Stop, Stopping, WorkerEvent
+from soup_lora.worker import (
+    Assign, BootFailed, Completed, Ready, SharedOptions, Started, Step, Stop, Stopping, WorkerConfig, WorkerEvent,
+    cuda_worker,
+)
 
 
 def fake_worker(config, pipe):
@@ -180,6 +193,10 @@ def test_spawned_workers_readiness_parallel_delivery_and_isolation(tmp_path, pay
         assert {a["worker"], b["worker"]} == {0, 1}
         assert max(a["training"]["started"], b["training"]["started"]) < min(a["training"]["finished"], b["training"]["finished"])
         assert all(event["steps"] == 4 and event["model_load_count"] == 1 for event in completed)
+        starts = events(caplog, "job_started")
+        assert len(starts) == 3
+        assert all(isinstance(row["queue_wait_seconds"], (int, float))
+                   and row["queue_wait_seconds"] >= 0 for row in starts)
 
     assert not service.supervisor.is_alive()
     stopped = events(caplog, "worker_stopped")
@@ -251,11 +268,99 @@ def test_slow_acknowledged_shutdown_exits_without_signals(tmp_path, caplog):
     caplog.set_level(logging.INFO, logger="soup_lora.events")
     (tmp_path / "slow_exit").touch()
     service = DualService(prepare, tmp_path, tmp_path, 0, ("0", "1"), worker_target=fake_worker)
+    started = perf_counter()
     with TestClient(create_service_app(service)) as client:
         until(lambda: client.get("/v1/stats").status_code == 200)
+    assert service.shutdown_grace < 5.0
+    assert perf_counter() - started < 5.0
     stopped = events(caplog, "worker_stopped")
     assert len(stopped) == 2
     assert all(item["stop_acknowledged"] and item["exit_code"] == 0 for item in stopped)
+
+
+def stop_like_official_wrapper(tmp_path, *, defer):
+    """Start the fixture service with setsid and stop it like run_stand.sh does."""
+    if defer:
+        (tmp_path / "defer_sigterm").touch()
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(root), os.environ.get("PYTHONPATH", "")])}
+    log = tmp_path / "service.log"
+    with log.open("w") as output:
+        process = subprocess.Popen(
+            [sys.executable, str(Path(__file__).with_name("group_shutdown_service.py")), str(tmp_path), str(port)],
+            stdout=output, stderr=subprocess.STDOUT, env=env, start_new_session=True,
+        )
+    try:
+        def ready():
+            try:
+                with urlopen(f"http://127.0.0.1:{port}/v1/stats", timeout=1) as response:
+                    return response.status == 200
+            except OSError:
+                return False
+
+        until(ready, seconds=60)
+        signalled = perf_counter()
+        os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        exited = perf_counter() - signalled
+    finally:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
+    stopped = [json.loads(line.split("SOUP_EVENT ", 1)[1]) for line in log.read_text().splitlines()
+               if "SOUP_EVENT " in line]
+    # Uvicorn re-raises SIGTERM after its graceful shutdown, so the coordinator's own
+    # return code is -15 either way; the wrapper does not inspect it.
+    return [row for row in stopped if row["event"] == "worker_stopped"], exited
+
+
+def test_group_sigterm_keeps_acknowledged_worker_shutdown(tmp_path):
+    stopped, exited = stop_like_official_wrapper(tmp_path, defer=True)
+    assert exited < 5.0
+    assert [(row["index"], row["generation"]) for row in sorted(stopped, key=lambda r: r["index"])] == [(0, 1), (1, 1)]
+    assert all(row["stop_acknowledged"] and row["exit_code"] == 0 for row in stopped)
+
+
+def test_group_sigterm_without_deferral_kills_workers_before_stop(tmp_path):
+    # Negative control matching official v11: the original workers exited -15 without
+    # acknowledgment. The coordinator may replace them before its own shutdown starts.
+    stopped, _ = stop_like_official_wrapper(tmp_path, defer=False)
+    originals = [row for row in stopped if row["generation"] == 1]
+    assert len(originals) == 2
+    assert {row["exit_code"] for row in originals} == {-signal.SIGTERM}
+    assert not any(row["stop_acknowledged"] for row in originals)
+
+
+def test_cuda_worker_ignores_sigterm_before_loading(monkeypatch):
+    if torch.cuda.is_available():
+        pytest.skip("checks the CPU-only boot failure path")
+    sent = []
+
+    class Pipe:
+        def send(self, message):
+            sent.append(message)
+
+        def close(self):
+            pass
+
+    for name in ("CUDA_VISIBLE_DEVICES", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"):
+        monkeypatch.setenv(name, os.environ.get(name, ""))
+    previous = signal.getsignal(signal.SIGTERM)
+    try:
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        cuda_worker(WorkerConfig(0, 1, "0", Path("."), 0, False, 1, SharedOptions()), Pipe())
+        assert signal.getsignal(signal.SIGTERM) is signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+    assert isinstance(sent[0].payload, BootFailed)
 
 
 def test_fast_priority_bounded_with_fifo_per_tier(payload):
@@ -267,6 +372,36 @@ def test_fast_priority_bounded_with_fifo_per_tier(payload):
         jobs.put(Task(Work(job, request, ())))
     assert [jobs.take().work.job.job_id for _ in range(6)] == ["1", "2", "3", "0", "4", "5"]
     assert jobs.take() is None
+
+
+def test_fast_slack_admission_reorders_only_young_fast_jobs_and_preserves_old_head(payload, monkeypatch):
+    now = 300.0
+    monkeypatch.setattr("soup_lora.dispatcher.perf_counter", lambda: now)
+    jobs = WaitingJobs()
+    state = JobStatus(status="queued", done_steps=0, total_steps=4, loss=None, done_at=None)
+
+    def add(name, tier, cost, age):
+        request = JobRequest.model_validate({**payload, "job_id": name, "tier": tier})
+        work = Work(Job(name, b"token", Path("staged"), state), request, ())
+        jobs.put(Task(work, enqueued=now - age, estimated_cost=cost))
+
+    add("large-fast", "fast", 100, 0)
+    add("urgent-fast", "fast", 10, 0)
+    add("batch", "batch", 1, 0)
+    choose_fast = lambda task: (task.estimated_cost,)
+    assert jobs.take(choose_fast=choose_fast).work.job.job_id == "urgent-fast"
+    assert jobs.take(choose_fast=choose_fast).work.job.job_id == "large-fast"
+    assert jobs.take(choose_fast=choose_fast).work.job.job_id == "batch"
+
+    guarded = WaitingJobs()
+    add_old = lambda name, cost: guarded.put(Task(
+        Work(Job(name, b"token", Path("staged"), state),
+             JobRequest.model_validate({**payload, "job_id": name, "tier": "fast"}), ()),
+        enqueued=now - 21, estimated_cost=cost,
+    ))
+    add_old("aged-head", 100)
+    add_old("lower-slack", 1)
+    assert guarded.take(choose_fast=choose_fast).work.job.job_id == "aged-head"
 
 
 def test_short_work_preference_ages_and_reserves_a_fast_slot(payload):
@@ -301,3 +436,171 @@ def test_admission_looks_past_a_young_nonfitting_head_and_then_ages(payload):
     assert jobs.take(idle=False, fits=fits) is None
     assert jobs.take().work.job.job_id == "head"
     assert jobs.take(idle=False, fits=fits).work.job.job_id == "medium"
+
+
+def test_cost_admission_bounds_overtaking_after_the_head_ages(payload):
+    jobs = WaitingJobs(bounded_lookahead=True)
+    request = JobRequest.model_validate({**payload, "tier": "batch"})
+    state = JobStatus(status="queued", done_steps=0, total_steps=4, loss=None, done_at=None)
+    for name, cost in (("head", 1000), ("first", 20), ("second", 30), ("third", 40)):
+        work = Work(Job(name, b"token", Path("staged"), state), request, ())
+        jobs.put(Task(work, enqueued=perf_counter() - 160, estimated_cost=cost))
+    choose = lambda task: (task.estimated_cost,)
+    assert [jobs.take(choose=choose).work.job.job_id for _ in range(4)] == ["first", "second", "head", "third"]
+
+
+def test_backlog_admission_keeps_fast_fifo_and_bounds_old_batch_bypasses(payload, monkeypatch):
+    now = 300.0
+    monkeypatch.setattr("soup_lora.dispatcher.perf_counter", lambda: now)
+    jobs = WaitingJobs(schedule_by_work=True, bounded_lookahead=True)
+    state = JobStatus(status="queued", done_steps=0, total_steps=4, loss=None, done_at=None)
+    for name, tier, age, cost in (
+        ("head", "batch", 130, 1000), ("first", "batch", 60, 20),
+        ("second", "batch", 0, 30), ("third", "batch", 0, 40), ("fourth", "batch", 0, 50),
+        ("fast-first", "fast", 10, 100), ("fast-second", "fast", 5, 10),
+    ):
+        request = JobRequest.model_validate({**payload, "tier": tier})
+        work = Work(Job(name, b"token", Path("staged"), state), request, ())
+        jobs.put(Task(work, enqueued=now - age, estimated_cost=cost))
+
+    def choose(task):
+        return (task.estimated_cost,)
+
+    assert [jobs.take(choose_batch=choose).work.job.job_id for _ in range(3)] == ["fast-first", "fast-second", "first"]
+    now += 115
+    assert [jobs.take(choose_batch=choose).work.job.job_id for _ in range(4)] == ["second", "third", "head", "fourth"]
+
+
+def test_cost_estimate_includes_optimizer_steps_activation_width_and_adapter_shape():
+    lengths = [96] * 32
+    control = training_cost(lengths, 8, 1, 8, 2, 2048)
+    assert training_cost(lengths, 2, 1, 8, 2, 2048)[0] > control[0]
+    assert training_cost([192] * 32, 8, 1, 8, 2, 2048)[0] > control[0]
+    assert training_cost(lengths, 8, 1, 32, 7, 2048)[0] > control[0]
+    assert training_cost(lengths, 8, 2, 8, 2, 2048) == (2 * control[0], control[1])
+
+
+def test_adaptive_fourth_fast_context_is_opt_in_shape_and_memory_guarded(payload):
+    def task(name, tier="fast", rank=8, longest=128, typical=96, size=64 * 2**20):
+        request = JobRequest.model_validate({
+            **payload, "job_id": name, "tier": tier,
+            "lora": {**payload["lora"], "r": rank, "alpha": 2 * rank},
+        })
+        state = JobStatus(status="queued", done_steps=0, total_steps=4, loss=None, done_at=None)
+        work = Work(Job(name, b"token", Path("staged"), state), request, ())
+        return Task(work, adapter_bytes=size, typical_length=typical, longest_row=longest)
+
+    residents = [task(f"fast-{i}") for i in range(3)]
+    candidate = task("fast-3")
+    bytes_in_use = sum(item.adapter_bytes for item in residents)
+    assert not _adaptive_fourth_context_fits(residents, candidate, bytes_in_use,
+                                             allow_batch=False, allow_fast=False)
+    assert _adaptive_fourth_context_fits(residents, candidate, bytes_in_use,
+                                         allow_batch=False, allow_fast=True)
+
+    mixed = [task("one-fast"), task("one-batch", tier="batch"), task("another-batch", tier="batch")]
+    assert _adaptive_fourth_context_fits(mixed, candidate, bytes_in_use,
+                                         allow_batch=False, allow_fast=True)
+    for invalid in (task("wide", rank=32), task("batch-wide", tier="batch", rank=32),
+                    task("long", longest=257), task("typical-long", typical=129)):
+        assert not _adaptive_fourth_context_fits([*residents[:2], invalid], candidate,
+                                                 bytes_in_use, allow_batch=False, allow_fast=True)
+    assert not _adaptive_fourth_context_fits(residents, task("oversize", size=64 * 2**20),
+                                             768 * 2**20, allow_batch=False, allow_fast=True)
+
+
+def test_adaptive_fourth_batch_guard_is_unchanged(payload):
+    def task(name):
+        request = JobRequest.model_validate({**payload, "job_id": name, "tier": "batch"})
+        state = JobStatus(status="queued", done_steps=0, total_steps=4, loss=None, done_at=None)
+        return Task(Work(Job(name, b"token", Path("staged"), state), request, ()),
+                    adapter_bytes=32 * 2**20, typical_length=96, longest_row=128)
+
+    residents = [task(f"batch-{i}") for i in range(3)]
+    candidate = task("batch-3")
+    bytes_in_use = sum(item.adapter_bytes for item in residents)
+    assert _adaptive_fourth_context_fits(residents, candidate, bytes_in_use,
+                                         allow_batch=True, allow_fast=False)
+    assert not _adaptive_fourth_context_fits(residents, candidate, bytes_in_use,
+                                             allow_batch=False, allow_fast=True)
+
+
+def test_adaptive_fast_concurrency_expands_shared_worker_capacity_only_when_enabled(tmp_path):
+    model = tmp_path / "model"
+    model.mkdir()
+    (model / "config.json").write_text(json.dumps({
+        "hidden_size": 8, "intermediate_size": 16, "num_attention_heads": 2,
+        "head_dim": 4, "num_key_value_heads": 1, "num_hidden_layers": 2,
+    }))
+
+    def service(options):
+        return DualService(prepare, tmp_path / "artifacts", model, 0, ("0", "1"),
+                           shared=True, shared_options=options, worker_target=fake_worker)
+
+    control = service(SharedOptions(capacity=3))
+    candidate = service(SharedOptions(capacity=3, adaptive_fast_concurrency=True))
+    assert control.capacity == 3
+    assert candidate.capacity == 4
+
+
+def test_fast_reservation_is_per_worker_even_after_another_worker_gets_fast():
+    def active(tier):
+        return SimpleNamespace(task=SimpleNamespace(
+            work=SimpleNamespace(request=SimpleNamespace(tier=tier)),
+        ))
+
+    worker_with_fast = SimpleNamespace(active={"fast": active("fast"), "batch": active("batch")})
+    worker_without_fast = SimpleNamespace(active={"batch": active("batch"), "another-batch": active("batch")})
+    slots = [worker_with_fast, worker_without_fast]
+    assert not _needs_fast_reservation(worker_with_fast, slots, enabled=True, fast_waiting=True,
+                                       per_worker=False)
+    assert not _needs_fast_reservation(worker_without_fast, slots, enabled=True, fast_waiting=True,
+                                       per_worker=False)
+    assert not _needs_fast_reservation(worker_with_fast, slots, enabled=True, fast_waiting=True,
+                                       per_worker=True)
+    assert _needs_fast_reservation(worker_without_fast, slots, enabled=True, fast_waiting=True,
+                                   per_worker=True)
+    assert not _needs_fast_reservation(worker_without_fast, slots, enabled=True, fast_waiting=False,
+                                       per_worker=True)
+    assert not _needs_fast_reservation(worker_without_fast, slots, enabled=False, fast_waiting=True,
+                                       per_worker=True)
+
+
+def test_adaptive_fast_concurrency_dispatches_four_mixed_jobs_per_worker(tmp_path, payload, caplog):
+    caplog.set_level(logging.INFO, logger="soup_lora.events")
+    (tmp_path / "hold_ready").touch()
+    (tmp_path / "hold_delivery").touch()
+    model = tmp_path / "model"
+    model.mkdir()
+    (model / "config.json").write_text(json.dumps({
+        "hidden_size": 8, "intermediate_size": 16, "num_attention_heads": 2,
+        "head_dim": 4, "num_key_value_heads": 1, "num_hidden_layers": 2,
+    }))
+    options = SharedOptions(capacity=3, adaptive_concurrency=True, adaptive_fast_concurrency=True,
+                            per_worker_fast_reserve=True, reserve_fast=True)
+    service = DualService(prepare, tmp_path / "artifacts", model, 0, ("0", "1"), shared=True,
+                          shared_options=options, worker_target=fake_worker)
+    with TestClient(create_service_app(service)) as client:
+        jobs = []
+        try:
+            jobs = [post(client, {**payload, "tier": "fast" if i % 2 else "batch"}, seed=500 + i)
+                    for i in range(8)]
+            (tmp_path / "ready_0").touch()
+            (tmp_path / "ready_1").touch()
+            until(lambda: client.get("/v1/stats").status_code == 200)
+            until(lambda: len(events(caplog, "job_assigned")) == 8)
+            assigned = events(caplog, "job_assigned")
+            assert {slot: sum(row["worker"] == slot for row in assigned) for slot in (0, 1)} == {0: 4, 1: 4}
+            assert all({row["tier"] for row in assigned if row["worker"] == slot} == {"fast", "batch"}
+                       for slot in (0, 1))
+            assert all(status(client, job)["status"] in {"queued", "running"} for job in jobs)
+        finally:
+            (tmp_path / "release").touch()
+
+        until(lambda: all(status(client, job)["status"] == "done" for job in jobs))
+    def stopped_workers():
+        rows = events(caplog, "worker_stopped")
+        return rows if len(rows) == 2 else None
+
+    stopped = until(stopped_workers)
+    assert all(row["exit_code"] == 0 and row["stop_acknowledged"] for row in stopped)

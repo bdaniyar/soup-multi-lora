@@ -10,7 +10,7 @@ from torch.nn import functional as F
 
 from soup_lora.archive import ADAPTER_FILES, validate_archive
 from soup_lora.data import EncodedExample, collate
-from soup_lora.routing import SharedModel
+from soup_lora.routing import GroupedResidual, SharedModel
 from soup_lora.schema import ALL_TARGETS, ATTENTION_TARGETS, LoraSpec, TrainingRequest
 from soup_lora.shared_training import SharedCompletion, SharedTrainer
 from soup_lora.training import attach_adapter
@@ -334,6 +334,25 @@ def test_padding_limit_rotates_incompatible_rows_and_delivers(tmp_path):
     assert {item.assignment: item.steps for item in finish(trainer)} == {"long": 1, "short": 1}
 
 
+def test_shape_lookahead_joins_compatible_prefixes_without_skipping_first_owner(tmp_path):
+    def example(size):
+        return EncodedExample((1,) * size, (-100,) * (size - 1) + (1,))
+
+    for lookahead, expected in ((False, ["short"]), (True, ["short", "long", "long", "long"])):
+        trainer = SharedTrainer(tmp_path, CPU, 0, base=tiny_base(), actual_lengths=True,
+                                length_aware=True, limit_padding=True, shape_lookahead=lookahead)
+        req = job(4, {"q_proj", "v_proj"}, batch=3)
+        trainer.admit("short", req, (example(12),), tmp_path / "short.tar", lambda _: None)
+        long = trainer.admit("long", req, (example(48),) * 3, tmp_path / "long.tar", lambda _: None)
+        selected = trainer._plan()
+        assert [row.assignment for row in selected] == expected
+        assert [row.index for row in selected if row.assignment == "long"] == [
+            index for index, _ in long.step.rows[:len(expected) - 1]
+        ]
+        assert long.step.denominator == 3
+        assert {item.assignment: item.steps for item in finish(trainer)} == {"long": 1, "short": 1}
+
+
 def test_fast_step_priority_commits_complete_steps_and_rotates_batch_owners(tmp_path):
     req = job(4, {"q_proj", "v_proj"}, batch=2)
     row = EncodedExample((1, 2, 3, 4, 5), (-100, -100, 3, 4, 5))
@@ -358,12 +377,81 @@ def test_fast_step_priority_commits_complete_steps_and_rotates_batch_owners(tmp_
         close(outcomes[1][name], expected, atol=0, rtol=0)
 
 
+def test_fast_width_guard_keeps_rotation_and_logical_step_denominators(tmp_path):
+    def example(size):
+        return EncodedExample((1,) * size, (-100,) * (size - 1) + (1,))
+
+    for enabled in (False, True):
+        trainer = SharedTrainer(tmp_path, CPU, 0, base=tiny_base(), actual_lengths=True,
+                                token_budget=80, fast_width_guard=enabled)
+        request = job(4, {"q_proj", "v_proj"}, batch=2)
+        contexts = {}
+        for name, tier, size in (("fast", "fast", 12), ("batch", "batch", 40), ("compatible", "batch", 14)):
+            contexts[name] = trainer.admit(name, request, (example(size),) * 4,
+                                           tmp_path / f"{name}-{enabled}.tar", lambda _: None, tier=tier)
+        first = trainer._plan()
+        assert first[0].assignment == "fast"
+        owners = {row.assignment for row in first}
+        if enabled:
+            assert owners == {"fast", "compatible"}
+        else:
+            assert "batch" in owners
+        assert trainer._plan()[0].assignment == "batch"
+        assert all(ctx.step.cursor == 0 and ctx.step.denominator == 2 for ctx in contexts.values())
+        assert {done.assignment: done.steps for done in finish(trainer)} == dict.fromkeys(contexts, 2)
+
+
+def test_fast_rows_first_preserves_rotation_remainders_and_optimizer_state(tmp_path):
+    base = tiny_base()
+    rows = tuple(EncodedExample(tuple(range(1, 13)), (-100,) * (12 - n) + tuple(range(13 - n, 13)))
+                 for n in (1, 2, 3, 2, 1))
+    outcomes = []
+    for enabled in (False, True):
+        trainer = SharedTrainer(tmp_path, CPU, 0, base=copy.deepcopy(base), actual_lengths=True,
+                                token_budget=36, fast_rows_first=enabled)
+        contexts = {}
+        losses = {name: [] for name in ("fast", "batch-a", "batch-b")}
+        for name, seed in zip(losses, (7, 11, 19), strict=True):
+            contexts[name] = trainer.admit(
+                name, job(4, {"q_proj", "v_proj"}, batch=2, epochs=2, seed=seed), rows,
+                tmp_path / f"{name}-{enabled}.tar", losses[name].append,
+                tier="fast" if name == "fast" else "batch",
+            )
+        initial = trainer._plan()
+        assert sum(row.assignment == "fast" for row in initial) == (2 if enabled else 1)
+        assert trainer._plan()[0].assignment == "batch-a"
+        assert trainer._plan()[0].assignment == "batch-b"
+        assert all(ctx.step.cursor == 0 for ctx in contexts.values())
+        assert all(ctx.step.denominator == sum(row.supervised_tokens for _, row in ctx.step.rows)
+                   for ctx in contexts.values())
+        trainer.turn = 0
+        results = finish(trainer)
+        assert {done.assignment: done.steps for done in results} == dict.fromkeys(contexts, 6)
+        assert all(len(values) == 6 and all(math.isfinite(value) for value in values) for values in losses.values())
+        for expected, actual in zip(base.parameters(), trainer.base.parameters(), strict=True):
+            torch.testing.assert_close(actual, expected, atol=0, rtol=0)
+            assert actual.grad is None
+        outcomes.append({name: (
+            params(ctx.adapter),
+            {key: {k: v.detach().clone() for k, v in ctx.optimizer.state[p].items()}
+             for key, p in ctx.adapter.named_parameters()},
+        ) for name, ctx in contexts.items()})
+    for name, (weights, state) in outcomes[0].items():
+        actual_weights, actual_state = outcomes[1][name]
+        close(actual_weights, weights)
+        for key in state:
+            for field in state[key]:
+                torch.testing.assert_close(actual_state[key][field], state[key][field], atol=1e-6, rtol=1e-4)
+
+
 @pytest.mark.parametrize("third_rank", [4, 8])
 def test_split_and_grouped_routing_keep_independent_gradients_and_updates(tmp_path, third_rank):
     base = tiny_base()
     runs = []
     for mode in ({}, {"split_routing": True}, {"split_routing": True, "grouped_lora": True, "foreach_unscale": True},
-                 {"split_routing": True, "contiguous_lora": True}):
+                 {"split_routing": True, "contiguous_lora": True},
+                 {"split_routing": True, "join_residuals": True},
+                 {"split_routing": True, "join_residuals": True, "grouped_autograd": True}):
         trainer = SharedTrainer(tmp_path, CPU, 0, base=copy.deepcopy(base), supervised_head=True, **mode)
         contexts = {}
         for name, rank, targets in (("a", 4, ALL_TARGETS), ("b", 4, ALL_TARGETS), ("c", third_rank, ATTENTION_TARGETS)):
@@ -380,3 +468,48 @@ def test_split_and_grouped_routing_keep_independent_gradients_and_updates(tmp_pa
             close(outputs, expected)
             for key, p in weights.items():
                 close(optimizer.state[p], baseline_optimizer.state[baseline_weights[key]], atol=1e-7)
+
+
+def test_selective_contiguous_dispatch_uses_compatible_material_work():
+    router = SharedModel(tiny_base(), selective_contiguous=True)
+    a = router.new_adapter(spec(8, ALL_TARGETS), 1)
+    b = router.new_adapter(spec(8, ATTENTION_TARGETS), 2)
+    different_rank = router.new_adapter(spec(4, ALL_TARGETS), 3)
+    assert router._uniform_targets([(a, slice(0, 2)), (b, slice(2, 4))], 64) == ATTENTION_TARGETS
+    assert not router._uniform_targets([(a, slice(0, 1)), (b, slice(1, 2))], 128)
+    assert not router._uniform_targets([(a, slice(0, 2)), (b, slice(2, 4))], 63)
+    assert not router._uniform_targets([(a, slice(0, 2)), (b, slice(2, 5))], 128)
+    assert not router._uniform_targets([(a, slice(0, 2)), (different_rank, slice(2, 4))], 128)
+    router.close()
+
+
+def test_fused_residual_preserves_fp32_scale_and_backward_exactly():
+    router = SharedModel(tiny_base(), fused_residual=True)
+    output = torch.linspace(-2, 2, 24, dtype=torch.float16).reshape(2, 3, 4).requires_grad_()
+    residual = torch.linspace(0.002, 1, 24).reshape_as(output).requires_grad_()
+    incoming = torch.linspace(-1, 1, 24, dtype=output.dtype).reshape_as(output)
+    reference = (output + residual * 2).to(output.dtype)
+    fused = router._add_residual(output, residual, 2)
+    torch.testing.assert_close(fused, reference, rtol=0, atol=0)
+    for actual, expected in zip(torch.autograd.grad(fused, (output, residual), incoming),
+                                torch.autograd.grad(reference, (output, residual), incoming), strict=True):
+        torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+    router.close()
+
+
+@pytest.mark.parametrize("mode", ["a-fp16", "ab-fp16"])
+def test_low_precision_gemm_updates_fp32_masters_without_cross_owner_gradients(mode):
+    router = SharedModel(tiny_base(), lora_compute=mode)
+    part = torch.linspace(-0.2, 0.5, 8).reshape(2, 4)
+    source = torch.stack((part, -part))
+    first = torch.full((2, 2, 4), 0.125, requires_grad=True)
+    second = torch.full((2, 3, 2), 0.25, requires_grad=True)
+    expected = source[0] @ first[0].T @ second[0].T
+    result = router._residual(router._batched_linear, source, first, second)
+    torch.testing.assert_close(result[0], expected, atol=1e-4, rtol=1e-3)
+    result[0].sum().backward()
+    for master in (first, second):
+        assert master.dtype == master.grad.dtype == torch.float32
+        assert master.grad[0].abs().sum() > 0
+        assert torch.count_nonzero(master.grad[1]) == 0
+    router.close()

@@ -161,7 +161,7 @@ def train_shared(base, snapshot_path, jobs, initial, scratch, tag, pad, device, 
     try:
         for name, (job, rows) in jobs.items():
             paths[name] = scratch / f"{tag}-{name}.tar"
-            ctx = trainer.admit(name, job, rows, paths[name], losses[name].append)
+            ctx = trainer.admit(name, job, rows, paths[name], losses[name].append, tier=getattr(job, "tier", "batch"))
             if initial is not None:
                 ctx.adapter.load_weights(initial[name])
         jobs_done = {}
@@ -397,13 +397,16 @@ def http_payloads():
     }
 
 
-def exercise_api(directory, bodies):
+def exercise_api(directory, bodies, *, arrivals=None):
     directory.mkdir()
     begin = perf_counter()
     jobs = {}
     accepted = {}
     latencies = []
     for name, body in bodies.items():
+        if arrivals is not None:
+            sleep(max(0, begin + arrivals[name] - perf_counter()))
+        submitted = perf_counter()
         code, raw, elapsed = request("POST", "/v1/jobs", body=body)
         assert code == 200, (name, code)
         handle = json.loads(raw)
@@ -411,7 +414,7 @@ def exercise_api(directory, bodies):
         assert all(handle["job_id"] != other["job_id"] and handle["token"] != other["token"] for other in accepted.values())
         accepted[name] = handle
         jobs[name] = {
-            "job_id": handle["job_id"], "post_seconds": elapsed,
+            "job_id": handle["job_id"], "post_seconds": elapsed, "submitted_at": submitted,
             "expected_steps": math.ceil(len(body["examples"]) / body["train"]["batch_size"]) * body["train"]["epochs"],
         }
     first, second = tuple(accepted.values())[:2]
@@ -492,10 +495,10 @@ def summarize_workload(trials, events, mode, bodies):
         assert len(trial["jobs"]) == len(bodies)
 
 
-def http_mode(snapshot_path, scratch, output, mode, trials, bodies):
+def http_mode(snapshot_path, scratch, output, mode, trials, bodies, *, flags=(), arrivals=None):
     env = dict(os.environ, SOUP_MODEL_PATH=str(snapshot_path), SOUP_KAGGLE_PYTHON=sys.executable)
     env.pop("CUDA_VISIBLE_DEVICES", None)
-    argv = ["bash", "run.sh", "--audit", "--artifacts", str(scratch / f"staged-{mode}")]
+    argv = ["bash", "run.sh", "--audit", "--artifacts", str(scratch / f"staged-{mode}"), *flags]
     if mode == "sequential":
         argv.append("--sequential-workers")
     memory = gpu_memory()
@@ -507,7 +510,7 @@ def http_mode(snapshot_path, scratch, output, mode, trials, bodies):
         try:
             ready, unavailable = wait_ready(proc, begin)
             for number in range(trials):
-                samples.append(exercise_api(scratch / f"{mode}-{number}", bodies))
+                samples.append(exercise_api(scratch / f"{mode}-{number}", bodies, arrivals=arrivals))
                 write(output / f"{mode}-partial.json", samples)
         finally:
             proc.terminate()

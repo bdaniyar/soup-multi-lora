@@ -1,4 +1,6 @@
 from copy import deepcopy
+import json
+import logging
 from io import BytesIO
 from threading import Event
 from time import monotonic, sleep, time
@@ -30,7 +32,17 @@ def auth(job):
     return {"Authorization": "Bearer " + job["token"]}
 
 
-def test_status_and_atomic_archive_publication(tmp_path, payload):
+def soup_events(caplog):
+    events = []
+    for record in caplog.records:
+        marker = "SOUP_EVENT "
+        if marker in record.message:
+            events.append(json.loads(record.message.split(marker, 1)[1]))
+    return events
+
+
+def test_status_and_atomic_archive_publication(tmp_path, payload, caplog):
+    caplog.set_level(logging.INFO, logger="soup_lora.events")
     trained, release = Event(), Event()
     invocations = []
 
@@ -87,6 +99,14 @@ def test_status_and_atomic_archive_publication(tmp_path, payload):
         wait_until(client, second, "done")
         assert [item[0] for item in invocations] == [payload["job_id"], payload["job_id"]]
         assert invocations[0][1] != invocations[1][1]
+    records = soup_events(caplog)
+    posted = {row["job_id"]: row for row in records
+              if row["event"] == "api_post_timing" and row["status_code"] == 200}
+    prepared = {row["job_id"]: row for row in records if row["event"] == "prepare_complete"}
+    assert set(posted) == {first["job_id"], second["job_id"]}
+    assert set(prepared) == set(posted)
+    assert all(prepared[job_id]["seconds"] <= posted[job_id]["seconds"]
+               for job_id in posted)
 
 
 @pytest.mark.parametrize(
@@ -130,10 +150,14 @@ def test_bad_json_and_failed_training(tmp_path, payload):
         assert client.get(f"/v1/jobs/{job['job_id']}/adapter", headers=auth(job)).status_code == 409
 
 
-def test_untrainable_examples_are_rejected_before_queue(tmp_path, payload):
+def test_untrainable_examples_are_rejected_before_queue(tmp_path, payload, caplog):
+    caplog.set_level(logging.INFO, logger="soup_lora.events")
     def reject(_):
         raise InvalidExample("no shifted answer tokens")
 
     with TestClient(create_app(reject, lambda *_: pytest.fail("unexpected training"), tmp_path)) as client:
         assert client.post("/v1/jobs", json=payload).status_code == 400
         assert client.get("/v1/stats").json() == {"queued": 0, "running": 0, "done": 0, "failed": 0}
+    records = soup_events(caplog)
+    assert any(row["event"] == "prepare_rejected" for row in records)
+    assert any(row["event"] == "api_post_timing" and row["status_code"] == 400 for row in records)

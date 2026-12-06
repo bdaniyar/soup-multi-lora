@@ -1,6 +1,6 @@
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from itertools import groupby
+from itertools import chain, groupby
 from math import isfinite
 from pathlib import Path
 from time import perf_counter
@@ -90,7 +90,9 @@ class SharedTrainer:
         actual_lengths: bool = False, length_aware: bool = False, fused_adamw: bool = False,
         causal_sdpa: bool = False, limit_padding: bool = False, prioritize_steps: bool = False,
         grouped_lora: bool = False, split_routing: bool = False, foreach_unscale: bool = False,
-        contiguous_lora: bool = False,
+        contiguous_lora: bool = False, selective_contiguous: bool = False, lora_compute: str = "fp32",
+        fused_residual: bool = False, join_residuals: bool = False, shape_lookahead: bool = False,
+        fast_width_guard: bool = False, fast_rows_first: bool = False, grouped_autograd: bool = False,
         record_batch: Callable[[dict], None] | None = None,
         observe_step: Callable[[Context, str], None] | None = None,
     ):
@@ -104,6 +106,9 @@ class SharedTrainer:
         self.fused_adamw = fused_adamw
         self.causal_sdpa = causal_sdpa
         self.limit_padding = limit_padding
+        self.shape_lookahead = shape_lookahead
+        self.fast_width_guard = fast_width_guard
+        self.fast_rows_first = fast_rows_first
         self.prioritize_steps = prioritize_steps
         self.foreach_unscale = foreach_unscale
         self.preferred_step = None
@@ -114,7 +119,10 @@ class SharedTrainer:
         self.base = SingleAdapterTrainer(model_path, device, pad_id, profile=profile).base if base is None else base
         self.base.train()
         self.model = SharedModel(self.base, causal_sdpa=causal_sdpa, grouped_lora=grouped_lora,
-                                 split_routing=split_routing, contiguous_lora=contiguous_lora)
+                                 split_routing=split_routing, contiguous_lora=contiguous_lora,
+                                 selective_contiguous=selective_contiguous, lora_compute=lora_compute,
+                                 fused_residual=fused_residual, join_residuals=join_residuals,
+                                 grouped_autograd=grouped_autograd)
         self.active: dict[str, Context] = {}
         self.turn = 0
 
@@ -147,29 +155,83 @@ class SharedTrainer:
         self.turn += 1
         if self.prioritize_steps:
             order = self._step_order(order)
+        first = order[0]
+        fast_width = 0
+        if self.fast_width_guard and first.tier == "fast" and any(c.tier == "batch" for c in order):
+            fast_width = len(first.step.rows[first.step.cursor][1].input_ids)
         groups: dict[str, list[PhysicalRow]] = {context.assignment: [] for context in order}
         count = longest = useful = 0
-        for offset in range(max(context.request.train.batch_size for context in order)):
-            for context in order:
-                step = context.step
-                position = step.cursor + offset
-                limit = context.request.train.batch_size if self.actual_lengths else max(
-                    1, 1024 // context.request.train.max_len
-                )
-                if position >= len(step.rows) or offset >= limit or len(groups[context.assignment]) != offset:
-                    continue
-                index, example = step.rows[position]
-                length = len(example.input_ids)
-                padded = (count + 1) * max(longest, length)
-                if count and padded > self.token_budget:
-                    continue
-                if self.limit_padding and 3 * (useful + length) < 2 * padded:
-                    continue
-                groups[context.assignment].append(PhysicalRow(context.assignment, step.number, index, example))
-                count += 1
-                longest = max(longest, length)
-                useful += length
-        return tuple(row for group in groups.values() for row in group)
+        offsets = range(max(context.request.train.batch_size for context in order))
+        offers = ((context, offset) for offset in offsets for context in order)
+        if self.fast_rows_first and first.tier == "fast":
+            # Fill the leading fast owner's current step before offering spare
+            # capacity to neighbors. The next tick still rotates to the next
+            # owner; batch-led ticks retain the original round-robin offers.
+            offers = chain(((first, offset) for offset in offsets),
+                           ((context, offset) for offset in offsets for context in order if context is not first))
+        for context, offset in offers:
+            step = context.step
+            position = step.cursor + offset
+            limit = context.request.train.batch_size if self.actual_lengths else max(
+                1, 1024 // context.request.train.max_len
+            )
+            if position >= len(step.rows) or offset >= limit or len(groups[context.assignment]) != offset:
+                continue
+            index, example = step.rows[position]
+            length = len(example.input_ids)
+            if fast_width and context.tier == "batch" and 2 * max(length, fast_width) > 3 * min(length, fast_width):
+                continue
+            padded = (count + 1) * max(longest, length)
+            if count and padded > self.token_budget:
+                continue
+            if self.limit_padding and 3 * (useful + length) < 2 * padded:
+                continue
+            groups[context.assignment].append(PhysicalRow(context.assignment, step.number, index, example))
+            count += 1
+            longest = max(longest, length)
+            useful += length
+        greedy = tuple(row for group in groups.values() for row in group)
+        if self.shape_lookahead and self.actual_lengths and self.length_aware and len(order) > 1 and not fast_width:
+            return self._shape_batch(order, greedy, useful, count * longest)
+        return greedy
+
+    def _shape_batch(self, order, greedy, useful, padded):
+        """Try compatible prefixes without delaying the first owner's next row."""
+        candidates = [tuple(PhysicalRow(context.assignment, context.step.number, index, row)
+                            for index, row in context.step.rows[context.step.cursor:]) for context in order]
+        lengths = [tuple(len(row.example.input_ids) for row in group) for group in candidates]
+        first_width = lengths[0][0]
+        best = greedy
+        # Estimate fixed work per pass and attention work per padded position.
+        def efficiency(tokens, positions, width):
+            return tokens / (384 + positions * (1 + width / 1024))
+
+        best_useful = useful
+        best_efficiency = efficiency(useful, padded, padded // len(greedy))
+        for width in sorted({length for group in lengths for length in group
+                             if first_width <= length <= self.token_budget}):
+            room = self.token_budget // width
+            counts = [0] * len(order)
+            selected = tokens = actual_width = 0
+            for offset in range(max(map(len, lengths))):
+                for i, group in enumerate(lengths):
+                    if selected == room:
+                        break
+                    if offset < len(group) and group[offset] <= width:
+                        counts[i] += 1
+                        selected += 1
+                        tokens += group[offset]
+                        actual_width = max(actual_width, group[offset])
+                if selected == room:
+                    break
+            positions = actual_width * selected
+            if tokens <= best_useful or (self.limit_padding and 3 * tokens < 2 * positions):
+                continue
+            score = efficiency(tokens, positions, actual_width)
+            if score >= best_efficiency:
+                best_efficiency, best_useful = score, tokens
+                best = tuple(row for group, n in zip(candidates, counts, strict=True) for row in group[:n])
+        return best
 
     def _step_order(self, order: list[Context]) -> list[Context]:
         preferred = self.active.get(self.preferred_step)

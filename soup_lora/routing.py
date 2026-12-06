@@ -9,11 +9,39 @@ import torch
 from peft import LoraConfig
 from safetensors.torch import save_file
 from torch import nn
+from torch.autograd.function import once_differentiable
 from torch.nn import functional as F
 
 from .archive import publish_archive
 from .assets import MODEL_ID, MODEL_REVISION
 from .schema import ALL_TARGETS, LoraSpec
+
+
+class GroupedResidual(torch.autograd.Function):
+    """First-order grouped LoRA with the same batched GEMM layouts as eager autograd."""
+
+    @staticmethod
+    def forward(ctx, source, *weights):
+        count = len(weights) // 2
+        first = torch.stack(weights[:count])
+        second = torch.stack(weights[count:])
+        inputs = source.to(first.dtype)
+        hidden = torch.bmm(inputs, first.transpose(1, 2))
+        ctx.save_for_backward(inputs, first, second, hidden)
+        ctx.source_dtype = source.dtype
+        return torch.bmm(hidden, second.transpose(1, 2))
+
+    @staticmethod
+    @once_differentiable
+    def backward(ctx, gradient):
+        inputs, first, second, hidden = ctx.saved_tensors
+        hidden_gradient = torch.bmm(gradient, second)
+        source_gradient = torch.bmm(hidden_gradient, first).to(ctx.source_dtype) if ctx.needs_input_grad[0] else None
+        # Mirror BmmBackward's operand order followed by transpose, rather
+        # than choosing an algebraically equivalent GEMM with different layout.
+        first_gradient = torch.bmm(inputs.transpose(1, 2), hidden_gradient).transpose(1, 2)
+        second_gradient = torch.bmm(hidden.transpose(1, 2), gradient).transpose(1, 2)
+        return source_gradient, *first_gradient.unbind(0), *second_gradient.unbind(0)
 
 
 def repeated_kv_sdpa(module, query, key, value, attention_mask, dropout=0.0, scaling=None, **kwargs):
@@ -91,11 +119,18 @@ class SharedModel:
     """Route LoRA residuals after each common, frozen Qwen projection."""
 
     def __init__(self, base: nn.Module, *, causal_sdpa: bool = False, grouped_lora: bool = False,
-                 split_routing: bool = False, contiguous_lora: bool = False):
+                 split_routing: bool = False, contiguous_lora: bool = False,
+                 selective_contiguous: bool = False, lora_compute: str = "fp32",
+                 fused_residual: bool = False, join_residuals: bool = False, grouped_autograd: bool = False):
         self.base = base.requires_grad_(False)
         self.causal_sdpa = causal_sdpa
-        self.grouped_lora = grouped_lora or contiguous_lora
-        self.contiguous_lora = contiguous_lora
+        self.grouped_lora = grouped_lora or contiguous_lora or selective_contiguous or join_residuals or grouped_autograd
+        self.contiguous_lora = contiguous_lora or selective_contiguous
+        self.selective_contiguous = selective_contiguous
+        self.lora_compute = lora_compute
+        self.fused_residual = fused_residual
+        self.join_residuals = join_residuals
+        self.grouped_autograd = grouped_autograd
         self.split_routing = split_routing
         if causal_sdpa:
             from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, sdpa_mask
@@ -109,6 +144,7 @@ class SharedModel:
         }
         self.routes: ContextVar[tuple] = ContextVar("lora_row_routes", default=())
         self.uniform_targets: ContextVar[frozenset] = ContextVar("lora_uniform_targets", default=frozenset())
+        self.joined_targets: ContextVar[frozenset] = ContextVar("lora_joined_targets", default=frozenset())
         self.source_splits: ContextVar[dict | None] = ContextVar("lora_source_splits", default=None)
         self.hooks = [module.register_forward_hook(self._hook(name))
                       for name, module in self.projections.items()]
@@ -131,7 +167,10 @@ class SharedModel:
             groups.append((owner, slice(offset, end)))
             offset = end
         token = self.routes.set(tuple(groups))
-        uniform = self.uniform_targets.set(self._uniform_targets(groups)) if self.contiguous_lora else None
+        uniform = self.uniform_targets.set(
+            self._uniform_targets(groups, inputs["input_ids"].shape[1])
+        ) if self.contiguous_lora else None
+        joined = self.joined_targets.set(self._common_targets(groups)) if self.join_residuals else None
         splits = self.source_splits.set({}) if self.split_routing else None
         attention = self.base.config._attn_implementation if self.causal_sdpa else None
         try:
@@ -146,16 +185,52 @@ class SharedModel:
                 self.source_splits.reset(splits)
             if uniform is not None:
                 self.uniform_targets.reset(uniform)
+            if joined is not None:
+                self.joined_targets.reset(joined)
             self.routes.reset(token)
 
-    @staticmethod
-    def _uniform_targets(groups):
+    def _uniform_targets(self, groups, width):
         if len(groups) < 2 or any(owner is None for owner, _ in groups):
             return frozenset()
         layouts = {(owner.spec.r, owner.scale, rows.stop - rows.start) for owner, rows in groups}
         if len(layouts) != 1:
             return frozenset()
+        if self.selective_contiguous:
+            rank, _, rows = next(iter(layouts))
+            if rank % 8 or rows < 2 or rows * width < 128:
+                return frozenset()
         return frozenset.intersection(*(frozenset(owner.spec.targets) for owner, _ in groups))
+
+    @staticmethod
+    def _common_targets(groups):
+        if len(groups) < 2 or any(owner is None for owner, _ in groups):
+            return frozenset()
+        if len({owner.scale for owner, _ in groups}) != 1:
+            return frozenset()
+        return frozenset.intersection(*(frozenset(owner.spec.targets) for owner, _ in groups))
+
+    def _residual(self, project, source, first, second):
+        # Conversion stays in the graph. Master weights and their accumulated
+        # gradients are FP32, including when an individual GEMM takes FP16.
+        first_dtype = first.dtype if self.lora_compute == "fp32" else torch.float16
+        second_dtype = torch.float16 if self.lora_compute == "ab-fp16" else second.dtype
+        hidden = project(source.to(first_dtype), first.to(first_dtype))
+        return project(hidden.to(second_dtype), second.to(second_dtype)).to(second.dtype)
+
+    @staticmethod
+    def _batched_linear(source, weight):
+        return torch.bmm(source, weight.transpose(1, 2))
+
+    def _grouped_projection(self, source, first, second):
+        if self.grouped_autograd and self.lora_compute == "fp32":
+            return GroupedResidual.apply(source, *first, *second)
+        return self._residual(self._batched_linear, source, torch.stack(first), torch.stack(second))
+
+    def _add_residual(self, output, residual, scale):
+        if self.fused_residual:
+            # Scalar scaling and FP32 addition in one device operation.
+            return torch.add(output, residual, alpha=scale).to(output.dtype)
+        return (output + residual * scale).to(output.dtype)
 
     def _hook(self, name: str):
         target = name.rsplit(".", 1)[-1]
@@ -165,13 +240,13 @@ class SharedModel:
                 # The group dimension is already present in row order. Keep a
                 # single output add/cast; stacking the parameters preserves ownership.
                 first, second = zip(*(owner.weights[name] for owner, _ in groups), strict=True)
-                source = inputs[0].reshape(len(groups), -1, inputs[0].shape[-1]).to(first[0].dtype)
-                hidden = torch.bmm(source, torch.stack(first).transpose(1, 2))
-                residual = torch.bmm(hidden, torch.stack(second).transpose(1, 2))
-                return (output + residual.reshape_as(output) * groups[0][0].scale).to(output.dtype)
+                source = inputs[0].reshape(len(groups), -1, inputs[0].shape[-1])
+                residual = self._grouped_projection(source, first, second)
+                return self._add_residual(output, residual.reshape_as(output), groups[0][0].scale)
             if not any(adapter is not None and name in adapter.weights for adapter, _ in groups):
                 return output
             source = inputs[0]
+            join = self.join_residuals and target in self.joined_targets.get()
             if self.split_routing:
                 if len(groups) == 1:
                     sources, outputs = (source,), (output,)
@@ -183,36 +258,36 @@ class SharedModel:
                     if id(source) not in splits:
                         splits[id(source)] = (source, source.split(sizes))
                     sources = splits[id(source)][1]
-                    outputs = output.split(sizes)
+                    outputs = None if join else output.split(sizes)
             elif self.grouped_lora and len(groups) > 1:
                 sources = tuple(source[rows] for _, rows in groups)
-                outputs = tuple(output[rows] for _, rows in groups)
+                outputs = None if join else tuple(output[rows] for _, rows in groups)
             else:
                 pieces = []
                 for adapter, rows in groups:
                     part = output[rows]
                     if adapter is not None and (pair := adapter.weights.get(name)) is not None:
                         a, b = pair
-                        residual = F.linear(F.linear(source[rows].to(a.dtype), a), b) * adapter.scale
-                        part = (part + residual).to(output.dtype)
+                        residual = self._residual(F.linear, source[rows], a, b)
+                        part = self._add_residual(part, residual, adapter.scale)
                     pieces.append(part)
                 return torch.cat(pieces, dim=0) if len(pieces) > 1 else pieces[0]
             if self.grouped_lora and len(groups) > 1:
-                return self._grouped_residuals(name, groups, sources, outputs)
+                return self._grouped_residuals(name, groups, sources, outputs, output)
             pieces = []
             for (adapter, _), part, rows in zip(groups, outputs, sources, strict=True):
                 if adapter is not None and (pair := adapter.weights.get(name)) is not None:
                     a, b = pair
-                    residual = F.linear(F.linear(rows.to(a.dtype), a), b) * adapter.scale
-                    part = (part + residual).to(part.dtype)
+                    residual = self._residual(F.linear, rows, a, b)
+                    part = self._add_residual(part, residual, adapter.scale)
                 pieces.append(part)
             return torch.cat(pieces, dim=0) if len(pieces) > 1 else pieces[0]
         return route
 
-    @staticmethod
-    def _grouped_residuals(name, groups, sources, outputs):
+    def _grouped_residuals(self, name, groups, sources, outputs, output):
         buckets = defaultdict(list)
-        pieces = list(outputs)
+        joined = outputs is None
+        pieces = [None] * len(groups) if joined else list(outputs)
         for i, ((adapter, _), rows) in enumerate(zip(groups, sources, strict=True)):
             if adapter is not None and (pair := adapter.weights.get(name)) is not None:
                 a, b = pair
@@ -221,15 +296,18 @@ class SharedModel:
         for bucket in buckets.values():
             if len(bucket) == 1:
                 i, rows, a, b, scale = bucket[0]
-                residual = F.linear(F.linear(rows.to(a.dtype), a), b)
-                pieces[i] = (pieces[i] + residual * scale).to(outputs[i].dtype)
+                residual = self._residual(F.linear, rows, a, b)
+                pieces[i] = residual if joined else self._add_residual(pieces[i], residual, scale)
                 continue
             # Stack the original parameters in the graph so gradients return to their owners.
-            inputs = torch.stack([rows for _, rows, _, _, _ in bucket]).to(bucket[0][2].dtype)
-            first = torch.stack([a for _, _, a, _, _ in bucket])
-            second = torch.stack([b for _, _, _, b, _ in bucket])
-            hidden = torch.bmm(inputs.flatten(1, -2), first.transpose(1, 2))
-            residuals = torch.bmm(hidden, second.transpose(1, 2))
-            for residual, (i, _, _, _, scale) in zip(residuals, bucket, strict=True):
-                pieces[i] = (pieces[i] + residual.reshape_as(pieces[i]) * scale).to(outputs[i].dtype)
-        return torch.cat(pieces, dim=0)
+            inputs = torch.stack([rows for _, rows, _, _, _ in bucket]).flatten(1, -2)
+            first = tuple(a for _, _, a, _, _ in bucket)
+            second = tuple(b for _, _, _, b, _ in bucket)
+            residuals = self._grouped_projection(inputs, first, second)
+            for residual, (i, rows, _, _, scale) in zip(residuals, bucket, strict=True):
+                residual = residual.reshape(*rows.shape[:-1], residual.shape[-1])
+                pieces[i] = residual if joined else self._add_residual(pieces[i], residual, scale)
+        merged = torch.cat(pieces, dim=0)
+        # Every row has this target and the scale is common. Retain each
+        # adapter's GEMM and join its residuals before one add and cast.
+        return self._add_residual(output, merged, groups[0][0].scale) if joined else merged

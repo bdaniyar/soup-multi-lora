@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import subprocess
+import zlib
 from pathlib import Path
 
 from .make_phase1_notebook import cell, source_cell
@@ -24,7 +25,7 @@ SERVICE_PATHS = (
 EVIDENCE = "/kaggle/working/phase31-official-evidence"
 
 
-def official_notebook(candidate, tools_commit, kit, *, phase4=False):
+def official_notebook(candidate, tools_commit, kit, *, phase4=False, interactive=False):
     root = Path(__file__).resolve().parents[1]
     revision = subprocess.check_output(["git", "rev-parse", tools_commit + "^{commit}"], cwd=root, text=True).strip()
     runner = subprocess.check_output(["git", "show", revision + ":scripts/phase31_official.py"], cwd=root)
@@ -40,13 +41,14 @@ Create a private Kaggle notebook with GPU T4 ×2 and Internet. Attach the offici
     setup = f"""# Verify the mounted kit and install only the stand's protected dependency overlay.
 import importlib.util
 import shutil
+import zlib
 from tempfile import mkdtemp
 
 RUNNER_COMMIT = {revision!r}
 RUNNER_SHA = {hashlib.sha256(runner).hexdigest()!r}
 KIT_HASHES = {kit_hashes!r}
 runner_file = RUN / 'runner.py'
-runner_bytes = base64.b64decode({base64.b64encode(runner).decode()!r}, validate=True)
+runner_bytes = zlib.decompress(base64.b64decode({base64.b64encode(zlib.compress(runner)).decode()!r}, validate=True))
 assert hashlib.sha256(runner_bytes).hexdigest() == RUNNER_SHA
 runner_file.write_bytes(runner_bytes)
 spec = importlib.util.spec_from_file_location('official_runner', runner_file)
@@ -127,10 +129,35 @@ if code:
         summary['worker_stop_events'] = shutdown['stop_events']
         print(json.dumps(summary, indent=2), flush=True)
     if (RUN / 'wrapper.log').is_file():""")
+    preflight_cells = []
+    if interactive:
+        intro = intro.replace(
+            "Use **Save & Run All** once with this notebook.",
+            "Connect to the private draft through **Run → Kaggle Jupyter Server**. "
+            "Run the GPU preflight and confirm two T4s, then execute the remaining cells once.",
+        ).replace("after the saved run", "before stopping the draft")
+        preflight_cells.append(cell("""# Verify the remote GPU kernel before extracting the candidate.
+import os
+import subprocess
+from pathlib import Path
+
+working = Path('/kaggle/working')
+assert working.is_dir() and os.access(working, os.W_OK), 'Expected a writable Kaggle working directory.'
+assert not any((working / name).exists() for name in ('solution', 'stand-out')), 'Expected fresh stand paths.'
+gpu_rows = subprocess.check_output(
+    ['nvidia-smi', '--query-gpu=index,name,memory.total', '--format=csv,noheader'], text=True,
+).splitlines()
+assert len(gpu_rows) == 2 and all('Tesla T4' in row for row in gpu_rows), gpu_rows
+compute_processes = subprocess.check_output(
+    ['nvidia-smi', '--query-compute-apps=pid', '--format=csv,noheader'], text=True,
+).strip()
+assert not compute_processes, 'Expected no CUDA compute processes before the cold stand.'
+print('Jupyter GPU preflight:', gpu_rows, 'fresh solution and stand output', flush=True)
+"""))
     return {
         "nbformat": 4, "nbformat_minor": 2,
         "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}},
-        "cells": [cell(intro, markdown=True), snapshot, cell(setup), cell(run)],
+        "cells": [cell(intro, markdown=True), *preflight_cells, snapshot, cell(setup), cell(run)],
     }
 
 
@@ -160,10 +187,14 @@ if __name__ == "__main__":
     parser.add_argument("--commit", default="HEAD", help="revision of the experiment tooling")
     parser.add_argument("--candidate", default=REVIEWED, help="official service source revision")
     parser.add_argument("--phase4", action="store_true", help="include the Phase 4 compact result summary")
+    parser.add_argument("--interactive", action="store_true", help="include the GPU preflight for a private draft")
     parser.add_argument("--kit", type=Path, default=Path(".local/harness/soup-backend-multi-lora"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    notebook = (official_notebook(args.candidate, args.commit, args.kit, phase4=args.phase4)
+    if args.interactive and args.mode != "official":
+        parser.error("--interactive applies to official stand notebooks")
+    notebook = (official_notebook(args.candidate, args.commit, args.kit,
+                                  phase4=args.phase4, interactive=args.interactive)
                 if args.mode == "official" else diagnosis_notebook(args.commit))
     output = args.output or Path(f".local/phase31/soup-phase31-{args.mode}.ipynb")
     output.parent.mkdir(parents=True, exist_ok=True)

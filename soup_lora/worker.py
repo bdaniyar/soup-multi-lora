@@ -1,7 +1,8 @@
 import json
 import os
+import signal
 import traceback
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from multiprocessing.connection import Connection
 from pathlib import Path
 from threading import Event, Lock, Thread
@@ -22,11 +23,26 @@ class SharedOptions:
     causal_sdpa: bool = False
     limit_padding: bool = False
     balanced_admission: bool = False
+    cost_admission: bool = False
+    backlog_admission: bool = False
+    adaptive_concurrency: bool = False
+    adaptive_fast_concurrency: bool = False
+    per_worker_fast_reserve: bool = False
+    fast_slack_admission: bool = False
     prioritize_steps: bool = False
     grouped_lora: bool = False
     contiguous_lora: bool = False
+    selective_contiguous: bool = False
+    lora_compute: str = "fp32"
+    fused_residual: bool = False
+    join_residuals: bool = False
+    shape_lookahead: bool = False
+    fast_width_guard: bool = False
+    fast_rows_first: bool = False
+    grouped_autograd: bool = False
     split_routing: bool = False
     foreach_unscale: bool = False
+    profile_progress: bool = False
 
 
 @dataclass(frozen=True)
@@ -83,6 +99,7 @@ class BootFailed:
 @dataclass(frozen=True)
 class Started:
     assignment: str
+    started_at: float = field(default_factory=perf_counter)
 
 
 @dataclass(frozen=True)
@@ -185,7 +202,20 @@ def shared_loop(trainer, pipe, send, digest, capacity):
                 send(Failed(result.assignment, result.reason))
 
 
+def defer_group_termination() -> None:
+    """Leave a process-group SIGTERM to the coordinator's acknowledged Stop.
+
+    The official wrapper starts `run.sh` with setsid, sends SIGTERM to the whole
+    process group and sends SIGKILL to the group 5 s later. Workers share that
+    group, so the default SIGTERM action killed them before the coordinator could
+    send Stop. The coordinator still stops them within its grace period. A closed
+    pipe or the group SIGKILL ends a worker if the coordinator cannot.
+    """
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+
+
 def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
+    defer_group_termination()
     entered = perf_counter()
     os.environ["CUDA_VISIBLE_DEVICES"] = config.visible
     os.environ["HF_HUB_OFFLINE"] = "1"
@@ -232,6 +262,14 @@ def cuda_worker(config: WorkerConfig, pipe: Connection) -> None:
                     prioritize_steps=config.shared_options.prioritize_steps,
                     grouped_lora=config.shared_options.grouped_lora,
                     contiguous_lora=config.shared_options.contiguous_lora,
+                    selective_contiguous=config.shared_options.selective_contiguous,
+                    lora_compute=config.shared_options.lora_compute,
+                    fused_residual=config.shared_options.fused_residual,
+                    join_residuals=config.shared_options.join_residuals,
+                    shape_lookahead=config.shared_options.shape_lookahead,
+                    fast_width_guard=config.shared_options.fast_width_guard,
+                    fast_rows_first=config.shared_options.fast_rows_first,
+                    grouped_autograd=config.shared_options.grouped_autograd,
                     split_routing=config.shared_options.split_routing,
                     foreach_unscale=config.shared_options.foreach_unscale,
                     record_batch=(lambda metrics: send(SharedBatch(metrics)))

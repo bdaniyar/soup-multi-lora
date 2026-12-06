@@ -1,4 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor, wait
+from copy import deepcopy
 from dataclasses import dataclass
+from queue import Queue
 from threading import Lock
 from typing import TYPE_CHECKING
 
@@ -43,17 +46,48 @@ def encode_example(tokenizer, example: Example, max_len: int) -> EncodedExample:
 
 
 class PrepareExamples:
-    def __init__(self, tokenizer):
+    def __init__(self, tokenizer, workers: int = 1):
+        if workers not in (1, 2, 4):
+            raise ValueError("preparation workers must be one of 1, 2 or 4")
         self.tokenizer = tokenizer
+        self.workers = workers
         self.lock = Lock()
+        self.pool = None
+        self.available_tokenizers = None
+        if workers > 1:
+            # Soup's assistant-mask fallback changes native tokenizer
+            # truncation settings. Each task therefore uses its own exact copy.
+            self.available_tokenizers = Queue()
+            self.available_tokenizers.put(tokenizer)
+            for _ in range(workers - 1):
+                self.available_tokenizers.put(deepcopy(tokenizer))
+            self.pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="soup-prepare")
 
     def __call__(self, job: JobRequest) -> tuple[EncodedExample, ...]:
-        # Fast tokenizers can temporarily change native truncation settings.
-        with self.lock:
-            return tuple(
-                encode_example(self.tokenizer, row, job.train.max_len)
-                for row in job.examples
-            )
+        if self.pool is None:
+            # Fast tokenizers can temporarily change native truncation settings.
+            with self.lock:
+                return tuple(encode_example(self.tokenizer, row, job.train.max_len) for row in job.examples)
+
+        futures = [
+            self.pool.submit(self._encode_with_private_tokenizer, row, job.train.max_len)
+            for row in job.examples
+        ]
+        # Finish every row before returning or raising so a 400 never races
+        # background preprocessing that could later enqueue a partial job.
+        wait(futures)
+        return tuple(future.result() for future in futures)
+
+    def _encode_with_private_tokenizer(self, row: Example, max_len: int) -> EncodedExample:
+        tokenizer = self.available_tokenizers.get()
+        try:
+            return encode_example(tokenizer, row, max_len)
+        finally:
+            self.available_tokenizers.put(tokenizer)
+
+    def close(self) -> None:
+        if self.pool is not None:
+            self.pool.shutdown(wait=True)
 
 
 def collate(rows: tuple[EncodedExample, ...], pad_id: int, device: "TorchDevice"):
